@@ -1319,15 +1319,36 @@ export function buildCityBuildings(buildingsData) {
     buildingGeo.rotateX(-Math.PI / 2); // align extrusion upwards along +Y
     buildingGeo.translate(0, groundElev, 0);
 
-    // Apply UV mapping for façade texture based on world coordinates
+    // Apply façade UVs: arc-length along the footprint perimeter so every wall
+    // (including east/west faces) gets properly windowed texture, with a
+    // per-building offset so bays differ between neighbours.
     const posAttr = buildingGeo.attributes.position;
     const uvAttr = buildingGeo.attributes.uv;
     if (uvAttr) {
+      const edges = [];
+      let total = 0;
+      for (let e = 0; e < orderedPoints.length - 1; e++) {
+        const a = orderedPoints[e], c = orderedPoints[e + 1];
+        const ax = a.x, az = -a.y, bx = c.x, bz = -c.y;
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 1e-4) continue;
+        edges.push({ ax, az, dx: (bx - ax) / len, dz: (bz - az) / len, len, start: total });
+        total += len;
+      }
+      const uOffset = hash01(b.id * 2.71) * 12;
       for (let v = 0; v < posAttr.count; v++) {
-        const vx = posAttr.getX(v);
-        const vy = posAttr.getY(v);
-        // Scale UVs so texture repeats every ~12 meters horizontally and ~9 meters vertically
-        uvAttr.setXY(v, vx / 12, (vy - groundElev) / 9);
+        const px = posAttr.getX(v);
+        const py = posAttr.getY(v);
+        const pz = posAttr.getZ(v);
+        let bestD = Infinity, bestU = 0;
+        for (let e = 0; e < edges.length; e++) {
+          const ed = edges[e];
+          const t = Math.max(0, Math.min(ed.len, (px - ed.ax) * ed.dx + (pz - ed.az) * ed.dz));
+          const cx2 = ed.ax + ed.dx * t, cz2 = ed.az + ed.dz * t;
+          const d = (px - cx2) * (px - cx2) + (pz - cz2) * (pz - cz2);
+          if (d < bestD) { bestD = d; bestU = ed.start + t; }
+        }
+        uvAttr.setXY(v, (bestU + uOffset) / 12, (py - groundElev) / 9);
       }
       uvAttr.needsUpdate = true;
     }
@@ -1486,9 +1507,9 @@ export function buildCityBuildings(buildingsData) {
         float pomDist = length(vViewPosition);
         if (pomDist < 170.0) {
           vec3 Nw = normalize(vWorldNormal);
-          vec3 Tw = vec3(1.0, 0.0, 0.0) - Nw * Nw.x;
+          vec3 Tw = cross(vec3(0.0, 1.0, 0.0), Nw);
           float twLen = length(Tw);
-          Tw = twLen > 0.05 ? Tw / twLen : vec3(0.0, 0.0, 1.0);
+          Tw = twLen > 0.05 ? Tw / twLen : vec3(1.0, 0.0, 0.0);
           vec3 Bw = cross(Nw, Tw);
           if (Bw.y < 0.0) Bw = -Bw;
           vec3 Vw = normalize(cameraPosition - vWorldPos);
@@ -1517,6 +1538,13 @@ export function buildCityBuildings(buildingsData) {
           roughnessFactor *= texelRoughness.g;
         #endif
       `)
+      .replace('#include <metalnessmap_fragment>', `
+        float metalnessFactor = metalness;
+        #ifdef USE_METALNESSMAP
+          vec4 texelMetalness = texture2D(metalnessMap, pomUv);
+          metalnessFactor *= texelMetalness.b;
+        #endif
+      `)
       .replace('#include <normal_fragment_maps>', `
         #ifdef USE_NORMALMAP_TANGENTSPACE
           vec3 mapN = texture2D(normalMap, pomUv).xyz * 2.0 - 1.0;
@@ -1539,15 +1567,16 @@ export function buildCityBuildings(buildingsData) {
       normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: set.roughnessMap,
       roughness: 1.0,
-      metalness: 0.0,
+      metalnessMap: set.metalnessMap,
+      metalness: 1.0,
       vertexColors: true,
-      envMapIntensity: 0.7,
+      envMapIntensity: 0.9,
       emissive: new THREE.Color(0xffc98a),
       emissiveMap: set.emissiveMap,
       emissiveIntensity: 0
     });
     mat.onBeforeCompile = (shader) => facadePatch(shader, set.heightMap);
-    mat.customProgramCacheKey = () => `facade-ground-band-v4-${i}`;
+    mat.customProgramCacheKey = () => `facade-ground-band-v5-${i}`;
     return mat;
   });
 
@@ -1706,91 +1735,84 @@ export function buildCityBuildings(buildingsData) {
 }
 
 /**
- * Procedural Gabled Roof Geometry generator for a 2D polygon footprint
+ * Procedural gabled/hipped roof generator for a 2D polygon footprint.
+ * The ridge runs along the footprint's principal (longest) axis, with
+ * sloped hip ends — like real Andalusian tiled roofs.
  */
 export function createGabledRoofGeometry(points, baseY, roofHeight) {
-  // Find longest edge to determine ridge orientation
-  let maxDist = 0;
-  let p1 = points[0];
-  let p2 = points[1];
+  const n = points.length - 1;
+  if (n < 3) return null;
 
-  for (let i = 0; i < points.length - 1; i++) {
-    for (let j = i + 1; j < points.length; j++) {
-      const dx = points[j].x - points[i].x;
-      const dy = points[j].y - points[i].y;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d > maxDist) {
-        maxDist = d;
-        p1 = points[i];
-        p2 = points[j];
-      }
-    }
+  // Centroid
+  let cx = 0, cz = 0;
+  for (let i = 0; i < n; i++) { cx += points[i].x; cz += points[i].y; }
+  cx /= n; cz /= n;
+
+  // Principal axis via 2×2 covariance (PCA) → ridge direction
+  let sxx = 0, sxz = 0, szz = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = points[i].x - cx, dz = points[i].y - cz;
+    sxx += dx * dx; sxz += dx * dz; szz += dz * dz;
   }
+  const theta = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+  const ux = Math.cos(theta), uz = Math.sin(theta);
+  const vx = -uz, vz = ux;
 
-  // Ridge endpoints elevated by roofHeight
-  const ridge1 = new THREE.Vector3(p1.x, baseY + roofHeight, p1.y);
-  const ridge2 = new THREE.Vector3(p2.x, baseY + roofHeight, p2.y);
+  let umin = Infinity, umax = -Infinity, vmin = Infinity, vmax = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const dx = points[i].x - cx, dz = points[i].y - cz;
+    const pu = dx * ux + dz * uz;
+    const pv = dx * vx + dz * vz;
+    if (pu < umin) umin = pu;
+    if (pu > umax) umax = pu;
+    if (pv < vmin) vmin = pv;
+    if (pv > vmax) vmax = pv;
+  }
+  const width = vmax - vmin;
+  const vMid = (vmin + vmax) * 0.5;
+  const inset = Math.min(width * 0.42, (umax - umin) * 0.3);
+  const rStart = umin + inset;
+  const rEnd = Math.max(rStart, umax - inset);
+  const ridgeY = baseY + roofHeight;
+
+  const ridgeAt = (u) => {
+    const cu = Math.max(rStart, Math.min(rEnd, u));
+    return new THREE.Vector3(cx + ux * cu + vx * vMid, ridgeY, cz + uz * cu + vz * vMid);
+  };
 
   const positions = [];
-  const indices = [];
-  let vertIdx = 0;
+  const pushTri = (a, b, c) => {
+    const ny = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+    if (ny < 0) { const t = b; b = c; c = t; }
+    positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  };
 
-  // Triangulate roof faces between perimeter edges and ridge
-  const n = points.length - 1;
   for (let i = 0; i < n; i++) {
-    const curr = points[i];
-    const next = points[i + 1];
-    const cx = (curr.x + next.x) * 0.5;
-    const cy = (curr.y + next.y) * 0.5;
-
-    const baseCurr = new THREE.Vector3(curr.x, baseY, curr.y);
-    const baseNext = new THREE.Vector3(next.x, baseY, next.y);
-    const ridgeCurr = new THREE.Vector3(
-      THREE.MathUtils.lerp(ridge1.x, ridge2.x, i / n),
-      baseY + roofHeight,
-      THREE.MathUtils.lerp(ridge1.z, ridge2.z, i / n)
-    );
-    const ridgeNext = new THREE.Vector3(
-      THREE.MathUtils.lerp(ridge1.x, ridge2.x, (i + 1) / n),
-      baseY + roofHeight,
-      THREE.MathUtils.lerp(ridge1.z, ridge2.z, (i + 1) / n)
-    );
-
-    // Front slope triangle
-    positions.push(
-      baseCurr.x, baseCurr.y, baseCurr.z,
-      baseNext.x, baseNext.y, baseNext.z,
-      ridgeNext.x, ridgeNext.y, ridgeNext.z
-    );
-    indices.push(vertIdx, vertIdx + 1, vertIdx + 2);
-    vertIdx += 3;
-
-    // Back slope triangle
-    positions.push(
-      baseCurr.x, baseCurr.y, baseCurr.z,
-      ridgeNext.x, ridgeNext.y, ridgeNext.z,
-      ridgeCurr.x, ridgeCurr.y, ridgeCurr.z
-    );
-    indices.push(vertIdx, vertIdx + 1, vertIdx + 2);
-    vertIdx += 3;
+    const p = points[i];
+    const q = points[i + 1];
+    const a = new THREE.Vector3(p.x, baseY, p.y);
+    const b = new THREE.Vector3(q.x, baseY, q.y);
+    const pu = (p.x - cx) * ux + (p.y - cz) * uz;
+    const qu = (q.x - cx) * ux + (q.y - cz) * uz;
+    const ra = ridgeAt(pu);
+    const rb = ridgeAt(qu);
+    pushTri(a, b, rb);
+    pushTri(a, rb, ra);
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setIndex(indices);
   geo.computeVertexNormals();
 
-  // Simple UVs
-  const uv = new Float32Array((positions.length / 3) * 2);
-  for (let i = 0; i < uv.length; i += 2) {
-    uv[i] = positions[i] * 0.1;
-    uv[i + 1] = positions[i + 1] * 0.1;
+  // Planar UVs for the roof-tile texture (tiles every ~8–10 m)
+  const count = positions.length / 3;
+  const uv = new Float32Array(count * 2);
+  for (let k = 0; k < count; k++) {
+    uv[k * 2] = (positions[k * 3] + positions[k * 3 + 2] * 0.6) * 0.12;
+    uv[k * 2 + 1] = (positions[k * 3 + 2] - positions[k * 3] * 0.4) * 0.12;
   }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-
-  // Convert to non-indexed so it can merge with ExtrudeGeometry (which is non-indexed)
-  const nonIndexed = geo.toNonIndexed();
-  return nonIndexed;
+  return geo;
 }
 
 /**
@@ -2015,8 +2037,8 @@ export function buildVegetation(scene, parksData, landmarksList) {
     scene.add(palmMesh);
   }
 
-  // Build Green Broadleaf tree geometry (trunk + clustered canopy)
-  const greenGeo = createGreenTreeGeometry();
+  // Build hill/park tree geometry (Mediterranean pine canopy)
+  const greenGeo = createSpeciesGeometry('pine');
   const greenMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.88,
@@ -2193,7 +2215,14 @@ export function buildWaterFeatures(scene, naturalData) {
 
     const geo = new THREE.ShapeGeometry(shape);
     geo.rotateX(-Math.PI / 2);
-    geo.translate(0, 0.8, 0); // sea level
+    // Drape water polygons on the terrain (sea-level water stays at y=0.8,
+    // inland ponds/rivers follow the LiDAR elevation instead of hiding underground)
+    const wpos = geo.attributes.position;
+    for (let wi = 0; wi < wpos.count; wi++) {
+      const wx = wpos.getX(wi), wz = wpos.getZ(wi);
+      wpos.setY(wi, Math.max(0.8, getTerrainElevation(wx, wz) + 0.22));
+    }
+    geo.computeVertexNormals();
     waterGeometries.push(geo);
   }
 
@@ -2949,9 +2978,10 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
     treeSpots.push({ x, z, y: getTerrainElevation(x, z) });
   }
 
+  // --- Street trees: instanced species mix (orange, jacaranda, ficus, cypress, green) ---
   let streetTrees = null;
+  let treeBlobs = null;
   if (treeSpots.length > 0) {
-    const treeGeo = createStreetTreeGeometry();
     const treeMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.9,
@@ -2975,45 +3005,73 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
       };
       treeMat.customProgramCacheKey = () => 'street-tree-wind';
     }
-    streetTrees = new THREE.InstancedMesh(treeGeo, treeMat, treeSpots.length);
+    // Deterministic species assignment → one InstancedMesh per species
+    const bySpecies = new Map();
+    for (const s of treeSpots) {
+      const sp = pickStreetSpecies(s.x, s.z, rand);
+      if (!bySpecies.has(sp)) bySpecies.set(sp, []);
+      bySpecies.get(sp).push(s);
+    }
+    streetTrees = new THREE.Group();
+    streetTrees.name = 'malaga_street_trees';
     const dummy = new THREE.Object3D();
     const tint = new THREE.Color();
-    treeSpots.forEach((s, i) => {
-      dummy.position.set(s.x, s.y, s.z);
-      dummy.rotation.y = rand() * Math.PI * 2;
-      const sc = 0.75 + rand() * 0.55;
-      dummy.scale.set(sc, sc * (0.9 + rand() * 0.25), sc);
-      dummy.updateMatrix();
-      streetTrees.setMatrixAt(i, dummy.matrix);
-      const v = 0.8 + rand() * 0.35;
-      tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
-      streetTrees.setColorAt(i, tint);
-    });
-    streetTrees.castShadow = true;
-    streetTrees.name = 'malaga_street_trees';
+    const blobSpots = [];
+    for (const [sp, spots] of bySpecies) {
+      const geo = createSpeciesGeometry(sp);
+      if (!geo) continue;
+      const mesh = new THREE.InstancedMesh(geo, treeMat, spots.length);
+      spots.forEach((s, i) => {
+        dummy.position.set(s.x, s.y, s.z);
+        dummy.rotation.y = rand() * Math.PI * 2;
+        const sc = 0.75 + rand() * 0.55;
+        dummy.scale.set(sc, sc * (0.9 + rand() * 0.25), sc);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        const v = 0.8 + rand() * 0.35;
+        tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
+        mesh.setColorAt(i, tint);
+        blobSpots.push({ x: s.x, y: s.y + 0.30, z: s.z, sx: 3.6 * sc, sz: 3.6 * sc });
+      });
+      mesh.castShadow = true;
+      mesh.name = `malaga_street_trees_${sp}`;
+      streetTrees.add(mesh);
+    }
     scene.add(streetTrees);
+    treeBlobs = createContactBlobs(blobSpots, 'malaga_tree_blobs');
+    if (treeBlobs) scene.add(treeBlobs);
   }
 
-  // --- Parked cars (instanced low-poly with per-instance colors) ---
+  // --- Parked cars: instanced two-part car (body tinted per instance + details) ---
   const maxCars = 2600;
   let cars = null;
+  let carDetails = null;
+  let carBlobs = null;
   if (carSpots.length > 0) {
-    const carGeo = createCarGeometry();
-    const carMat = new THREE.MeshStandardMaterial({
+    const bodyGeo = createCarBodyGeometry();
+    const detailGeo = createCarDetailsGeometry();
+    const bodyMat = new THREE.MeshStandardMaterial({
+      roughness: 0.3,
+      metalness: 0.55,
+      envMapIntensity: 1.0
+    });
+    const detailMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.35,
-      metalness: 0.5,
-      envMapIntensity: 0.9
+      roughness: 0.2,
+      metalness: 0.4,
+      envMapIntensity: 1.0
     });
     const count = Math.min(carSpots.length, maxCars);
     const step = carSpots.length / count;
-    cars = new THREE.InstancedMesh(carGeo, carMat, count);
+    cars = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
+    carDetails = new THREE.InstancedMesh(detailGeo, detailMat, count);
     const dummy = new THREE.Object3D();
     const palette = [
       [0.95, 0.95, 0.95], [0.85, 0.85, 0.86], [0.55, 0.57, 0.6], [0.25, 0.26, 0.28],
       [0.12, 0.12, 0.13], [0.6, 0.12, 0.12], [0.13, 0.25, 0.5], [0.75, 0.74, 0.7], [0.2, 0.35, 0.25]
     ];
     const col = new THREE.Color();
+    const blobSpots = [];
     for (let i = 0; i < count; i++) {
       const s = carSpots[Math.floor(i * step)];
       dummy.position.set(s.x, s.y, s.z);
@@ -3021,14 +3079,20 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       cars.setMatrixAt(i, dummy.matrix);
+      carDetails.setMatrixAt(i, dummy.matrix);
       const p = palette[Math.floor(rand() * palette.length)];
       col.setRGB(p[0], p[1], p[2], THREE.SRGBColorSpace);
       cars.setColorAt(i, col);
+      blobSpots.push({ x: s.x, y: s.y + 0.02, z: s.z, yaw: s.yaw, sx: 5.4, sz: 2.5 });
     }
     cars.castShadow = true;
     cars.receiveShadow = true;
     cars.name = 'malaga_parked_cars';
+    carDetails.name = 'malaga_parked_car_details';
     scene.add(cars);
+    scene.add(carDetails);
+    carBlobs = createContactBlobs(blobSpots, 'malaga_car_blobs');
+    if (carBlobs) scene.add(carBlobs);
   }
 
   // --- Night light pools under the lamps (additive ground glow) ---
@@ -3062,7 +3126,7 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
 
   console.log(`Street life: ${svIndices.length / 3} sidewalk tris, ${lampSpots.length} lamps, ${treeSpots.length} OSM trees, ${cars ? cars.count : 0} cars.`);
 
-  return { sidewalksMesh, lampPoles, lampHeads, lampHeadMat, lampPools, lampPoolMat, streetTrees, cars };
+  return { sidewalksMesh, lampPoles, lampHeads, lampHeadMat, lampPools, lampPoolMat, streetTrees, treeBlobs, cars, carDetails, carBlobs };
 }
 
 /**
@@ -3132,15 +3196,27 @@ export function buildTraffic(scene, roadsData) {
     });
   }
 
-  const carGeo = createCarGeometry();
-  const carMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.35,
-    metalness: 0.5,
-    envMapIntensity: 0.9
+  const bodyGeo = createCarBodyGeometry();
+  const detailGeo = createCarDetailsGeometry();
+  const bodyMat = new THREE.MeshStandardMaterial({
+    roughness: 0.3,
+    metalness: 0.55,
+    envMapIntensity: 1.0
   });
-  const mesh = new THREE.InstancedMesh(carGeo, carMat, cars.length);
+  const detailMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.2,
+    metalness: 0.4,
+    envMapIntensity: 1.0
+  });
+  const mesh = new THREE.InstancedMesh(bodyGeo, bodyMat, cars.length);
   mesh.name = 'malaga_traffic';
+  const details = new THREE.InstancedMesh(detailGeo, detailMat, cars.length);
+  details.name = 'malaga_traffic_details';
+  const blobs = createContactBlobs(
+    cars.map(() => ({ x: 0, y: -999, z: 0, sx: 5.4, sz: 2.5 })),
+    'malaga_traffic_blobs'
+  );
 
   const headGeo = new THREE.BoxGeometry(0.12, 0.16, 1.4);
   headGeo.translate(2.06, 0.72, 0);
@@ -3201,25 +3277,38 @@ export function buildTraffic(scene, roadsData) {
       const rx = -_t.z, rz = _t.x;
       const off = 1.3;
       dummy.position.set(_p.x + rx * off, _p.y, _p.z + rz * off);
-      dummy.rotation.set(0, Math.atan2(-_t.z, _t.x), 0);
+      const yaw = Math.atan2(-_t.z, _t.x);
+      dummy.rotation.set(0, yaw, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      details.setMatrixAt(i, dummy.matrix);
       heads.setMatrixAt(i, dummy.matrix);
       tails.setMatrixAt(i, dummy.matrix);
+      if (blobs) {
+        dummy.position.y = _p.y - 0.02;
+        dummy.scale.set(5.4, 1, 2.5);
+        dummy.updateMatrix();
+        blobs.setMatrixAt(i, dummy.matrix);
+        dummy.scale.setScalar(1);
+      }
     }
     mesh.instanceMatrix.needsUpdate = true;
+    details.instanceMatrix.needsUpdate = true;
     heads.instanceMatrix.needsUpdate = true;
     tails.instanceMatrix.needsUpdate = true;
+    if (blobs) blobs.instanceMatrix.needsUpdate = true;
   }
 
   update(0);
   scene.add(mesh);
+  scene.add(details);
   scene.add(heads);
   scene.add(tails);
+  if (blobs) scene.add(blobs);
 
   console.log(`Traffic: ${cars.length} moving cars on ${lanes.length} road lanes.`);
-  return { mesh, heads, tails, headMat, tailMat, update };
+  return { mesh, details, heads, tails, blobs, headMat, tailMat, update };
 }
 
 function createStreetTreeGeometry() {
@@ -3242,26 +3331,175 @@ function createStreetTreeGeometry() {
   return mergeGeometries(geos, false);
 }
 
-function createCarGeometry() {
+/**
+ * Car body: a side-profile (hood, windshield base, trunk) extruded across the
+ * width. Tinted per-instance via instanceColor.
+ */
+function createCarBodyGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(2.05, 0.30);
+  shape.lineTo(2.12, 0.52);
+  shape.lineTo(2.06, 0.86);
+  shape.lineTo(0.92, 1.00);
+  shape.lineTo(-1.50, 1.02);
+  shape.lineTo(-2.05, 0.96);
+  shape.lineTo(-2.12, 0.55);
+  shape.lineTo(-2.05, 0.30);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 1.74, bevelEnabled: false, curveSegments: 1 });
+  geo.translate(0, 0, -0.87);
+  geo.deleteAttribute('uv');
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Car details: glass cabin + 4 wheels (fixed materials, vertex-coloured) —
+ * instanced with the same matrices as the body.
+ */
+function createCarDetailsGeometry() {
   const geos = [];
-  const bodyCol = new THREE.Color(1, 1, 1);
-  const glassCol = new THREE.Color().setRGB(0.16, 0.19, 0.23, THREE.SRGBColorSpace);
-  const darkCol = new THREE.Color().setRGB(0.08, 0.08, 0.09, THREE.SRGBColorSpace);
+  const glassCol = new THREE.Color().setRGB(0.09, 0.12, 0.16, THREE.SRGBColorSpace);
+  const darkCol = new THREE.Color().setRGB(0.05, 0.05, 0.06, THREE.SRGBColorSpace);
   const add = (geo, color) => {
     geo.deleteAttribute('uv');
     paintGeometry(geo, color);
     geos.push(toNonIndexedSafe(geo));
   };
-  const body = new THREE.BoxGeometry(4.1, 0.62, 1.75);
-  body.translate(0, 0.72, 0);
-  add(body, bodyCol);
-  const cabin = new THREE.BoxGeometry(2.2, 0.55, 1.6);
-  cabin.translate(-0.15, 1.28, 0);
-  add(cabin, glassCol);
-  const wheels = new THREE.BoxGeometry(3.6, 0.42, 1.8);
-  wheels.translate(0, 0.22, 0);
-  add(wheels, darkCol);
+  // Glass cabin (trapezoid profile, narrower than the body)
+  const cab = new THREE.Shape();
+  cab.moveTo(-1.58, 1.00);
+  cab.lineTo(0.86, 0.99);
+  cab.lineTo(0.36, 1.60);
+  cab.lineTo(-1.06, 1.62);
+  cab.closePath();
+  const cabGeo = new THREE.ExtrudeGeometry(cab, { depth: 1.5, bevelEnabled: false, curveSegments: 1 });
+  cabGeo.translate(0, 0, -0.75);
+  add(cabGeo, glassCol);
+  // Wheels: open-ended octagonal cylinders (outer rim visible)
+  for (const wx of [1.32, -1.32]) {
+    for (const wz of [0.82, -0.82]) {
+      const w = new THREE.CylinderGeometry(0.31, 0.31, 0.22, 8, 1, true);
+      w.rotateX(Math.PI / 2);
+      w.translate(wx, 0.31, wz);
+      add(w, darkCol);
+    }
+  }
   return mergeGeometries(geos, false);
+}
+
+/**
+ * Tree species geometries (vertex-coloured, no uv) for the instanced species mix.
+ */
+function createTreePart(geo, color, x, y, z, sx = 1, sy = 1, sz = 1) {
+  if (sx !== 1 || sy !== 1 || sz !== 1) geo.scale(sx, sy, sz);
+  geo.translate(x, y, z);
+  geo.deleteAttribute('uv');
+  paintGeometry(geo, color);
+  return toNonIndexedSafe(geo);
+}
+
+function createSpeciesGeometry(species) {
+  const geos = [];
+  const trunkCol = new THREE.Color().setRGB(0.36, 0.28, 0.19, THREE.SRGBColorSpace);
+  const green = new THREE.Color().setRGB(0.24, 0.43, 0.19, THREE.SRGBColorSpace);
+  const darkGreen = new THREE.Color().setRGB(0.17, 0.33, 0.15, THREE.SRGBColorSpace);
+  const add = (g, c, x, y, z, sx, sy, sz) => geos.push(createTreePart(g, c, x, y, z, sx, sy, sz));
+
+  if (species === 'orange') {
+    add(new THREE.CylinderGeometry(0.12, 0.19, 2.3, 5, 1, true), trunkCol, 0, 1.15, 0);
+    add(new THREE.IcosahedronGeometry(1.55, 0), green, 0, 3.5, 0);
+    add(new THREE.IcosahedronGeometry(1.0, 0), green, 0.75, 3.1, 0.35);
+    const fruitCol = new THREE.Color().setRGB(0.96, 0.55, 0.1, THREE.SRGBColorSpace);
+    const fruits = [[0.8, 4.3, 0.6], [-0.9, 3.9, 0.4], [0.2, 3.2, 1.3], [-0.5, 4.4, -0.7], [1.1, 3.4, -0.5], [-1.2, 3.4, -0.3]];
+    for (const [fx, fy, fz] of fruits) add(new THREE.TetrahedronGeometry(0.2), fruitCol, fx, fy, fz);
+  } else if (species === 'jacaranda') {
+    const jac1 = new THREE.Color().setRGB(0.56, 0.42, 0.78, THREE.SRGBColorSpace);
+    const jac2 = new THREE.Color().setRGB(0.48, 0.35, 0.68, THREE.SRGBColorSpace);
+    add(new THREE.CylinderGeometry(0.13, 0.2, 2.9, 5, 1, true), trunkCol, 0, 1.45, 0);
+    add(new THREE.IcosahedronGeometry(1.85, 0), jac1, 0, 4.3, 0);
+    add(new THREE.IcosahedronGeometry(1.3, 0), jac2, 0.85, 3.7, 0.4);
+    add(new THREE.IcosahedronGeometry(1.15, 0), jac1, -0.8, 3.8, -0.5);
+  } else if (species === 'ficus') {
+    add(new THREE.CylinderGeometry(0.22, 0.32, 2.9, 5, 1, true), trunkCol, 0, 1.45, 0);
+    add(new THREE.IcosahedronGeometry(2.05, 0), darkGreen, 0, 4.4, 0, 1, 0.85, 1);
+    add(new THREE.IcosahedronGeometry(1.5, 0), green, 1.25, 3.8, 0.6);
+    add(new THREE.IcosahedronGeometry(1.4, 0), darkGreen, -1.1, 3.9, -0.6);
+  } else if (species === 'cypress') {
+    const cyp = new THREE.Color().setRGB(0.15, 0.29, 0.15, THREE.SRGBColorSpace);
+    add(new THREE.CylinderGeometry(0.1, 0.16, 1.1, 5, 1, true), trunkCol, 0, 0.55, 0);
+    add(new THREE.ConeGeometry(0.85, 5.8, 7), cyp, 0, 3.9, 0);
+  } else if (species === 'pine') {
+    const pine = new THREE.Color().setRGB(0.19, 0.35, 0.19, THREE.SRGBColorSpace);
+    add(new THREE.CylinderGeometry(0.18, 0.28, 4.6, 5, 1, true), trunkCol, 0, 2.3, 0);
+    add(new THREE.IcosahedronGeometry(2.3, 0), pine, 0, 5.4, 0, 1, 0.45, 1);
+    add(new THREE.IcosahedronGeometry(1.5, 0), pine, 1.3, 5.0, -0.5, 1, 0.5, 1);
+    add(new THREE.IcosahedronGeometry(1.3, 0), pine, -1.1, 5.1, 0.6, 1, 0.5, 1);
+  } else {
+    add(new THREE.CylinderGeometry(0.13, 0.2, 2.6, 5, 1, true), trunkCol, 0, 1.3, 0);
+    add(new THREE.IcosahedronGeometry(1.75, 0), green, 0, 3.9, 0);
+    add(new THREE.IcosahedronGeometry(1.15, 0), darkGreen, 0.8, 3.4, 0.45);
+  }
+  return mergeGeometries(geos, false);
+}
+
+function pickStreetSpecies(x, z, rand) {
+  const inCore = Math.hypot(x + 50, z + 80) < 520 && z > -520 && z < 360;
+  const nearBeach = z < -650 && x > 650;
+  const r = rand();
+  if (inCore) return r < 0.55 ? 'orange' : r < 0.78 ? 'jacaranda' : r < 0.9 ? 'green' : 'ficus';
+  if (nearBeach) return r < 0.28 ? 'cypress' : r < 0.55 ? 'jacaranda' : 'green';
+  return r < 0.42 ? 'green' : r < 0.62 ? 'jacaranda' : r < 0.8 ? 'orange' : r < 0.92 ? 'ficus' : 'cypress';
+}
+
+function pickParkSpecies(rand) {
+  const r = rand();
+  return r < 0.3 ? 'pine' : r < 0.5 ? 'ficus' : r < 0.68 ? 'jacaranda' : r < 0.82 ? 'orange' : r < 0.92 ? 'cypress' : 'green';
+}
+
+let _contactTex = null;
+function createContactShadowTexture() {
+  if (_contactTex) return _contactTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(0,0,0,0.55)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.30)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  _contactTex = new THREE.CanvasTexture(c);
+  return _contactTex;
+}
+
+/**
+ * Soft dark radial blobs under props (trees, cars) to ground them visually.
+ * spots: [{ x, y, z, yaw?, sx?, sz? }] — sx/sz are full-size in metres.
+ */
+function createContactBlobs(spots, name = 'malaga_contact_blobs') {
+  if (!spots || spots.length === 0) return null;
+  const mat = new THREE.MeshBasicMaterial({
+    map: createContactShadowTexture(),
+    transparent: true,
+    depthWrite: false,
+    color: 0x000000,
+    fog: false
+  });
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+  const dummy = new THREE.Object3D();
+  spots.forEach((s, i) => {
+    dummy.position.set(s.x, s.y, s.z);
+    dummy.rotation.set(0, s.yaw || 0, 0);
+    dummy.scale.set(s.sx ?? 3.2, 1, s.sz ?? (s.sx ?? 3.2));
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  });
+  mesh.renderOrder = 1;
+  mesh.name = name;
+  return mesh;
 }
 
 /**
@@ -3949,8 +4187,8 @@ export function buildParkGround(scene, naturalData, windTime) {
   }
 
   let parkTrees = null;
+  let parkTreeBlobs = null;
   if (extraTrees.length > 0) {
-    const treeGeo = createStreetTreeGeometry();
     const treeMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.9,
@@ -3974,25 +4212,43 @@ export function buildParkGround(scene, naturalData, windTime) {
       };
       treeMat.customProgramCacheKey = () => 'park-tree-wind';
     }
-    parkTrees = new THREE.InstancedMesh(treeGeo, treeMat, extraTrees.length);
+    const bySpecies = new Map();
+    for (const t of extraTrees) {
+      const sp = pickParkSpecies(rand);
+      if (!bySpecies.has(sp)) bySpecies.set(sp, []);
+      bySpecies.get(sp).push(t);
+    }
+    parkTrees = new THREE.Group();
+    parkTrees.name = 'malaga_park_trees';
     const dummy = new THREE.Object3D();
     const tint = new THREE.Color();
-    extraTrees.forEach((t, i) => {
-      dummy.position.set(t.x, getTerrainElevation(t.x, t.z), t.z);
-      dummy.rotation.y = rand() * Math.PI * 2;
-      const sc = 0.9 + rand() * 0.6;
-      dummy.scale.set(sc, sc * (0.9 + rand() * 0.3), sc);
-      dummy.updateMatrix();
-      parkTrees.setMatrixAt(i, dummy.matrix);
-      const v = 0.8 + rand() * 0.35;
-      tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
-      parkTrees.setColorAt(i, tint);
-    });
-    parkTrees.castShadow = true;
-    parkTrees.name = 'malaga_park_trees';
+    const blobSpots = [];
+    for (const [sp, spots] of bySpecies) {
+      const geo = createSpeciesGeometry(sp);
+      if (!geo) continue;
+      const mesh = new THREE.InstancedMesh(geo, treeMat, spots.length);
+      spots.forEach((t, i) => {
+        const elev = getTerrainElevation(t.x, t.z);
+        dummy.position.set(t.x, elev, t.z);
+        dummy.rotation.y = rand() * Math.PI * 2;
+        const sc = 0.9 + rand() * 0.6;
+        dummy.scale.set(sc, sc * (0.9 + rand() * 0.3), sc);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        const v = 0.8 + rand() * 0.35;
+        tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
+        mesh.setColorAt(i, tint);
+        blobSpots.push({ x: t.x, y: elev + 0.17, z: t.z, sx: 4.2 * sc, sz: 4.2 * sc });
+      });
+      mesh.castShadow = true;
+      mesh.name = `malaga_park_trees_${sp}`;
+      parkTrees.add(mesh);
+    }
     scene.add(parkTrees);
+    parkTreeBlobs = createContactBlobs(blobSpots, 'malaga_park_tree_blobs');
+    if (parkTreeBlobs) scene.add(parkTreeBlobs);
   }
 
   console.log(`Park ground: ${parkCount} grass patches, ${extraTrees.length} extra trees.`);
-  return { parksMesh, parkTrees };
+  return { parksMesh, parkTrees, parkTreeBlobs };
 }

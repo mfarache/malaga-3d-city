@@ -373,16 +373,22 @@ async function init() {
         if (streetLife.lampHeads) streetLife.lampHeads.visible = visible;
         if (streetLife.lampPools) streetLife.lampPools.visible = visible;
         if (streetLife.cars) streetLife.cars.visible = visible;
+        if (streetLife.carDetails) streetLife.carDetails.visible = visible;
+        if (streetLife.carBlobs) streetLife.carBlobs.visible = visible;
         if (traffic) {
           traffic.mesh.visible = visible;
+          if (traffic.details) traffic.details.visible = visible;
           traffic.heads.visible = visible;
           traffic.tails.visible = visible;
+          if (traffic.blobs) traffic.blobs.visible = visible;
         }
       } else if (layerName === 'trees') {
         if (vegResult.palmMesh) vegResult.palmMesh.visible = visible;
         if (vegResult.greenMesh) vegResult.greenMesh.visible = visible;
         if (streetLife.streetTrees) streetLife.streetTrees.visible = visible;
+        if (streetLife.treeBlobs) streetLife.treeBlobs.visible = visible;
         if (parkGround.parkTrees) parkGround.parkTrees.visible = visible;
+        if (parkGround.parkTreeBlobs) parkGround.parkTreeBlobs.visible = visible;
       } else if (layerName === 'landmarks') {
         landmarksGroup.visible = visible;
       }

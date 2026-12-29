@@ -292,11 +292,12 @@ export function createFacadeTextureSet(variantId = 0) {
     c.height = size;
     return c;
   };
-  const cColor = mk(), cHeight = mk(), cRough = mk(), cEmissive = mk();
+  const cColor = mk(), cHeight = mk(), cRough = mk(), cEmissive = mk(), cMetal = mk();
   const ctx = cColor.getContext('2d');
   const hctx = cHeight.getContext('2d');
   const rctx = cRough.getContext('2d');
   const ectx = cEmissive.getContext('2d');
+  const mctx = cMetal.getContext('2d');
 
   // --- Base fills ---
   ctx.fillStyle = v.wall;
@@ -307,6 +308,8 @@ export function createFacadeTextureSet(variantId = 0) {
   rctx.fillRect(0, 0, size, size);
   ectx.fillStyle = '#000000';
   ectx.fillRect(0, 0, size, size);
+  mctx.fillStyle = '#000000';
+  mctx.fillRect(0, 0, size, size);
 
   // Plaster / brick grain
   if (v.brick) {
@@ -411,6 +414,17 @@ export function createFacadeTextureSet(variantId = 0) {
       rctx.fillRect(x + ww + 2, y, 8, wh);
     }
 
+    // Metalness: glass mirrors the sky/IBL, frames & mullions stay dielectric
+    mctx.fillStyle = 'rgb(215,215,215)';
+    mctx.fillRect(x, y, ww, wh);
+    mctx.fillStyle = 'rgb(55,55,55)';
+    if (v.modern) {
+      mctx.fillRect(x + ww / 2 - 1, y, 2, wh);
+    } else {
+      mctx.fillRect(x + ww / 2 - 1, y, 2, wh);
+      mctx.fillRect(x, y + wh / 2 - 1, ww, 2);
+    }
+
     // Emissive: randomly lit windows (warm interior light)
     if (rand() < v.litChance) {
       const bright = 0.55 + rand() * 0.45;
@@ -491,6 +505,8 @@ export function createFacadeTextureSet(variantId = 0) {
     hctx.fillRect(12, groundY + 24, size - 24, floorHeight - 34);
     rctx.fillStyle = 'rgb(35,35,35)';
     rctx.fillRect(12, groundY + 24, size - 24, floorHeight - 34);
+    mctx.fillStyle = 'rgb(190,190,190)';
+    mctx.fillRect(12, groundY + 24, size - 24, floorHeight - 34);
     if (shopLit) {
       ectx.fillStyle = `rgb(${shopR},${shopG},${shopB})`;
       ectx.fillRect(12, groundY + 24, size - 24, floorHeight - 34);
@@ -517,6 +533,8 @@ export function createFacadeTextureSet(variantId = 0) {
     hctx.fill();
     rctx.fillStyle = 'rgb(45,45,45)';
     rctx.fillRect(96, groundY + 48, 64, size - groundY - 48);
+    mctx.fillStyle = 'rgb(150,150,150)';
+    mctx.fillRect(96, groundY + 48, 64, size - groundY - 48);
     ctx.fillStyle = '#4a3524';
     ctx.fillRect(96, groundY + 48, 64, size - groundY - 48);
     if (shopLit) {
@@ -533,7 +551,8 @@ export function createFacadeTextureSet(variantId = 0) {
     normalMap: normalTex,
     roughnessMap: makeRepeatTexture(cRough, false),
     emissiveMap: makeRepeatTexture(cEmissive, true),
-    heightMap: makeRepeatTexture(cHeight, false)
+    heightMap: makeRepeatTexture(cHeight, false),
+    metalnessMap: makeRepeatTexture(cMetal, false)
   };
 }
 
