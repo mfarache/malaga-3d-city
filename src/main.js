@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds } from './core/scene_setup.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { MalagaUI } from './ui/ui.js';
-import { projectToLocal, setTerrainGrid } from './geo/projection.js';
+import { projectToLocal, localToLonLat, getTerrainElevation, calculateRingArea, setTerrainGrid } from './geo/projection.js';
 
 // --- DOM Elements ---
 const appContainer = document.getElementById('app');
@@ -26,6 +26,68 @@ async function fetchJSON(url) {
   if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
   return res.json();
 }
+
+function pointInPoly(x, z, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], zi = pts[i][1], xj = pts[j][0], zj = pts[j][1];
+    if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Spatial hash grid over building footprints (local x,z) for fast
+ * point-in-polygon lookup from raycast hits.
+ */
+function buildBuildingIndex(buildingsData) {
+  const CELL = 30;
+  const cells = new Map();
+  const items = [];
+  for (const b of buildingsData.buildings || []) {
+    const ring = b.ring;
+    if (!ring || ring.length < 4) continue;
+    const pts = ring.map(([lon, lat]) => projectToLocal(lon, lat));
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [x, z] of pts) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    const idx = items.length;
+    items.push({ b, pts, minX, maxX, minZ, maxZ });
+    for (let cx = Math.floor(minX / CELL); cx <= Math.floor(maxX / CELL); cx++) {
+      for (let cz = Math.floor(minZ / CELL); cz <= Math.floor(maxZ / CELL); cz++) {
+        const k = cx + ',' + cz;
+        let arr = cells.get(k);
+        if (!arr) { arr = []; cells.set(k, arr); }
+        arr.push(idx);
+      }
+    }
+  }
+  return {
+    findAt(x, z) {
+      const arr = cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL));
+      if (!arr) return null;
+      for (const idx of arr) {
+        const it = items[idx];
+        if (x < it.minX || x > it.maxX || z < it.minZ || z > it.maxZ) continue;
+        if (pointInPoly(x, z, it.pts)) return it;
+      }
+      return null;
+    }
+  };
+}
+
+const USO_LABELS = {
+  '0': 'Otro / sin uso',
+  '1': 'Residencial',
+  '2': 'Industrial',
+  '3': 'Comercial / Terciario',
+  '4': 'Dotacional / Equipamiento',
+  '5': 'Servicios'
+};
 
 /**
  * Main initialization routine
@@ -251,9 +313,15 @@ async function init() {
   const ui = new MalagaUI(appContainer, {
     onResetView: () => {
       stopCinematic();
+      closeGuide();
       flyTo.flyTo(MALAGA_TOURS.overview.pos, MALAGA_TOURS.overview.target, 2.0);
       ui.setActiveTour('overview');
     },
+    onClearSelection: () => clearSelection(),
+    onStartGuidedTour: () => startGuidedTour(),
+    onGuideNext: () => nextGuide(),
+    onGuidePrev: () => prevGuide(),
+    onGuideClose: () => closeGuide(),
     onToggleCinematic: (active) => {
       togglePhotoMode(active);
     },
@@ -265,6 +333,7 @@ async function init() {
     },
     onSelectTour: (tourKey) => {
       stopCinematic();
+      closeGuide();
       const tour = MALAGA_TOURS[tourKey];
       if (tour) {
         flyTo.flyTo(tour.pos, tour.target, tour.duration || 2.5);
@@ -321,15 +390,272 @@ async function init() {
   });
 
   // Configure POI click selection to fly camera to landmark
-  ui.setLandmarks(landmarks, (landmark) => {
+  const flyToLandmark = (landmark) => {
     const [lx, ly] = projectToLocal(landmark.lon, landmark.lat);
-    // Compute camera position relative to landmark
     const dist = 220;
     const camPos = new THREE.Vector3(lx + dist * 0.6, landmark.elevation + 120, ly + dist * 0.6);
     const targetPos = new THREE.Vector3(lx, landmark.elevation + 15, ly);
-
     flyTo.flyTo(camPos, targetPos, 2.2);
+  };
+  ui.setLandmarks(landmarks, flyToLandmark);
+
+  // --- Landmark pins (floating labels projected to screen) ---
+  ui.initPins(landmarks, flyToLandmark);
+  for (const pin of ui.pins || []) {
+    const lm = pin.landmark;
+    const [x, z] = projectToLocal(lm.lon, lm.lat);
+    pin.worldPos = new THREE.Vector3(x, (lm.elevation ?? 0) + 28, z);
+  }
+  const _pinV = new THREE.Vector3();
+  function updatePins() {
+    if (!ui.pins) return;
+    const w = appContainer.clientWidth, h = appContainer.clientHeight;
+    for (const pin of ui.pins) {
+      _pinV.copy(pin.worldPos).project(camera);
+      const inView = _pinV.z < 1 && _pinV.x > -1.05 && _pinV.x < 1.05 && _pinV.y > -1.05 && _pinV.y < 1.05;
+      if (!inView) { pin.el.style.display = 'none'; continue; }
+      pin.el.style.display = '';
+      pin.el.style.left = ((_pinV.x * 0.5 + 0.5) * w).toFixed(1) + 'px';
+      pin.el.style.top = ((-_pinV.y * 0.5 + 0.5) * h).toFixed(1) + 'px';
+    }
+  }
+
+  // --- Guided tour with narration ---
+  let guideIndex = -1;
+  let guideTimer = null;
+  function showGuideStop() {
+    if (guideIndex < 0 || guideIndex >= landmarks.length) return;
+    const lm = landmarks[guideIndex];
+    const [lx, lz] = projectToLocal(lm.lon, lm.lat);
+    const elev = lm.elevation ?? 0;
+    const dist = 250;
+    flyTo.flyTo(
+      new THREE.Vector3(lx + dist * 0.62, elev + 115, lz + dist * 0.62),
+      new THREE.Vector3(lx, elev + 12, lz),
+      2.4
+    );
+    ui.showGuide(lm, guideIndex, landmarks.length);
+    clearTimeout(guideTimer);
+    guideTimer = setTimeout(() => {
+      if (guideIndex >= 0) {
+        guideIndex = (guideIndex + 1) % landmarks.length;
+        showGuideStop();
+      }
+    }, 10000);
+  }
+  function startGuidedTour() {
+    stopCinematic();
+    guideIndex = 0;
+    showGuideStop();
+  }
+  function nextGuide() {
+    if (guideIndex < 0) return;
+    guideIndex = (guideIndex + 1) % landmarks.length;
+    showGuideStop();
+  }
+  function prevGuide() {
+    if (guideIndex < 0) return;
+    guideIndex = (guideIndex - 1 + landmarks.length) % landmarks.length;
+    showGuideStop();
+  }
+  function closeGuide() {
+    if (guideIndex < 0) return;
+    guideIndex = -1;
+    clearTimeout(guideTimer);
+    ui.hideGuide();
+  }
+
+  // --- Click-to-inspect buildings ---
+  const buildingIndex = buildBuildingIndex(buildingsData);
+  const raycaster = new THREE.Raycaster();
+  const _ndc = new THREE.Vector2();
+  const highlightGroup = new THREE.Group();
+  highlightGroup.name = 'malaga_selection_highlight';
+  scene.add(highlightGroup);
+  const highlightLineMat = new THREE.LineBasicMaterial({ color: 0x38e8ff, depthTest: false, transparent: true, opacity: 0.95 });
+  const highlightFillMat = new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+  let selectedBuilding = null;
+
+  function clearHighlight() {
+    while (highlightGroup.children.length) {
+      const c = highlightGroup.children.pop();
+      if (c.geometry) c.geometry.dispose();
+    }
+  }
+
+  function clearSelection() {
+    selectedBuilding = null;
+    clearHighlight();
+    ui.hideBuildingInfo();
+  }
+
+  function selectBuilding(item) {
+    clearHighlight();
+    selectedBuilding = item;
+    const b = item.b;
+    const height = THREE.MathUtils.clamp(b.h ?? b.osmHeight ?? 12, 3, 120);
+    const area = calculateRingArea(item.pts.map(([x, z]) => new THREE.Vector2(x, z)));
+    let gx = 0, gz = 0;
+    for (const [x, z] of item.pts) { gx += x; gz += z; }
+    gx /= item.pts.length;
+    gz /= item.pts.length;
+    const groundElev = getTerrainElevation(gx, gz);
+
+    // Emissive outlines at roof and ground level
+    const addLoop = (y) => {
+      const pts = item.pts.map(([x, z]) => new THREE.Vector3(x, y, z));
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const line = new THREE.Line(geo, highlightLineMat);
+      line.renderOrder = 999;
+      highlightGroup.add(line);
+    };
+    addLoop(groundElev + height + 0.6);
+    addLoop(groundElev + 0.5);
+
+    // Translucent bounding prism
+    const w = Math.max(1, item.maxX - item.minX);
+    const d = Math.max(1, item.maxZ - item.minZ);
+    const prism = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), highlightFillMat);
+    prism.position.set((item.minX + item.maxX) / 2, groundElev + height / 2, (item.minZ + item.maxZ) / 2);
+    prism.renderOrder = 5;
+    highlightGroup.add(prism);
+
+    const [lon, lat] = localToLonLat(gx, gz);
+    ui.showBuildingInfo({
+      title: b.osmName || `Edificio #${b.id}`,
+      subtitle: `Huella Catastro/OSM · ${item.pts.length - 1} puntos`,
+      height,
+      area,
+      vertices: item.pts.length - 1,
+      usoLabel: USO_LABELS[b.uso] || 'Desconocido',
+      roof: b.rc || null,
+      lat,
+      lon
+    });
+  }
+
+  function handleSceneClick(clientX, clientY) {
+    if (cinematicPass.enabled) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(_ndc, camera);
+    const targets = [];
+    for (const m of cityResult.wallsMeshes) if (m.visible) targets.push(m);
+    for (const m of cityResult.lodMeshes) if (m.visible) targets.push(m);
+    const hits = raycaster.intersectObjects(targets, false);
+    if (hits.length > 0) {
+      const p = hits[0].point;
+      const found = buildingIndex.findAt(p.x, p.z);
+      if (found) { selectBuilding(found); return; }
+    }
+    clearSelection();
+  }
+
+  let pointerDown = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    pointerDown = { x: e.clientX, y: e.clientY, t: performance.now() };
   });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!pointerDown) return;
+    const dx = e.clientX - pointerDown.x, dy = e.clientY - pointerDown.y;
+    const dt = performance.now() - pointerDown.t;
+    pointerDown = null;
+    if (Math.hypot(dx, dy) > 6 || dt > 600) return;
+    handleSceneClick(e.clientX, e.clientY);
+  });
+
+  // --- Minimap, compass & coordinate readout ---
+  const minimapCanvas = document.getElementById('minimap');
+  const mmCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
+  const MM_SIZE = 180;
+  const mmBase = document.createElement('canvas');
+  mmBase.width = mmBase.height = 256;
+  {
+    const bctx = mmBase.getContext('2d');
+    bctx.fillStyle = '#0d2a33';
+    bctx.fillRect(0, 0, 256, 256);
+    const img = orthoTexture?.image;
+    if (img && img.width) {
+      try { bctx.drawImage(img, 0, 0, 256, 256); } catch (err) { /* ignore */ }
+    }
+  }
+  const mmBounds = orthoMeta ? orthoMeta.local : { xMin: -2500, xMax: 2500, zMin: -2500, zMax: 2500 };
+  const compassRose = document.getElementById('compass-rose');
+  const coordEl = document.getElementById('coord-readout');
+  const _camDir = new THREE.Vector3();
+
+  function mmPoint(x, z) {
+    return [
+      (x - mmBounds.xMin) / (mmBounds.xMax - mmBounds.xMin) * MM_SIZE,
+      (mmBounds.zMax - z) / (mmBounds.zMax - mmBounds.zMin) * MM_SIZE
+    ];
+  }
+  function drawMinimap() {
+    if (!mmCtx) return;
+    mmCtx.clearRect(0, 0, MM_SIZE, MM_SIZE);
+    mmCtx.drawImage(mmBase, 0, 0, MM_SIZE, MM_SIZE);
+    // Landmark dots
+    mmCtx.fillStyle = '#ffd15c';
+    for (const lm of landmarks) {
+      const [lx, lz] = projectToLocal(lm.lon, lm.lat);
+      const [px, py] = mmPoint(lx, lz);
+      mmCtx.fillRect(px - 1.5, py - 1.5, 3, 3);
+    }
+    // Selected building marker
+    if (selectedBuilding) {
+      const cx = (selectedBuilding.minX + selectedBuilding.maxX) / 2;
+      const cz = (selectedBuilding.minZ + selectedBuilding.maxZ) / 2;
+      const [px, py] = mmPoint(cx, cz);
+      mmCtx.strokeStyle = '#38e8ff';
+      mmCtx.lineWidth = 2;
+      mmCtx.beginPath();
+      mmCtx.arc(px, py, 5, 0, Math.PI * 2);
+      mmCtx.stroke();
+    }
+    // Camera position + view cone
+    camera.getWorldDirection(_camDir);
+    const heading = Math.atan2(_camDir.x, _camDir.z); // 0 = north (+z)
+    const [cx, cy] = mmPoint(camera.position.x, camera.position.z);
+    const hfov = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+    const len = 26;
+    const a1 = heading - hfov, a2 = heading + hfov;
+    mmCtx.fillStyle = 'rgba(56, 232, 255, 0.3)';
+    mmCtx.beginPath();
+    mmCtx.moveTo(cx, cy);
+    mmCtx.lineTo(cx + Math.sin(a1) * len, cy - Math.cos(a1) * len);
+    mmCtx.lineTo(cx + Math.sin(a2) * len, cy - Math.cos(a2) * len);
+    mmCtx.closePath();
+    mmCtx.fill();
+    mmCtx.fillStyle = '#38e8ff';
+    mmCtx.beginPath();
+    mmCtx.arc(cx, cy, 3, 0, Math.PI * 2);
+    mmCtx.fill();
+    // Compass rose
+    if (compassRose) {
+      compassRose.style.transform = `rotate(${(-THREE.MathUtils.radToDeg(heading)).toFixed(1)}deg)`;
+    }
+  }
+
+  // Coordinate readout under the cursor (lat/lon + LiDAR elevation)
+  let pointerPos = null;
+  let coordTimer = 0;
+  renderer.domElement.addEventListener('pointermove', (e) => { pointerPos = { x: e.clientX, y: e.clientY }; });
+  renderer.domElement.addEventListener('pointerleave', () => { pointerPos = null; });
+  const terrainGround = scene.getObjectByName('malaga_ortho_ground');
+  function updateCoords() {
+    if (!coordEl) return;
+    if (!pointerPos || !terrainGround) { coordEl.textContent = '—'; return; }
+    const rect = renderer.domElement.getBoundingClientRect();
+    _ndc.x = ((pointerPos.x - rect.left) / rect.width) * 2 - 1;
+    _ndc.y = -((pointerPos.y - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(_ndc, camera);
+    const hit = raycaster.intersectObject(terrainGround, false)[0];
+    if (!hit) { coordEl.textContent = '—'; return; }
+    const [lon, lat] = localToLonLat(hit.point.x, hit.point.z);
+    const elev = getTerrainElevation(hit.point.x, hit.point.z);
+    coordEl.textContent = `${lat.toFixed(5)}° N · ${Math.abs(lon).toFixed(5)}° O · ${Math.round(elev)} m`;
+  }
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 't' || e.key === 'T') {
@@ -337,7 +663,8 @@ async function init() {
     } else if (e.key === 'p' || e.key === 'P') {
       togglePhotoMode(!photoMode);
     } else if (e.key === 'Escape') {
-      stopCinematic();
+      if (guideIndex >= 0) closeGuide();
+      else stopCinematic();
     }
   });
 
@@ -347,7 +674,7 @@ async function init() {
   });
 
   // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, sunRaysPass, cinematicPass };
+  window.__malaga = { scene, camera, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, sunRaysPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui };
 
   // Hide loading overlay
   setProgress(100, '¡Málaga 3D listo!');
@@ -451,6 +778,15 @@ async function init() {
     if (cinematicPass.enabled) {
       cinematicPass.uniforms.uFocus.value = camera.position.distanceTo(controls.target);
       cinematicPass.uniforms.uTime.value = elapsed;
+    }
+
+    // 3i. Digital-twin UI: landmark pins, minimap/compass, cursor coordinates
+    updatePins();
+    drawMinimap();
+    coordTimer += delta;
+    if (coordTimer > 0.1) {
+      coordTimer = 0;
+      updateCoords();
     }
 
     composer.render();

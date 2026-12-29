@@ -405,6 +405,93 @@ export class MalagaUI {
         text-transform: uppercase;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       }
+
+      /* Building info card */
+      .info-card {
+        position: absolute;
+        right: 22px;
+        bottom: 330px;
+        width: 280px;
+        background: var(--glass-bg);
+        border: 1px solid var(--glass-border);
+        border-radius: 12px;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        padding: 14px 16px;
+        color: #fff;
+        pointer-events: auto;
+        z-index: 30;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      }
+      .info-card.hidden, .guide-card.hidden { display: none; }
+      .info-card h3 { font-size: 15px; margin-bottom: 2px; padding-right: 18px; }
+      .info-sub { font-size: 11px; color: var(--text-muted); margin-bottom: 10px; }
+      .info-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+      .info-row span:first-child { color: var(--text-muted); }
+      .info-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; margin-right: 5px; border: 1px solid rgba(255, 255, 255, 0.25); }
+      .info-close { position: absolute; top: 8px; right: 10px; background: none; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer; pointer-events: auto; line-height: 1; }
+      .info-close:hover { color: #fff; }
+
+      /* Guided tour narration card */
+      .guide-card {
+        position: absolute;
+        left: 50%;
+        bottom: 92px;
+        transform: translateX(-50%);
+        width: min(580px, 72vw);
+        background: var(--glass-bg);
+        border: 1px solid var(--glass-border);
+        border-radius: 14px;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        padding: 16px 20px;
+        color: #fff;
+        pointer-events: auto;
+        z-index: 35;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      }
+      .guide-progress { font-size: 11px; color: #facc15; letter-spacing: 1px; margin-bottom: 4px; }
+      .guide-title { font-size: 17px; font-weight: 700; }
+      .guide-subtitle { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+      .guide-desc { font-size: 13px; line-height: 1.45; color: #e2e8f0; margin-bottom: 12px; }
+      .guide-actions { display: flex; gap: 8px; justify-content: flex-end; }
+      .guide-btn { background: rgba(255, 255, 255, 0.08); border: 1px solid var(--glass-border); color: #fff; font-size: 12px; padding: 6px 12px; border-radius: 8px; cursor: pointer; pointer-events: auto; }
+      .guide-btn:hover { background: var(--malaga-blue); }
+
+      /* POI pins */
+      .poi-pins { position: absolute; inset: 0; pointer-events: none; z-index: 20; overflow: hidden; }
+      .poi-pin {
+        position: absolute;
+        transform: translate(-50%, -100%);
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        pointer-events: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        font-family: inherit;
+      }
+      .poi-pin-dot { width: 10px; height: 10px; border-radius: 50%; background: #facc15; border: 2px solid rgba(0, 0, 0, 0.55); box-shadow: 0 0 8px rgba(250, 204, 21, 0.8); }
+      .poi-pin-label { font-size: 11px; color: #fff; background: rgba(10, 25, 35, 0.72); padding: 2px 7px; border-radius: 999px; white-space: nowrap; border: 1px solid rgba(255, 255, 255, 0.15); order: -1; }
+      .poi-pin:hover .poi-pin-label { background: var(--malaga-blue); }
+
+      /* Minimap + compass */
+      .map-widgets { position: absolute; right: 22px; bottom: 84px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: auto; z-index: 15; }
+      #minimap { width: 150px; height: 150px; border-radius: 12px; border: 1px solid var(--glass-border); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); background: #0d2a33; }
+      .compass { width: 64px; height: 64px; border-radius: 50%; background: rgba(10, 25, 35, 0.78); border: 1px solid var(--glass-border); position: relative; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+      .compass-rose { position: absolute; inset: 0; }
+      .compass-rose span { position: absolute; font-size: 10px; font-weight: 700; color: #cbd5e1; }
+      .compass-n { top: 3px; left: 50%; transform: translateX(-50%); color: #f87171 !important; }
+      .compass-e { right: 5px; top: 50%; transform: translateY(-50%); }
+      .compass-s { bottom: 3px; left: 50%; transform: translateX(-50%); }
+      .compass-o { left: 5px; top: 50%; transform: translateY(-50%); }
+      .compass-arrow { position: absolute; left: 50%; top: 50%; width: 2px; height: 20px; background: linear-gradient(180deg, #f87171 0%, #f87171 55%, transparent 55%); transform: translate(-50%, -100%); }
+
+      /* Coordinate readout */
+      .coord-readout { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbd5e1; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border); padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
     `;
     document.head.appendChild(style);
   }
@@ -473,6 +560,11 @@ export class MalagaUI {
                 <button class="tour-chip" data-sun="night">Noche</button>
                 <button class="tour-chip" data-sun="cycle">Ciclo Día</button>
               </div>
+
+              <div class="sidebar-section-title" style="margin-top: 6px;">Visita Guiada</div>
+              <div class="tour-chips">
+                <button class="tour-chip" id="btn-guided-tour">▶ Recorrido guiado</button>
+              </div>
             </div>
 
             <div class="poi-list" id="poi-list">
@@ -502,10 +594,45 @@ export class MalagaUI {
             </label>
           </div>
 
+          <div class="coord-readout" id="coord-readout">—</div>
+
           <div class="stats-badge" id="render-stats">
             WebGL • 60 FPS • Málaga, España
           </div>
         </footer>
+
+        <!-- POI pins (projected to screen each frame) -->
+        <div class="poi-pins" id="poi-pins"></div>
+
+        <!-- Minimap + compass -->
+        <div class="map-widgets">
+          <canvas id="minimap" width="180" height="180"></canvas>
+          <div class="compass" id="compass">
+            <div class="compass-rose" id="compass-rose">
+              <span class="compass-n">N</span>
+              <span class="compass-e">E</span>
+              <span class="compass-s">S</span>
+              <span class="compass-o">O</span>
+              <div class="compass-arrow"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected building info card -->
+        <div class="info-card hidden" id="building-info-card"></div>
+
+        <!-- Guided tour narration card -->
+        <div class="guide-card hidden" id="guide-card">
+          <div class="guide-progress" id="guide-progress"></div>
+          <div class="guide-title" id="guide-title"></div>
+          <div class="guide-subtitle" id="guide-subtitle"></div>
+          <div class="guide-desc" id="guide-desc"></div>
+          <div class="guide-actions">
+            <button class="guide-btn" id="guide-prev">← Anterior</button>
+            <button class="guide-btn" id="guide-next">Siguiente →</button>
+            <button class="guide-btn" id="guide-close">Salir</button>
+          </div>
+        </div>
       </div>
 
       <!-- Floating Toggle for Sidebar -->
@@ -564,6 +691,20 @@ export class MalagaUI {
       const active = !cinematicBtn.classList.contains('active');
       if (this.callbacks.onToggleCinematic) this.callbacks.onToggleCinematic(active);
     });
+
+    // Guided tour
+    const guidedBtn = this.container.querySelector('#btn-guided-tour');
+    if (guidedBtn) {
+      guidedBtn.addEventListener('click', () => {
+        if (this.callbacks.onStartGuidedTour) this.callbacks.onStartGuidedTour();
+      });
+    }
+    const guidePrev = this.container.querySelector('#guide-prev');
+    const guideNext = this.container.querySelector('#guide-next');
+    const guideClose = this.container.querySelector('#guide-close');
+    if (guidePrev) guidePrev.addEventListener('click', () => { if (this.callbacks.onGuidePrev) this.callbacks.onGuidePrev(); });
+    if (guideNext) guideNext.addEventListener('click', () => { if (this.callbacks.onGuideNext) this.callbacks.onGuideNext(); });
+    if (guideClose) guideClose.addEventListener('click', () => { if (this.callbacks.onGuideClose) this.callbacks.onGuideClose(); });
 
     // Tour chips
     const tourChips = this.container.querySelectorAll('#tour-chips .tour-chip');
@@ -700,6 +841,82 @@ export class MalagaUI {
     if (root) root.classList.toggle('cinematic', on);
     const btn = this.container.querySelector('#btn-cinematic');
     if (btn) btn.classList.toggle('active', on);
+  }
+
+  /**
+   * Show the floating info card for a selected building
+   */
+  showBuildingInfo(info) {
+    const card = this.container.querySelector('#building-info-card');
+    if (!card) return;
+    const roof = info.roof
+      ? `<span class="info-swatch" style="background: rgb(${info.roof[0]}, ${info.roof[1]}, ${info.roof[2]})"></span>rgb(${info.roof[0]}, ${info.roof[1]}, ${info.roof[2]})`
+      : '—';
+    card.innerHTML = `
+      <button class="info-close" id="info-close" title="Cerrar">✕</button>
+      <h3>${info.title}</h3>
+      <div class="info-sub">${info.subtitle}</div>
+      <div class="info-row"><span>Altura (LiDAR)</span><span>${info.height.toFixed(1)} m</span></div>
+      <div class="info-row"><span>Huella</span><span>${Math.round(info.area)} m² · ${info.vertices} vértices</span></div>
+      <div class="info-row"><span>Uso</span><span>${info.usoLabel}</span></div>
+      <div class="info-row"><span>Color de tejado</span><span>${roof}</span></div>
+      <div class="info-row"><span>Coordenadas</span><span>${info.lat.toFixed(5)}°, ${info.lon.toFixed(5)}°</span></div>
+    `;
+    card.classList.remove('hidden');
+    const closeBtn = card.querySelector('#info-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        this.hideBuildingInfo();
+        if (this.callbacks.onClearSelection) this.callbacks.onClearSelection();
+      });
+    }
+  }
+
+  hideBuildingInfo() {
+    const card = this.container.querySelector('#building-info-card');
+    if (card) card.classList.add('hidden');
+  }
+
+  /**
+   * Create floating pins for the landmarks (positions updated each frame)
+   */
+  initPins(landmarks, onSelect) {
+    const container = this.container.querySelector('#poi-pins');
+    if (!container) return;
+    container.innerHTML = '';
+    this.pins = landmarks.map((lm) => {
+      const el = document.createElement('button');
+      el.className = 'poi-pin';
+      el.innerHTML = `<span class="poi-pin-dot"></span><span class="poi-pin-label">${lm.name}</span>`;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (onSelect) onSelect(lm);
+      });
+      container.appendChild(el);
+      return { el, landmark: lm };
+    });
+  }
+
+  /**
+   * Guided tour narration card
+   */
+  showGuide(landmark, index, total) {
+    const card = this.container.querySelector('#guide-card');
+    if (!card) return;
+    const prog = card.querySelector('#guide-progress');
+    const title = card.querySelector('#guide-title');
+    const sub = card.querySelector('#guide-subtitle');
+    const desc = card.querySelector('#guide-desc');
+    if (prog) prog.textContent = `RECORRIDO GUIADO · PARADA ${index + 1} / ${total}`;
+    if (title) title.textContent = landmark.name || landmark.id;
+    if (sub) sub.textContent = [landmark.category, landmark.subtitle].filter(Boolean).join(' · ');
+    if (desc) desc.textContent = landmark.description || '';
+    card.classList.remove('hidden');
+  }
+
+  hideGuide() {
+    const card = this.container.querySelector('#guide-card');
+    if (card) card.classList.add('hidden');
   }
 
   updateStats(text) {

@@ -30,6 +30,14 @@ export function projectToLocal(lon, lat) {
 }
 
 /**
+ * Inverse projection: local [x, z=north] meters back to [lon, lat] degrees.
+ */
+export function localToLonLat(x, z) {
+  const [lon, lat] = projection.invert([x, -z]);
+  return [lon, lat];
+}
+
+/**
  * Convert a polygon ring of [lon, lat] pairs into Vector2 local coordinates.
  */
 export function projectRing(ring) {
