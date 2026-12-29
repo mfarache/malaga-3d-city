@@ -117,6 +117,56 @@ export function getTerrainElevation(x, y) {
 }
 
 /**
+ * Derive a tangent-space normal map for the terrain from the real LiDAR
+ * elevation grid (hillshade relief). Covers the ortho local bounds so it maps
+ * 1:1 onto the ortho-draped terrain mesh (u = east, v = north).
+ */
+export function createTerrainNormalTexture(xMin, xMax, zMin, zMax, size = 1024) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+
+  const dx = (xMax - xMin) / size;
+  const dz = (zMax - zMin) / size;
+  const eps = Math.max(dx, 3.0); // gradient sample spacing (meters)
+  const strength = 1.6;          // exaggerate relief slightly for readability
+
+  for (let py = 0; py < size; py++) {
+    const z = zMax - (py + 0.5) * dz; // canvas top row = north
+    for (let px = 0; px < size; px++) {
+      const x = xMin + (px + 0.5) * dx;
+      const eL = getTerrainElevation(x - eps, z);
+      const eR = getTerrainElevation(x + eps, z);
+      const eS = getTerrainElevation(x, z - eps);
+      const eN = getTerrainElevation(x, z + eps);
+      const dhdx = (eR - eL) / (2 * eps);
+      const dhdz = (eN - eS) / (2 * eps);
+
+      // World normal (-dh/dx, 1, -dh/dz) -> tangent space (x=east, y=north, z=up)
+      let nx = -dhdx * strength;
+      let ny = -dhdz * strength;
+      let nz = 1.0;
+      const len = Math.hypot(nx, ny, nz);
+      nx /= len; ny /= len; nz /= len;
+
+      const o = (py * size + px) * 4;
+      img.data[o] = (nx * 0.5 + 0.5) * 255;
+      img.data[o + 1] = (ny * 0.5 + 0.5) * 255;
+      img.data[o + 2] = (nz * 0.5 + 0.5) * 255;
+      img.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
+}
+
+/**
  * Facade variants: Málaga stucco, ochre, brick and modern concrete/glass.
  * All variants share the same layout (ground floor band bottom 33% + two
  * upper floors) so the shader UV remapping works uniformly.

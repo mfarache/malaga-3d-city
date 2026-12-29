@@ -21,6 +21,7 @@ import {
   calculateRingPerimeter,
   isClockwise,
   getTerrainElevation,
+  createTerrainNormalTexture,
   createFacadeTextureSet,
   createRoofTexture,
   MALAGA_ORIGIN
@@ -262,10 +263,9 @@ const SSAOShader = {
     }
 
     void main() {
-      vec4 color = texture2D(tDiffuse, vUv);
       float d = texture2D(tDepth, vUv).x;
       if (d >= 0.9999) {
-        gl_FragColor = color;
+        gl_FragColor = vec4(1.0, 1.0, 1.0, d);
         return;
       }
 
@@ -292,7 +292,8 @@ const SSAOShader = {
       }
 
       float ao = 1.0 - (occ / 16.0) * uIntensity;
-      gl_FragColor = vec4(color.rgb * ao, color.a);
+      // Pack AO in rgb, raw depth in alpha for the bilateral blur pass
+      gl_FragColor = vec4(ao, ao, ao, d);
     }
   `
 };
@@ -301,6 +302,11 @@ class SSAOPass extends ShaderPass {
   constructor(camera, width, height) {
     super(SSAOShader);
     this.camera = camera;
+    this.needsSwap = false; // renders AO into its own target, not the composer chain
+    this.aoTarget = new THREE.WebGLRenderTarget(width, height, {
+      type: THREE.HalfFloatType,
+      depthBuffer: false
+    });
     this.uniforms.uResolution.value.set(width, height);
 
     // Seeded hemisphere kernel
@@ -320,17 +326,103 @@ class SSAOPass extends ShaderPass {
     }
   }
 
-  render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+  setSize(width, height) {
+    this.aoTarget.setSize(width, height);
+  }
+
+  render(renderer, writeBuffer, readBuffer) {
     this.uniforms.tDepth.value = readBuffer.depthTexture;
     this.uniforms.uInverseProjectionMatrix.value.copy(this.camera.projectionMatrixInverse);
     this.uniforms.uProjectionMatrix.value.copy(this.camera.projectionMatrix);
     this.uniforms.uResolution.value.set(readBuffer.width, readBuffer.height);
+
+    const prevTarget = renderer.getRenderTarget();
+    this._fsQuad.material = this.material;
+    renderer.setRenderTarget(this.aoTarget);
+    renderer.clear();
+    this._fsQuad.render(renderer);
+    renderer.setRenderTarget(prevTarget);
+  }
+}
+
+/**
+ * Bilateral blur + composite for SSAO: 5x5 depth-aware blur of the AO packed
+ * in the SSAO target (alpha holds raw depth), multiplied over the scene color.
+ */
+const SSAOBlurShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tAO: { value: null },
+    uResolution: { value: new THREE.Vector2(1, 1) },
+    uNear: { value: 0.5 },
+    uFar: { value: 30000 }
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tAO;
+    uniform vec2 uResolution;
+    uniform float uNear;
+    uniform float uFar;
+    varying vec2 vUv;
+
+    float linearDepth(float d) {
+      float z = d * 2.0 - 1.0;
+      return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
+    }
+
+    void main() {
+      vec4 center = texture2D(tAO, vUv);
+      float centerD = linearDepth(center.a);
+      vec2 px = 1.0 / uResolution;
+
+      float aoSum = 0.0;
+      float wSum = 0.0;
+      for (int i = -2; i <= 2; i++) {
+        for (int j = -2; j <= 2; j++) {
+          vec4 s = texture2D(tAO, vUv + vec2(float(i), float(j)) * px);
+          float sd = linearDepth(s.a);
+          float depthW = exp(-abs(sd - centerD) / 1.5);
+          float spatialW = exp(-float(i * i + j * j) / 4.5);
+          float w = depthW * spatialW;
+          aoSum += s.r * w;
+          wSum += w;
+        }
+      }
+      float ao = aoSum / max(wSum, 1e-4);
+
+      vec4 color = texture2D(tDiffuse, vUv);
+      gl_FragColor = vec4(color.rgb * ao, 1.0);
+    }
+  `
+};
+
+class SSAOBlurPass extends ShaderPass {
+  constructor(ssaoPass, camera, width, height) {
+    super(SSAOBlurShader);
+    this.ssaoPass = ssaoPass;
+    this.camera = camera;
+    this.uniforms.uResolution.value.set(width, height);
+  }
+
+  render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+    this.uniforms.tAO.value = this.ssaoPass.aoTarget.texture;
+    this.uniforms.uResolution.value.set(readBuffer.width, readBuffer.height);
+    this.uniforms.uNear.value = this.camera.near;
+    this.uniforms.uFar.value = this.camera.far;
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
   }
 }
 
 /**
- * Post-processing pipeline: linear render -> SSAO -> subtle bloom -> ACES tone mapping + sRGB
+ * Post-processing pipeline: linear render -> SSAO + bilateral blur -> subtle bloom
+ * -> tone mapping + sRGB -> SMAA
  */
 export function createPostprocessing(renderer, scene, camera) {
   const size = renderer.getSize(new THREE.Vector2());
@@ -351,6 +443,8 @@ export function createPostprocessing(renderer, scene, camera) {
   composer.addPass(new RenderPass(scene, camera));
   const ssaoPass = new SSAOPass(camera, w, h);
   composer.addPass(ssaoPass);
+  const ssaoBlurPass = new SSAOBlurPass(ssaoPass, camera, w, h);
+  composer.addPass(ssaoBlurPass);
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.16, 0.5, 0.92);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
@@ -363,6 +457,7 @@ export function createPostprocessing(renderer, scene, camera) {
     const pw = Math.max(1, Math.floor(width * ratio));
     const ph = Math.max(1, Math.floor(height * ratio));
     composer.setSize(width, height);
+    ssaoPass.setSize(pw, ph);
     smaaPass.setSize(pw, ph);
     for (const target of [composer.renderTarget1, composer.renderTarget2]) {
       if (target.depthTexture) {
@@ -373,7 +468,7 @@ export function createPostprocessing(renderer, scene, camera) {
     }
   }
 
-  return { composer, bloomPass, ssaoPass, smaaPass, resize };
+  return { composer, bloomPass, ssaoPass, ssaoBlurPass, smaaPass, resize };
 }
 
 /**
@@ -442,10 +537,61 @@ function createTerrainGeometry({ xMin, xMax, zMin, zMax, segX, segZ, elevOffset 
 }
 
 /**
+ * Soft ground ambient-occlusion texture: building footprints rasterized on
+ * white and blurred, used as an aoMap on the ortho terrain to ground the
+ * buildings (dark halo around each footprint, strongest at the walls).
+ */
+function createGroundAO(orthoMeta, buildingsData, size = 2048) {
+  const { xMin, xMax, zMin, zMax } = orthoMeta.local;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+
+  const sx = size / (xMax - xMin);
+  const sz = size / (zMax - zMin);
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  for (const b of buildingsData.buildings || []) {
+    const ring = b.ring;
+    if (!ring || ring.length < 4) continue;
+    const pts = projectRing(ring);
+    ctx.moveTo((pts[0].x - xMin) * sx, (zMax - pts[0].y) * sz);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo((pts[i].x - xMin) * sx, (zMax - pts[i].y) * sz);
+    }
+    ctx.closePath();
+  }
+  ctx.fill();
+
+  // Blur to turn hard footprints into soft contact occlusion
+  const blurred = document.createElement('canvas');
+  blurred.width = size;
+  blurred.height = size;
+  const bctx = blurred.getContext('2d');
+  bctx.fillStyle = '#ffffff';
+  bctx.fillRect(0, 0, size, size);
+  if (typeof bctx.filter === 'string') {
+    bctx.filter = 'blur(4px)';
+    bctx.drawImage(canvas, 0, 0);
+    bctx.filter = 'none';
+  } else {
+    bctx.drawImage(canvas, 0, 0);
+  }
+
+  const tex = new THREE.CanvasTexture(blurred);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+/**
  * Terrain: coarse vertex-colored outer mesh over the full elevation grid,
  * plus the inner PNOA orthophoto-draped mesh over the city core.
  */
-export function buildTerrain(scene, orthoMeta = null, orthoTexture = null) {
+export function buildTerrain(scene, orthoMeta = null, orthoTexture = null, buildingsData = null) {
   const group = new THREE.Group();
   group.name = 'malaga_terrain';
 
@@ -474,6 +620,18 @@ export function buildTerrain(scene, orthoMeta = null, orthoTexture = null) {
       roughness: 0.92,
       metalness: 0.0
     });
+
+    // Hillshade normal map derived from the LiDAR elevation grid
+    const terrainNormal = createTerrainNormalTexture(xMin, xMax, zMin, zMax, 1024);
+    innerMat.normalMap = terrainNormal;
+    innerMat.normalScale = new THREE.Vector2(1.1, 1.1);
+
+    // Contact AO baked from building footprints
+    if (buildingsData) {
+      innerMat.aoMap = createGroundAO(orthoMeta, buildingsData, 2048);
+      innerMat.aoMapIntensity = 0.85;
+    }
+
     const innerMesh = new THREE.Mesh(innerGeo, innerMat);
     innerMesh.receiveShadow = true;
     innerMesh.name = 'malaga_ortho_ground';
@@ -1650,13 +1808,104 @@ export function buildLandmarks(scene, landmarksList) {
     roughness: 0.9
   });
 
+  const whiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf0e9d8,
+    roughness: 0.88
+  });
+
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: 0xa85a3a,
+    roughness: 0.8
+  });
+
   const goldMat = new THREE.MeshStandardMaterial({
     color: 0xd4af37,
     metalness: 0.8,
     roughness: 0.2
   });
 
-  // 1. La Farola Lighthouse (Iconic 42m red & white tower)
+  const openingMat = new THREE.MeshStandardMaterial({
+    color: 0x1d1b18,
+    roughness: 0.95
+  });
+
+  // --- Geometry helpers -----------------------------------------------------
+
+  // Merge a list of transformed box geometries into a single mesh
+  function mergedBoxes(geos, mat, castShadow = true) {
+    if (!geos.length) return null;
+    const merged = mergeGeometries(geos, false);
+    if (!merged) return null;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function pushBox(geos, w, h, d, x, y, z, rotY = 0) {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (rotY) g.rotateY(rotY);
+    g.translate(x, y, z);
+    geos.push(g);
+  }
+
+  // Crenellation merlons around a rectangle perimeter (centered at cx, cz)
+  function merlonsRect(geos, cx, cz, w, d, y, spacing = 4.5, mw = 1.8, mh = 2.0, md = 1.2) {
+    const nx = Math.max(2, Math.round(w / spacing));
+    for (let i = 0; i < nx; i++) {
+      const x = cx - w / 2 + (i + 0.5) * (w / nx);
+      for (const z of [cz - d / 2, cz + d / 2]) {
+        pushBox(geos, mw, mh, md, x, y + mh / 2, z);
+      }
+    }
+    const nz = Math.max(2, Math.round(d / spacing));
+    for (let i = 0; i < nz; i++) {
+      const z = cz - d / 2 + (i + 0.5) * (d / nz);
+      for (const x of [cx - w / 2, cx + w / 2]) {
+        pushBox(geos, md, mh, mw, x, y + mh / 2, z);
+      }
+    }
+  }
+
+  // Crenellation merlons following a polygon path (points with .x / .y=z)
+  function merlonsPolygon(geos, pts, y, spacing = 5.5, mw = 1.9, mh = 2.1, md = 1.3) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const n = Math.max(1, Math.round(len / spacing));
+      const angle = Math.atan2(b.x - a.x, b.y - a.y);
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        pushBox(geos, md, mh, mw, a.x + (b.x - a.x) * t, y + mh / 2, a.y + (b.y - a.y) * t, angle);
+      }
+    }
+  }
+
+  // Simple gabled roof (ridge along x, length w, span d, height h)
+  function gableRoofMesh(w, d, h, mat, yBase = 0) {
+    const hw = w / 2, hd = d / 2;
+    const positions = [
+      // south slope
+      -hw, 0, hd,  hw, 0, hd,  hw, h, 0,
+      -hw, 0, hd,  hw, h, 0,  -hw, h, 0,
+      // north slope
+      hw, 0, -hd,  -hw, 0, -hd,  -hw, h, 0,
+      hw, 0, -hd,  -hw, h, 0,  hw, h, 0,
+      // gable ends
+      -hw, 0, -hd,  -hw, 0, hd,  -hw, h, 0,
+      hw, 0, hd,  hw, 0, -hd,  hw, h, 0
+    ];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.y = yBase;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // --- 1. La Farola Lighthouse ----------------------------------------------
   const farola = landmarksList.find(l => l.id === 'la_farola');
   if (farola) {
     const [lx, ly] = projectToLocal(farola.lon, farola.lat);
@@ -1665,46 +1914,51 @@ export function buildLandmarks(scene, landmarksList) {
     const towerGroup = new THREE.Group();
     towerGroup.position.set(lx, elev, ly);
 
+    // Plinth
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.2, 3, 16), stoneMat);
+    plinth.position.y = 1.5;
+    plinth.castShadow = true;
+    towerGroup.add(plinth);
+
     // Striped cylinder body
-    const towerGeo = new THREE.CylinderGeometry(2.2, 3.2, 36, 16);
-    const towerMat = new THREE.MeshStandardMaterial({
-      color: 0xe8e4da,
-      roughness: 0.6
-    });
-    const tower = new THREE.Mesh(towerGeo, towerMat);
-    tower.position.y = 18;
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.6 });
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.2, 34, 16), towerMat);
+    tower.position.y = 20;
     tower.castShadow = true;
     towerGroup.add(tower);
 
     // Red horizontal bands
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.6 });
     for (let i = 0; i < 3; i++) {
-      const bandGeo = new THREE.CylinderGeometry(2.45 - i * 0.15, 2.65 - i * 0.15, 3.5, 16);
-      const bandMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.6 });
-      const band = new THREE.Mesh(bandGeo, bandMat);
-      band.position.y = 8 + i * 10;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(2.45 - i * 0.15, 2.65 - i * 0.15, 3.5, 16), bandMat);
+      band.position.y = 10 + i * 10;
       towerGroup.add(band);
     }
 
+    // Gallery railing ring
+    const gallery = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.12, 6, 24), darkStoneMat);
+    gallery.rotation.x = Math.PI / 2;
+    gallery.position.y = 37.2;
+    towerGroup.add(gallery);
+
     // Lamp room & dome
-    const lampRoomGeo = new THREE.CylinderGeometry(2.0, 2.0, 4, 12);
     const lampMat = new THREE.MeshStandardMaterial({
       color: 0x2c3e50,
       emissive: 0xfff2a8,
       emissiveIntensity: 1.2
     });
-    const lampRoom = new THREE.Mesh(lampRoomGeo, lampMat);
-    lampRoom.position.y = 38;
+    const lampRoom = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 4, 12), lampMat);
+    lampRoom.position.y = 39;
     towerGroup.add(lampRoom);
 
-    const domeGeo = new THREE.SphereGeometry(2.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    const dome = new THREE.Mesh(domeGeo, darkStoneMat);
-    dome.position.y = 40;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), darkStoneMat);
+    dome.position.y = 41;
     towerGroup.add(dome);
 
     landmarksGroup.add(towerGroup);
   }
 
-  // 2. Alcazaba Double Walls & Garden Courtyard
+  // --- 2. Alcazaba: walled citadel with towers, crenellations, palaces -------
   const alcazaba = landmarksList.find(l => l.id === 'alcazaba');
   if (alcazaba) {
     const [ax, ay] = projectToLocal(alcazaba.lon, alcazaba.lat);
@@ -1713,41 +1967,89 @@ export function buildLandmarks(scene, landmarksList) {
     const fortGroup = new THREE.Group();
     fortGroup.position.set(ax, elev, ay);
 
-    // Main fortress walls (irregular polygon enclosure)
+    // Main fortress walls (irregular polygon enclosure, solid plateau 12 m high)
     const wallShape = new THREE.Shape();
     const r = 140;
+    const polyPts = [];
     for (let i = 0; i <= 8; i++) {
       const angle = (i / 8) * Math.PI * 2;
       const px = Math.cos(angle) * (r * (0.85 + Math.sin(i * 2) * 0.15));
-      const py = Math.sin(angle) * (r * (0.85 + Math.cos(i * 3) * 0.15));
-      if (i === 0) wallShape.moveTo(px, py);
-      else wallShape.lineTo(px, py);
+      const pz = Math.sin(angle) * (r * (0.85 + Math.cos(i * 3) * 0.15));
+      polyPts.push({ x: px, y: pz });
+      if (i === 0) wallShape.moveTo(px, pz);
+      else wallShape.lineTo(px, pz);
     }
 
-    const wallGeo = new THREE.ExtrudeGeometry(wallShape, {
-      depth: 12,
-      bevelEnabled: false
-    });
+    const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: 12, bevelEnabled: false });
     wallGeo.rotateX(-Math.PI / 2);
     const wallMesh = new THREE.Mesh(wallGeo, stoneMat);
     wallMesh.castShadow = true;
     wallMesh.receiveShadow = true;
     fortGroup.add(wallMesh);
 
+    // Crenellations along the whole perimeter
+    const merlonGeos = [];
+    merlonsPolygon(merlonGeos, polyPts, 12, 6, 2.0, 2.2, 1.3);
+    const merlonMesh = mergedBoxes(merlonGeos, darkStoneMat);
+    if (merlonMesh) fortGroup.add(merlonMesh);
+
+    // Square corner towers with their own merlons
+    const towerAngles = [0.5, 2.1, 3.6, 5.2];
+    const towerGeos = [];
+    const towerMerlons = [];
+    for (const a of towerAngles) {
+      const rr = r * (0.85 + Math.sin(a * 2) * 0.15) * 0.92;
+      const tx = Math.cos(a) * rr;
+      const tz = Math.sin(a) * rr;
+      pushBox(towerGeos, 11, 18, 11, tx, 9, tz, a);
+      merlonsRect(towerMerlons, tx, tz, 11, 11, 18, 3.6, 1.6, 1.8, 1.1);
+    }
+    const towersMesh = mergedBoxes(towerGeos, stoneMat);
+    if (towersMesh) fortGroup.add(towersMesh);
+    const towerMerlonMesh = mergedBoxes(towerMerlons, darkStoneMat);
+    if (towerMerlonMesh) fortGroup.add(towerMerlonMesh);
+
+    // Inner palaces (whitewashed with tiled gable roofs) on the plateau
+    const palace1 = new THREE.Mesh(new THREE.BoxGeometry(36, 9, 14), whiteMat);
+    palace1.position.set(-28, 12 + 4.5, 18);
+    palace1.castShadow = true;
+    fortGroup.add(palace1);
+    const roof1 = gableRoofMesh(36, 14, 4.5, roofMat, 12 + 9);
+    roof1.position.x = -28;
+    roof1.position.z = 18;
+    fortGroup.add(roof1);
+
+    const palace2 = new THREE.Mesh(new THREE.BoxGeometry(24, 8, 12), whiteMat);
+    palace2.position.set(26, 12 + 4, -22);
+    palace2.castShadow = true;
+    fortGroup.add(palace2);
+    const roof2 = gableRoofMesh(24, 12, 4, roofMat, 12 + 8);
+    roof2.position.x = 26;
+    roof2.position.z = -22;
+    fortGroup.add(roof2);
+
     // Interior courtyard garden pool
-    const poolGeo = new THREE.CylinderGeometry(18, 18, 1.2, 24);
-    const poolMat = new THREE.MeshPhysicalMaterial({
-      color: 0x2b86b8,
-      roughness: 0.1
-    });
-    const pool = new THREE.Mesh(poolGeo, poolMat);
+    const pool = new THREE.Mesh(
+      new THREE.CylinderGeometry(18, 18, 1.2, 24),
+      new THREE.MeshPhysicalMaterial({ color: 0x2b86b8, roughness: 0.1 })
+    );
     pool.position.y = 12.5;
     fortGroup.add(pool);
+
+    // Garden hedges around the pool (low green boxes)
+    const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x3c6b3a, roughness: 0.9 });
+    const hedgeGeos = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      pushBox(hedgeGeos, 10, 1.2, 2, Math.cos(a) * 26, 12.6, Math.sin(a) * 26, -a);
+    }
+    const hedgeMesh = mergedBoxes(hedgeGeos, hedgeMat);
+    if (hedgeMesh) fortGroup.add(hedgeMesh);
 
     landmarksGroup.add(fortGroup);
   }
 
-  // 3. Gibralfaro Castle Keep & Battlements
+  // --- 3. Gibralfaro Castle: keep, corner towers, lower walls -----------------
   const gibralfaro = landmarksList.find(l => l.id === 'gibralfaro');
   if (gibralfaro) {
     const [gx, gy] = projectToLocal(gibralfaro.lon, gibralfaro.lat);
@@ -1756,28 +2058,66 @@ export function buildLandmarks(scene, landmarksList) {
     const castleGroup = new THREE.Group();
     castleGroup.position.set(gx, elev, gy);
 
-    // Main Keep Tower
-    const keepGeo = new THREE.BoxGeometry(28, 22, 28);
-    const keep = new THREE.Mesh(keepGeo, darkStoneMat);
+    // Main Keep
+    const keep = new THREE.Mesh(new THREE.BoxGeometry(28, 22, 28), darkStoneMat);
     keep.position.y = 11;
     keep.castShadow = true;
+    keep.receiveShadow = true;
     castleGroup.add(keep);
 
-    // Battlements (Crenellations)
-    const crenelGeo = new THREE.BoxGeometry(4, 3, 2);
-    for (let i = 0; i < 8; i++) {
-      const c = new THREE.Mesh(crenelGeo, stoneMat);
-      c.position.set(-14 + i * 4, 23.5, 14);
-      castleGroup.add(c);
-      const c2 = new THREE.Mesh(crenelGeo, stoneMat);
-      c2.position.set(-14 + i * 4, 23.5, -14);
-      castleGroup.add(c2);
+    // Keep battlements
+    const keepMerlons = [];
+    merlonsRect(keepMerlons, 0, 0, 28, 28, 22, 4.2, 1.9, 2.2, 1.3);
+    const keepMerlonMesh = mergedBoxes(keepMerlons, stoneMat);
+    if (keepMerlonMesh) castleGroup.add(keepMerlonMesh);
+
+    // Corner towers (cylindrical) with conical caps
+    const cornerPositions = [[-14, -14], [14, -14], [-14, 14], [14, 14]];
+    const towerMeshGeos = [];
+    const capGeos = [];
+    for (const [tx, tz] of cornerPositions) {
+      const t = new THREE.CylinderGeometry(4.6, 5.0, 26, 12);
+      t.translate(tx, 13, tz);
+      towerMeshGeos.push(t.toNonIndexed());
+      const cap = new THREE.ConeGeometry(5.4, 5.5, 12);
+      cap.translate(tx, 26 + 2.75, tz);
+      capGeos.push(cap.toNonIndexed());
     }
+    const towersMesh = new THREE.Mesh(mergeGeometries(towerMeshGeos, false), stoneMat);
+    towersMesh.castShadow = true;
+    castleGroup.add(towersMesh);
+    const capsMesh = new THREE.Mesh(mergeGeometries(capGeos, false), roofMat);
+    capsMesh.castShadow = true;
+    castleGroup.add(capsMesh);
+
+    // Lower curtain wall ring (46 x 46) with merlons
+    const curtainGeos = [];
+    pushBox(curtainGeos, 46, 7, 1.8, 0, 3.5, -23);
+    pushBox(curtainGeos, 46, 7, 1.8, 0, 3.5, 23);
+    pushBox(curtainGeos, 1.8, 7, 46, -23, 3.5, 0);
+    pushBox(curtainGeos, 1.8, 7, 46, 23, 3.5, 0);
+    const curtainMesh = mergedBoxes(curtainGeos, darkStoneMat);
+    if (curtainMesh) castleGroup.add(curtainMesh);
+    const curtainMerlons = [];
+    merlonsRect(curtainMerlons, 0, 0, 46, 46, 7, 5.5, 1.8, 2.0, 1.2);
+    const curtainMerlonMesh = mergedBoxes(curtainMerlons, stoneMat);
+    if (curtainMerlonMesh) castleGroup.add(curtainMerlonMesh);
+
+    // Flagpole on the keep
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 6), darkStoneMat);
+    pole.position.y = 22 + 4.5;
+    castleGroup.add(pole);
+    const flag = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 2.0),
+      new THREE.MeshStandardMaterial({ color: 0xc0392b, side: THREE.DoubleSide, roughness: 0.9 })
+    );
+    flag.position.set(1.7, 22 + 7.5, 0);
+    castleGroup.add(flag);
 
     landmarksGroup.add(castleGroup);
   }
 
-  // 4. Cathedral Twin Bell Towers ("La Manquita" unfinished tower)
+  // --- 4. Cathedral: towers, nave + tiled roof, buttresses, rose window ------
   const cathedral = landmarksList.find(l => l.id === 'cathedral');
   if (cathedral) {
     const [cx, cy] = projectToLocal(cathedral.lon, cathedral.lat);
@@ -1786,31 +2126,122 @@ export function buildLandmarks(scene, landmarksList) {
     const cathGroup = new THREE.Group();
     cathGroup.position.set(cx, elev, cy);
 
-    // Tower 1 (Completed North Tower ~85m)
-    const tower1Geo = new THREE.BoxGeometry(10, 75, 10);
-    const tower1 = new THREE.Mesh(tower1Geo, stoneMat);
+    // North Tower (completed, ~75 m) with belfry openings, cornices, dome
+    const tower1 = new THREE.Mesh(new THREE.BoxGeometry(10, 75, 10), stoneMat);
     tower1.position.set(-14, 37.5, 0);
     tower1.castShadow = true;
     cathGroup.add(tower1);
+    // cornice bands
+    for (const y of [52, 66, 73]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.9, 11.4), darkStoneMat);
+      band.position.set(-14, y, 0);
+      cathGroup.add(band);
+    }
+    // belfry openings on 4 sides
+    const belfry1 = [];
+    for (const [ox, oz, w, d] of [[0, 5.05, 3.4, 0.3], [0, -5.05, 3.4, 0.3], [5.05, 0, 0.3, 3.4], [-5.05, 0, 0.3, 3.4]]) {
+      pushBox(belfry1, w, 6.5, d, -14 + ox, 59, oz);
+    }
+    const belfryMesh1 = mergedBoxes(belfry1, openingMat, false);
+    if (belfryMesh1) cathGroup.add(belfryMesh1);
+    // dome + lantern
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(4.4, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), roofMat);
+    dome.position.set(-14, 75, 0);
+    dome.castShadow = true;
+    cathGroup.add(dome);
+    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 3.2, 8), stoneMat);
+    lantern.position.set(-14, 75 + 4.4 + 1.4, 0);
+    cathGroup.add(lantern);
 
-    // Tower 2 (Unfinished South Tower "La Manquita" ~45m)
-    const tower2Geo = new THREE.BoxGeometry(10, 40, 10);
-    const tower2 = new THREE.Mesh(tower2Geo, stoneMat);
+    // South Tower ("La Manquita", unfinished, ~40 m) with open belfry + pinnacles
+    const tower2 = new THREE.Mesh(new THREE.BoxGeometry(10, 40, 10), stoneMat);
     tower2.position.set(14, 20, 0);
     tower2.castShadow = true;
     cathGroup.add(tower2);
+    for (const y of [30, 39]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.9, 11.4), darkStoneMat);
+      band.position.set(14, y, 0);
+      cathGroup.add(band);
+    }
+    const belfry2 = [];
+    for (const [ox, oz, w, d] of [[0, 5.05, 3.4, 0.3], [0, -5.05, 3.4, 0.3], [5.05, 0, 0.3, 3.4], [-5.05, 0, 0.3, 3.4]]) {
+      pushBox(belfry2, w, 6, d, 14 + ox, 35, oz);
+    }
+    const belfryMesh2 = mergedBoxes(belfry2, openingMat, false);
+    if (belfryMesh2) cathGroup.add(belfryMesh2);
+    const pinnacleGeos = [];
+    for (const [px, pz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
+      pushBox(pinnacleGeos, 1.3, 3.6, 1.3, 14 + px, 41.8, pz);
+    }
+    const pinnacles = mergedBoxes(pinnacleGeos, darkStoneMat);
+    if (pinnacles) cathGroup.add(pinnacles);
 
-    // Central Nave & Transept
-    const naveGeo = new THREE.BoxGeometry(36, 32, 22);
-    const nave = new THREE.Mesh(naveGeo, stoneMat);
+    // Central nave + transept
+    const nave = new THREE.Mesh(new THREE.BoxGeometry(36, 32, 22), stoneMat);
     nave.position.set(0, 16, 0);
     nave.castShadow = true;
+    nave.receiveShadow = true;
     cathGroup.add(nave);
+
+    // Tiled gabled roof over the nave (ridge along x)
+    const naveRoof = gableRoofMesh(38, 24, 7.5, roofMat, 32);
+    cathGroup.add(naveRoof);
+
+    // Buttresses along both long sides with pinnacles
+    const buttGeos = [];
+    const buttPinGeos = [];
+    for (let bx = -15; bx <= 15; bx += 5) {
+      for (const side of [-1, 1]) {
+        pushBox(buttGeos, 1.6, 26, 2.4, bx, 13, side * (11 + 1.2));
+        pushBox(buttPinGeos, 1.5, 4.5, 1.5, bx, 26 + 2.25, side * (11 + 1.2));
+      }
+    }
+    // Corner buttresses
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      pushBox(buttGeos, 2.4, 28, 2.4, sx * 18, 14, sz * 11);
+    }
+    const buttMesh = mergedBoxes(buttGeos, darkStoneMat);
+    if (buttMesh) cathGroup.add(buttMesh);
+    const buttPinMesh = mergedBoxes(buttPinGeos, stoneMat);
+    if (buttPinMesh) cathGroup.add(buttPinMesh);
+
+    // Rose window on the south wall (z = +11)
+    const roseGlass = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.5, 24), openingMat);
+    roseGlass.rotation.x = Math.PI / 2;
+    roseGlass.position.set(0, 24, 11.2);
+    cathGroup.add(roseGlass);
+    const roseRing = new THREE.Mesh(new THREE.TorusGeometry(3.7, 0.45, 8, 28), darkStoneMat);
+    roseRing.position.set(0, 24, 11.35);
+    cathGroup.add(roseRing);
+    // Tracery spokes
+    const spokeGeos = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      pushBox(spokeGeos, 0.25, 6.4, 0.2, 0, 0, 0);
+      const g = spokeGeos[spokeGeos.length - 1];
+      g.rotateZ(a);
+      g.translate(0, 24, 11.45);
+    }
+    const spokes = mergedBoxes(spokeGeos, stoneMat, false);
+    if (spokes) cathGroup.add(spokes);
+
+    // South portal: arched doorway
+    const door = new THREE.Mesh(new THREE.BoxGeometry(5.2, 9, 0.5), openingMat);
+    door.position.set(0, 4.5, 11.2);
+    cathGroup.add(door);
+    const arch = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.5, 16, 1, false, 0, Math.PI), openingMat);
+    arch.rotation.x = Math.PI / 2;
+    arch.rotation.z = Math.PI;
+    arch.position.set(0, 9, 11.2);
+    cathGroup.add(arch);
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.8, 0.6), darkStoneMat);
+    doorFrame.position.set(0, 11.8, 11.3);
+    cathGroup.add(doorFrame);
 
     landmarksGroup.add(cathGroup);
   }
 
-  // 5. Roman Theatre Stone Arches & Columns
+  // --- 5. Roman Theatre: stepped cavea, stage wall, columns -------------------
   const theatre = landmarksList.find(l => l.id === 'roman_theatre');
   if (theatre) {
     const [tx, ty] = projectToLocal(theatre.lon, theatre.lat);
@@ -1819,24 +2250,378 @@ export function buildLandmarks(scene, landmarksList) {
     const theatreGroup = new THREE.Group();
     theatreGroup.position.set(tx, elev, ty);
 
-    // Semi-circular cavea seating
-    const seatingGeo = new THREE.CylinderGeometry(35, 42, 12, 16, 1, false, 0, Math.PI);
-    const seating = new THREE.Mesh(seatingGeo, darkStoneMat);
-    seating.position.y = 6;
-    seating.rotation.y = Math.PI;
-    theatreGroup.add(seating);
-
-    // Stage columns (Scaenae Frons)
-    const colGeo = new THREE.CylinderGeometry(1.2, 1.4, 14, 8);
-    for (let i = 0; i < 5; i++) {
-      const col = new THREE.Mesh(colGeo, stoneMat);
-      col.position.set(-12 + i * 6, 7, -15);
-      theatreGroup.add(col);
+    // Stepped semicircular seating (4 concentric tiers)
+    for (let i = 0; i < 4; i++) {
+      const r = 16 + i * 5;
+      const h = 3 * (i + 1);
+      const tier = new THREE.Mesh(
+        new THREE.CylinderGeometry(r, r, h, 24, 1, false, 0, Math.PI),
+        i % 2 === 0 ? darkStoneMat : stoneMat
+      );
+      tier.position.y = h / 2;
+      tier.rotation.y = Math.PI;
+      tier.castShadow = true;
+      tier.receiveShadow = true;
+      theatreGroup.add(tier);
     }
+
+    // Orchestra floor
+    const orchestra = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 0.5, 24), stoneMat);
+    orchestra.position.y = 0.25;
+    theatreGroup.add(orchestra);
+
+    // Stage wall (scaenae frons) with niches
+    const stageWall = new THREE.Mesh(new THREE.BoxGeometry(34, 15, 2), stoneMat);
+    stageWall.position.set(0, 7.5, -19);
+    stageWall.castShadow = true;
+    theatreGroup.add(stageWall);
+    const nicheGeos = [];
+    for (let i = 0; i < 3; i++) {
+      pushBox(nicheGeos, 4.5, 8, 0.4, -10 + i * 10, 6, -17.8);
+    }
+    const niches = mergedBoxes(nicheGeos, openingMat, false);
+    if (niches) theatreGroup.add(niches);
+
+    // Columns with capitals in front of the stage wall
+    const colGeos = [];
+    const capGeos = [];
+    for (let i = 0; i < 6; i++) {
+      const x = -12.5 + i * 5;
+      const col = new THREE.CylinderGeometry(0.95, 1.1, 13, 10);
+      col.translate(x, 6.5, -15.5);
+      colGeos.push(col.toNonIndexed());
+      pushBox(capGeos, 2.6, 0.9, 2.6, x, 13.5, -15.5);
+    }
+    const colsMesh = new THREE.Mesh(mergeGeometries(colGeos, false), stoneMat);
+    colsMesh.castShadow = true;
+    theatreGroup.add(colsMesh);
+    const capMesh = mergedBoxes(capGeos, darkStoneMat);
+    if (capMesh) theatreGroup.add(capMesh);
+    const entablature = new THREE.Mesh(new THREE.BoxGeometry(31, 1.6, 3.2), darkStoneMat);
+    entablature.position.set(0, 14.8, -15.5);
+    theatreGroup.add(entablature);
 
     landmarksGroup.add(theatreGroup);
   }
 
   scene.add(landmarksGroup);
   return landmarksGroup;
+}
+
+/**
+ * Street life layer: sidewalks along streets, OSM trees and street lamps
+ * (instanced), plus parked cars along the road network.
+ */
+export function buildStreetLife(scene, roadsData, poisData, windTime) {
+  const roads = roadsData.roads || [];
+  const furniture = poisData.streetFurniture || [];
+
+  const halfWidthOf = (hw) => {
+    if (hw === 'motorway' || hw === 'trunk') return 7;
+    if (hw === 'primary') return 5;
+    if (hw === 'secondary') return 4;
+    if (hw === 'tertiary') return 3.5;
+    if (hw === 'pedestrian' || hw === 'living_street') return 3.5;
+    return 3; // residential
+  };
+  const walkable = new Set(['residential', 'secondary', 'primary', 'tertiary', 'living_street', 'pedestrian']);
+  const carRoads = new Set(['residential', 'secondary', 'tertiary', 'primary', 'living_street']);
+  const lampRoads = new Set(['primary', 'secondary', 'tertiary']);
+
+  // --- Sidewalks + street furniture placement ---
+  const svPositions = [];
+  const svIndices = [];
+  let svVertCount = 0;
+  const carSpots = [];
+  const lampSpots = [];
+
+  function addSidewalkRibbon(points, halfW, side) {
+    const n = points.length;
+    if (n < 2) return;
+    const base = svVertCount;
+    for (let i = 0; i < n; i++) {
+      const curr = points[i];
+      const prev = points[Math.max(0, i - 1)];
+      const next = points[Math.min(n - 1, i + 1)];
+      const tx = next.x - prev.x, tz = next.z - prev.z;
+      const tl = Math.hypot(tx, tz) || 1;
+      const nx = -tz / tl, nz = tx / tl;
+      const y = curr.y + 0.12;
+      svPositions.push(
+        curr.x + nx * halfW * side, y, curr.z + nz * halfW * side,
+        curr.x + nx * (halfW + 2.0) * side, y, curr.z + nz * (halfW + 2.0) * side
+      );
+      svVertCount += 2;
+      if (i > 0) {
+        const a = base + (i - 1) * 2, b = a + 1, c = base + i * 2, d = c + 1;
+        svIndices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  let seed = 424242;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (const road of roads) {
+    const hw = road.highway;
+    if (!road.geometry || road.geometry.length < 2) continue;
+    if (!walkable.has(hw) && !lampRoads.has(hw) && !carRoads.has(hw)) continue;
+
+    const halfW = halfWidthOf(hw);
+    const pts = road.geometry.map(([lon, lat]) => {
+      const [x, y] = projectToLocal(lon, lat);
+      return new THREE.Vector3(x, getTerrainElevation(x, y) + 0.15, y);
+    });
+
+    if (walkable.has(hw)) {
+      addSidewalkRibbon(pts, halfW, 1);
+      addSidewalkRibbon(pts, halfW, -1);
+    }
+
+    // Walk the polyline placing parked cars / lamps
+    let acc = 0;
+    let nextCar = 8 + rand() * 14;
+    let nextLamp = 12 + rand() * 30;
+    let lampSide = 1;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+      if (segLen < 0.01) continue;
+      const tx = (b.x - a.x) / segLen, tz = (b.z - a.z) / segLen;
+      const nx = -tz, nz = tx;
+
+      while (acc + segLen >= nextCar) {
+        if (carRoads.has(hw) && rand() < 0.55) {
+          const t = (nextCar - acc) / segLen;
+          const side = rand() < 0.5 ? 1 : -1;
+          const off = halfW - 1.05;
+          carSpots.push({
+            x: a.x + (b.x - a.x) * t + nx * off * side,
+            y: a.y + (b.y - a.y) * t,
+            z: a.z + (b.z - a.z) * t + nz * off * side,
+            yaw: Math.atan2(-tz, tx) + (side < 0 ? Math.PI : 0)
+          });
+        }
+        nextCar += 12 + rand() * 16;
+      }
+      while (acc + segLen >= nextLamp) {
+        if (lampRoads.has(hw)) {
+          const t = (nextLamp - acc) / segLen;
+          const off = halfW + 0.6;
+          lampSpots.push({
+            x: a.x + (b.x - a.x) * t + nx * off * lampSide,
+            y: a.y + (b.y - a.y) * t,
+            z: a.z + (b.z - a.z) * t + nz * off * lampSide
+          });
+          lampSide = -lampSide;
+        }
+        nextLamp += 38 + rand() * 22;
+      }
+      acc += segLen;
+    }
+  }
+
+  // Real OSM street lamps
+  for (const f of furniture) {
+    if (f.type !== 'lamp' || !f.coordinates) continue;
+    const [lon, lat] = f.coordinates;
+    const [x, z] = projectToLocal(lon, lat);
+    lampSpots.push({ x, y: getTerrainElevation(x, z) + 0.15, z });
+  }
+
+  // --- Sidewalk mesh ---
+  const svGeo = new THREE.BufferGeometry();
+  svGeo.setAttribute('position', new THREE.Float32BufferAttribute(svPositions, 3));
+  svGeo.setIndex(svIndices);
+  svGeo.computeVertexNormals();
+  const sidewalkMat = new THREE.MeshStandardMaterial({
+    color: 0xbdb7a9,
+    roughness: 0.95,
+    metalness: 0.0,
+    side: THREE.DoubleSide
+  });
+  const sidewalksMesh = new THREE.Mesh(svGeo, sidewalkMat);
+  sidewalksMesh.receiveShadow = true;
+  sidewalksMesh.name = 'malaga_sidewalks';
+  scene.add(sidewalksMesh);
+
+  // --- Street lamps (instanced poles + emissive heads) ---
+  const poleGeos = [];
+  const pole = new THREE.CylinderGeometry(0.08, 0.11, 6.4, 5);
+  pole.translate(0, 3.2, 0);
+  poleGeos.push(pole);
+  const arm = new THREE.BoxGeometry(1.5, 0.1, 0.1);
+  arm.translate(0.65, 6.35, 0);
+  poleGeos.push(arm);
+  const poleGeo = mergeGeometries(poleGeos, false);
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x4b4f55, roughness: 0.6, metalness: 0.5 });
+  const headGeo = new THREE.BoxGeometry(0.55, 0.16, 0.26);
+  headGeo.translate(1.3, 6.28, 0);
+  const lampHeadMat = new THREE.MeshStandardMaterial({
+    color: 0x3a3a38,
+    emissive: 0xffd9a0,
+    emissiveIntensity: 0,
+    roughness: 0.4
+  });
+
+  let lampPoles = null;
+  let lampHeads = null;
+  if (lampSpots.length > 0) {
+    lampPoles = new THREE.InstancedMesh(poleGeo, poleMat, lampSpots.length);
+    lampHeads = new THREE.InstancedMesh(headGeo, lampHeadMat, lampSpots.length);
+    const dummy = new THREE.Object3D();
+    lampSpots.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.y = rand() * Math.PI * 2;
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      lampPoles.setMatrixAt(i, dummy.matrix);
+      lampHeads.setMatrixAt(i, dummy.matrix);
+    });
+    lampPoles.castShadow = true;
+    lampPoles.name = 'malaga_lamp_poles';
+    lampHeads.name = 'malaga_lamp_heads';
+    scene.add(lampPoles);
+    scene.add(lampHeads);
+  }
+
+  // --- Real OSM street trees (instanced low-poly) ---
+  const treeSpots = [];
+  for (const f of furniture) {
+    if (f.type !== 'tree' || !f.coordinates) continue;
+    const [lon, lat] = f.coordinates;
+    const [x, z] = projectToLocal(lon, lat);
+    treeSpots.push({ x, z, y: getTerrainElevation(x, z) });
+  }
+
+  let streetTrees = null;
+  if (treeSpots.length > 0) {
+    const treeGeo = createStreetTreeGeometry();
+    const treeMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.9,
+      metalness: 0.0,
+      envMapIntensity: 0.5
+    });
+    if (windTime) {
+      treeMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = windTime;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uTime;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+              float swayPhase = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.11;
+              float sway = sin(uTime * 1.6 + swayPhase) * 0.05 + sin(uTime * 2.8 + swayPhase * 1.7) * 0.022;
+              float swayH = max(position.y, 0.0);
+              transformed.x += sway * swayH * 0.3;
+              transformed.z += sway * swayH * 0.2;
+            #endif
+          `);
+      };
+      treeMat.customProgramCacheKey = () => 'street-tree-wind';
+    }
+    streetTrees = new THREE.InstancedMesh(treeGeo, treeMat, treeSpots.length);
+    const dummy = new THREE.Object3D();
+    const tint = new THREE.Color();
+    treeSpots.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.y = rand() * Math.PI * 2;
+      const sc = 0.75 + rand() * 0.55;
+      dummy.scale.set(sc, sc * (0.9 + rand() * 0.25), sc);
+      dummy.updateMatrix();
+      streetTrees.setMatrixAt(i, dummy.matrix);
+      const v = 0.8 + rand() * 0.35;
+      tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
+      streetTrees.setColorAt(i, tint);
+    });
+    streetTrees.castShadow = true;
+    streetTrees.name = 'malaga_street_trees';
+    scene.add(streetTrees);
+  }
+
+  // --- Parked cars (instanced low-poly with per-instance colors) ---
+  const maxCars = 2600;
+  let cars = null;
+  if (carSpots.length > 0) {
+    const carGeo = createCarGeometry();
+    const carMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.35,
+      metalness: 0.5,
+      envMapIntensity: 0.9
+    });
+    const count = Math.min(carSpots.length, maxCars);
+    const step = carSpots.length / count;
+    cars = new THREE.InstancedMesh(carGeo, carMat, count);
+    const dummy = new THREE.Object3D();
+    const palette = [
+      [0.95, 0.95, 0.95], [0.85, 0.85, 0.86], [0.55, 0.57, 0.6], [0.25, 0.26, 0.28],
+      [0.12, 0.12, 0.13], [0.6, 0.12, 0.12], [0.13, 0.25, 0.5], [0.75, 0.74, 0.7], [0.2, 0.35, 0.25]
+    ];
+    const col = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      const s = carSpots[Math.floor(i * step)];
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.y = s.yaw;
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      cars.setMatrixAt(i, dummy.matrix);
+      const p = palette[Math.floor(rand() * palette.length)];
+      col.setRGB(p[0], p[1], p[2], THREE.SRGBColorSpace);
+      cars.setColorAt(i, col);
+    }
+    cars.castShadow = true;
+    cars.receiveShadow = true;
+    cars.name = 'malaga_parked_cars';
+    scene.add(cars);
+  }
+
+  console.log(`Street life: ${svIndices.length / 3} sidewalk tris, ${lampSpots.length} lamps, ${treeSpots.length} OSM trees, ${cars ? cars.count : 0} cars.`);
+
+  return { sidewalksMesh, lampPoles, lampHeads, lampHeadMat, streetTrees, cars };
+}
+
+function createStreetTreeGeometry() {
+  const geos = [];
+  const trunkColor = new THREE.Color().setRGB(0.36, 0.28, 0.19, THREE.SRGBColorSpace);
+  const canopyColor = new THREE.Color().setRGB(0.24, 0.43, 0.19, THREE.SRGBColorSpace);
+
+  const trunk = new THREE.CylinderGeometry(0.13, 0.2, 2.6, 4, 1, true);
+  trunk.translate(0, 1.3, 0);
+  trunk.deleteAttribute('uv');
+  paintGeometry(trunk, trunkColor);
+  geos.push(toNonIndexedSafe(trunk));
+
+  const canopy = new THREE.IcosahedronGeometry(1.75, 0);
+  canopy.deleteAttribute('uv');
+  canopy.translate(0, 3.9, 0);
+  paintGeometry(canopy, canopyColor);
+  geos.push(toNonIndexedSafe(canopy));
+
+  return mergeGeometries(geos, false);
+}
+
+function createCarGeometry() {
+  const geos = [];
+  const bodyCol = new THREE.Color(1, 1, 1);
+  const glassCol = new THREE.Color().setRGB(0.16, 0.19, 0.23, THREE.SRGBColorSpace);
+  const darkCol = new THREE.Color().setRGB(0.08, 0.08, 0.09, THREE.SRGBColorSpace);
+  const add = (geo, color) => {
+    geo.deleteAttribute('uv');
+    paintGeometry(geo, color);
+    geos.push(toNonIndexedSafe(geo));
+  };
+  const body = new THREE.BoxGeometry(4.1, 0.62, 1.75);
+  body.translate(0, 0.72, 0);
+  add(body, bodyCol);
+  const cabin = new THREE.BoxGeometry(2.2, 0.55, 1.6);
+  cabin.translate(-0.15, 1.28, 0);
+  add(cabin, glassCol);
+  const wheels = new THREE.BoxGeometry(3.6, 0.42, 1.8);
+  wheels.translate(0, 0.22, 0);
+  add(wheels, darkCol);
+  return mergeGeometries(geos, false);
 }

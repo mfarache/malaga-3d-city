@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildWaterFeatures, buildLandmarks } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildStreetLife, buildWaterFeatures, buildLandmarks } from './core/scene_setup.js';
 import { CameraFlyTo, MALAGA_TOURS, createCinematicTourPath } from './core/camera_rig.js';
 import { MalagaUI } from './ui/ui.js';
 import { projectToLocal, setTerrainGrid } from './geo/projection.js';
@@ -73,7 +73,7 @@ async function init() {
       orthoTexture = null;
     }
   }
-  buildTerrain(scene, orthoMeta, orthoTexture);
+  buildTerrain(scene, orthoMeta, orthoTexture, buildingsData);
   const seaMesh = buildSea(scene, sunDirection);
 
   // 4. Build City Buildings (12,130 footprints, LiDAR heights, chunked tiles)
@@ -111,6 +111,10 @@ async function init() {
   // 6. Build Vegetation (Palmeras de la Malagueta, parques y arbolado)
   setProgress(80, 'Plantando palmeras y vegetación mediterránea...');
   const vegResult = buildVegetation(scene, naturalData, landmarks);
+
+  // 6b. Street life (sidewalks, OSM trees & lamps, parked cars)
+  setProgress(84, 'Añadiendo aceras, farolas, árboles y tráfico aparcado...');
+  const streetLife = buildStreetLife(scene, roadsData, poisData, vegResult.windTime);
 
   // 7. Build Water Features (Puerto, Guadalmedina, dársenas y espigones)
   setProgress(88, 'Modelando el puerto de Málaga y zonas portuarias...');
@@ -155,6 +159,9 @@ async function init() {
       if (cityResult.wallMats) {
         for (const m of cityResult.wallMats) m.emissiveIntensity = preset.emissiveIntensity ?? 0;
       }
+      if (streetLife.lampHeadMat) {
+        streetLife.lampHeadMat.emissiveIntensity = (preset.emissiveIntensity ?? 0) > 0 ? 2.4 : 0;
+      }
     },
     onToggleLayer: (layerName, visible) => {
       if (layerName === 'buildings') {
@@ -162,9 +169,14 @@ async function init() {
         updateBuildingLod();
       } else if (layerName === 'roads') {
         if (roadResult.roadsMesh) roadResult.roadsMesh.visible = visible;
+        if (streetLife.sidewalksMesh) streetLife.sidewalksMesh.visible = visible;
+        if (streetLife.lampPoles) streetLife.lampPoles.visible = visible;
+        if (streetLife.lampHeads) streetLife.lampHeads.visible = visible;
+        if (streetLife.cars) streetLife.cars.visible = visible;
       } else if (layerName === 'trees') {
         if (vegResult.palmMesh) vegResult.palmMesh.visible = visible;
         if (vegResult.greenMesh) vegResult.greenMesh.visible = visible;
+        if (streetLife.streetTrees) streetLife.streetTrees.visible = visible;
       } else if (layerName === 'landmarks') {
         landmarksGroup.visible = visible;
       }
