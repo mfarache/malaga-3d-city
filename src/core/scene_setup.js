@@ -24,6 +24,7 @@ import {
   createTerrainNormalTexture,
   createFacadeTextureSet,
   createRoofTexture,
+  heightCanvasToNormalTexture,
   MALAGA_ORIGIN
 } from '../geo/projection.js';
 
@@ -955,6 +956,97 @@ export function buildCityBuildings(buildingsData) {
   const tileCenters = new Map();
   const landmarkBuildings = [];
 
+  // Street-level details (balconies, awnings, shop signs) collected as
+  // instanced unit boxes for the city core.
+  const streetDetailInstances = [];
+  const DETAIL_COLORS = {
+    slab: new THREE.Color().setRGB(0.88, 0.86, 0.82, THREE.SRGBColorSpace),
+    rail: new THREE.Color().setRGB(0.14, 0.14, 0.15, THREE.SRGBColorSpace),
+    awnings: [
+      new THREE.Color().setRGB(0.72, 0.16, 0.12, THREE.SRGBColorSpace),
+      new THREE.Color().setRGB(0.9, 0.86, 0.74, THREE.SRGBColorSpace),
+      new THREE.Color().setRGB(0.16, 0.4, 0.26, THREE.SRGBColorSpace),
+      new THREE.Color().setRGB(0.16, 0.3, 0.55, THREE.SRGBColorSpace),
+      new THREE.Color().setRGB(0.82, 0.62, 0.24, THREE.SRGBColorSpace)
+    ],
+    signs: [
+      new THREE.Color().setRGB(0.95, 0.85, 0.35, THREE.SRGBColorSpace),
+      new THREE.Color().setRGB(0.93, 0.92, 0.88, THREE.SRGBColorSpace),
+      new THREE.Color().setRGB(0.82, 0.25, 0.2, THREE.SRGBColorSpace),
+      new THREE.Color().setRGB(0.25, 0.65, 0.7, THREE.SRGBColorSpace)
+    ]
+  };
+
+  function collectStreetDetail(b, points2D, groundElev, height, variant, inHistoricCore, centroid) {
+    if (variant === 3 || height > 45 || height < 8) return;
+    if (Math.abs(centroid.x) > 1300 || centroid.y < -950 || centroid.y > 950) return;
+    const n = points2D.length - 1;
+    if (n < 3) return;
+
+    // Polygon winding -> outward normal
+    let area2 = 0;
+    for (let i = 0; i < n; i++) {
+      const a = points2D[i], c = points2D[(i + 1) % n];
+      area2 += a.x * c.y - c.x * a.y;
+    }
+    const ccw = area2 > 0;
+
+    let eligible = 0;
+    for (let i = 0; i < n && eligible < 3; i++) {
+      const a = points2D[i], c = points2D[(i + 1) % n];
+      const dx = c.x - a.x, dz = c.y - a.y;
+      const len = Math.hypot(dx, dz);
+      if (len < 3.5) continue;
+      eligible++;
+      const ex = dx / len, ez = dz / len;
+      const nx = ccw ? ez : -ez;
+      const nz = ccw ? -ex : ex;
+      const mx = (a.x + c.x) * 0.5, mz = (a.y + c.y) * 0.5;
+      const yaw = Math.atan2(-ez, ex);
+      const r = (k) => hash01(b.id * 3.17 + i * 11.3 + k);
+
+      // Balcony on floor 1
+      if (r(1) < 0.55) {
+        const w = Math.min(len * 0.5, 3.0);
+        const by = groundElev + 3.9;
+        const c0 = mx + nx * 0.5, cz0 = mz + nz * 0.5;
+        // slab
+        streetDetailInstances.push({ x: c0, y: by, z: cz0, sx: w, sy: 0.14, sz: 1.0, yaw, tilt: 0, color: DETAIL_COLORS.slab });
+        // front rail
+        streetDetailInstances.push({
+          x: mx + nx * 0.96, y: by + 0.52, z: mz + nz * 0.96,
+          sx: w, sy: 0.86, sz: 0.06, yaw, tilt: 0, color: DETAIL_COLORS.rail
+        });
+        // side rails
+        for (const s of [-1, 1]) {
+          streetDetailInstances.push({
+            x: c0 + ex * s * (w / 2 - 0.03), y: by + 0.52, z: cz0 + ez * s * (w / 2 - 0.03),
+            sx: 0.06, sy: 0.86, sz: 1.0, yaw, tilt: 0, color: DETAIL_COLORS.rail
+          });
+        }
+      }
+
+      // Awning over the ground-floor shopfront
+      if (r(2) < 0.6) {
+        const w = Math.min(len * 0.55, 3.4);
+        const aw = DETAIL_COLORS.awnings[Math.floor(r(3) * DETAIL_COLORS.awnings.length)];
+        streetDetailInstances.push({
+          x: mx + nx * 0.78, y: groundElev + 3.15, z: mz + nz * 0.78,
+          sx: w, sy: 0.06, sz: 1.55, yaw, tilt: -0.3, color: aw
+        });
+      }
+
+      // Hanging shop sign
+      if (r(4) < 0.4) {
+        const sc = DETAIL_COLORS.signs[Math.floor(r(5) * DETAIL_COLORS.signs.length)];
+        streetDetailInstances.push({
+          x: mx + nx * 0.42, y: groundElev + 3.65, z: mz + nz * 0.42,
+          sx: 0.08, sy: 0.5, sz: 0.75, yaw, tilt: 0, color: sc
+        });
+      }
+    }
+  }
+
   function getList(map, key) {
     let arr = map.get(key);
     if (!arr) { arr = []; map.set(key, arr); }
@@ -988,6 +1080,11 @@ export function buildCityBuildings(buildingsData) {
   const CORE_COLOR = new THREE.Color().setRGB(0.72, 0.70, 0.66, THREE.SRGBColorSpace);
   const MAST_COLOR = new THREE.Color().setRGB(0.35, 0.36, 0.38, THREE.SRGBColorSpace);
   const CHIMNEY_COLOR = new THREE.Color().setRGB(0.62, 0.45, 0.36, THREE.SRGBColorSpace);
+  const SOLAR_COLOR = new THREE.Color().setRGB(0.10, 0.16, 0.34, THREE.SRGBColorSpace);
+  const TANK_COLOR = new THREE.Color().setRGB(0.78, 0.76, 0.70, THREE.SRGBColorSpace);
+  const DISH_COLOR = new THREE.Color().setRGB(0.82, 0.82, 0.80, THREE.SRGBColorSpace);
+  const PLANT_COLOR = new THREE.Color().setRGB(0.24, 0.45, 0.19, THREE.SRGBColorSpace);
+  const TRUNK_COLOR = new THREE.Color().setRGB(0.42, 0.32, 0.22, THREE.SRGBColorSpace);
 
   const hash01 = (n) => {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -1031,6 +1128,77 @@ export function buildCityBuildings(buildingsData) {
       const mast = new THREE.CylinderGeometry(0.05, 0.05, 3.2, 4);
       mast.translate(cx + (rnd(15) - 0.5) * radius, roofTop + 1.6, cz + (rnd(16) - 0.5) * radius);
       pushColoredGeo(list, mast, MAST_COLOR);
+    }
+
+    // --- Rooftop variety ---
+
+    // TV antenna with cross bars
+    if (rnd(17) < 0.3) {
+      const px = cx + (rnd(18) - 0.5) * radius * 1.3;
+      const pz = cz + (rnd(19) - 0.5) * radius * 1.3;
+      const pole = new THREE.CylinderGeometry(0.035, 0.035, 2.6, 4);
+      pole.translate(px, roofTop + 1.3, pz);
+      pushColoredGeo(list, pole, MAST_COLOR);
+      for (let k = 0; k < 3; k++) {
+        const bar = new THREE.BoxGeometry(1.1 - k * 0.25, 0.04, 0.04);
+        bar.translate(px, roofTop + 2.0 + k * 0.22, pz);
+        pushColoredGeo(list, bar, MAST_COLOR);
+      }
+    }
+
+    // Solar panels (tilted blue arrays)
+    if (rnd(20) < 0.32 && radius > 2.2) {
+      const panelCount = 1 + Math.floor(rnd(21) * 3);
+      const yaw = rnd(22) * Math.PI;
+      const bx = cx + (rnd(23) - 0.5) * radius * 1.2;
+      const bz = cz + (rnd(24) - 0.5) * radius * 1.2;
+      for (let i = 0; i < panelCount; i++) {
+        const panel = new THREE.BoxGeometry(1.7, 0.06, 1.05);
+        panel.rotateX(-0.42);
+        panel.rotateY(yaw);
+        panel.translate(
+          bx + Math.cos(yaw) * (i - (panelCount - 1) / 2) * 1.9,
+          roofTop + 0.45,
+          bz - Math.sin(yaw) * (i - (panelCount - 1) / 2) * 1.9
+        );
+        pushColoredGeo(list, panel, SOLAR_COLOR);
+      }
+    }
+
+    // Water tank on legs
+    if (rnd(25) < 0.22) {
+      const tank = new THREE.CylinderGeometry(0.75, 0.75, 1.5, 8);
+      tank.translate(cx + (rnd(26) - 0.5) * radius * 1.4, roofTop + 1.25, cz + (rnd(27) - 0.5) * radius * 1.4);
+      pushColoredGeo(list, tank, TANK_COLOR);
+    }
+
+    // Satellite dish (tilted shallow cylinder)
+    if (rnd(28) < 0.34) {
+      const dish = new THREE.CylinderGeometry(0.42, 0.32, 0.12, 10);
+      dish.rotateX(0.9);
+      dish.rotateY(rnd(29) * Math.PI * 2);
+      dish.translate(cx + (rnd(30) - 0.5) * radius * 1.5, roofTop + 0.55, cz + (rnd(31) - 0.5) * radius * 1.5);
+      pushColoredGeo(list, dish, DISH_COLOR);
+    }
+
+    // Terraced roof garden (planters + small trees) on larger roofs
+    if (area > 160 && rnd(32) < 0.3) {
+      const planters = 2 + Math.floor(rnd(33) * 2);
+      for (let i = 0; i < planters; i++) {
+        const px = cx + (rnd(34 + i) - 0.5) * radius * 1.3;
+        const pz = cz + (rnd(38 + i) - 0.5) * radius * 1.3;
+        const planter = new THREE.BoxGeometry(1.6, 0.45, 0.9);
+        planter.translate(px, roofTop + 0.22, pz);
+        pushColoredGeo(list, planter, PLANT_COLOR);
+        if (i === 0) {
+          const trunk = new THREE.CylinderGeometry(0.07, 0.09, 1.2, 4);
+          trunk.translate(px, roofTop + 0.9, pz);
+          pushColoredGeo(list, trunk, TRUNK_COLOR);
+          const crown = new THREE.IcosahedronGeometry(0.85, 0);
+          crown.translate(px, roofTop + 1.9, pz);
+          pushColoredGeo(list, crown, PLANT_COLOR);
+        }
+      }
     }
   }
 
@@ -1221,6 +1389,11 @@ export function buildCityBuildings(buildingsData) {
     tc.z += centroid.y;
     tc.n++;
 
+    // Street-level details (balconies, awnings, signs) for the core area
+    if (!isLandmark) {
+      collectStreetDetail(b, points2D, groundElev, height, variant, inHistoricCore, centroid);
+    }
+
     // Modern blocks get flat roofs with parapets + rooftop clutter; low-rise
     // buildings keep tiled gabled roofs.
     const flatRoof = height >= 15.5
@@ -1292,40 +1465,68 @@ export function buildCityBuildings(buildingsData) {
   }
 
   // Shared wall materials per facade variant (vertex colors carry per-building
-  // tint + contact AO; emissive map holds randomly lit windows for night/dusk)
-  const facadePatch = (shader) => {
+  // tint + contact AO; emissive map holds randomly lit windows for night/dusk;
+  // heightMap drives parallax occlusion mapping near the camera)
+  const facadePatch = (shader, heightTex) => {
+    shader.uniforms.uHeightMap = { value: heightTex };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aGroundElev;\nvarying float vAboveGround;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAboveGround = position.y - aGroundElev;');
+      .replace('#include <common>', '#include <common>\nattribute float aGroundElev;\nvarying float vAboveGround;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAboveGround = position.y - aGroundElev;\nvWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvWorldNormal = normalize(mat3(modelMatrix) * normal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vAboveGround;')
+      .replace('#include <common>', '#include <common>\nvarying float vAboveGround;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNormal;\nuniform sampler2D uHeightMap;')
       .replace('#include <map_fragment>', `
         float hAbove = max(vAboveGround, 0.0);
         float texV = hAbove < 3.2
           ? (hAbove / 3.2) * 0.332
           : 0.332 + fract((hAbove - 3.2) / 6.4) * 0.668;
         vec2 facadeUv = vec2(vMapUv.x, texV);
+
+        // Parallax occlusion mapping: ray-march the height map near the camera
+        vec2 pomUv = facadeUv;
+        float pomDist = length(vViewPosition);
+        if (pomDist < 170.0) {
+          vec3 Nw = normalize(vWorldNormal);
+          vec3 Tw = vec3(1.0, 0.0, 0.0) - Nw * Nw.x;
+          float twLen = length(Tw);
+          Tw = twLen > 0.05 ? Tw / twLen : vec3(0.0, 0.0, 1.0);
+          vec3 Bw = cross(Nw, Tw);
+          if (Bw.y < 0.0) Bw = -Bw;
+          vec3 Vw = normalize(cameraPosition - vWorldPos);
+          vec3 vTS = vec3(dot(Vw, Tw), dot(Vw, Bw), dot(Vw, Nw));
+          float vz = max(vTS.z, 0.3);
+          vec2 deltaUv = (vTS.xy / vz) * (0.055 / 12.0);
+          float layerDepth = 1.0 / 12.0;
+          float curDepth = 0.0;
+          float mapDepth = 1.0 - texture2D(uHeightMap, pomUv).r;
+          for (int i = 0; i < 12; i++) {
+            if (curDepth >= mapDepth) break;
+            pomUv -= deltaUv;
+            mapDepth = 1.0 - texture2D(uHeightMap, pomUv).r;
+            curDepth += layerDepth;
+          }
+          pomUv = mix(facadeUv, pomUv, smoothstep(170.0, 110.0, pomDist));
+        }
         #ifdef USE_MAP
-          diffuseColor *= texture2D(map, facadeUv);
+          diffuseColor *= texture2D(map, pomUv);
         #endif
       `)
       .replace('#include <roughnessmap_fragment>', `
         float roughnessFactor = roughness;
         #ifdef USE_ROUGHNESSMAP
-          vec4 texelRoughness = texture2D(roughnessMap, facadeUv);
+          vec4 texelRoughness = texture2D(roughnessMap, pomUv);
           roughnessFactor *= texelRoughness.g;
         #endif
       `)
       .replace('#include <normal_fragment_maps>', `
         #ifdef USE_NORMALMAP_TANGENTSPACE
-          vec3 mapN = texture2D(normalMap, facadeUv).xyz * 2.0 - 1.0;
+          vec3 mapN = texture2D(normalMap, pomUv).xyz * 2.0 - 1.0;
           mapN.xy *= normalScale;
           normal = normalize(tbn * mapN);
         #endif
       `)
       .replace('#include <emissivemap_fragment>', `
         #ifdef USE_EMISSIVEMAP
-          vec4 emissiveColor = texture2D(emissiveMap, facadeUv);
+          vec4 emissiveColor = texture2D(emissiveMap, pomUv);
           totalEmissiveRadiance *= emissiveColor.rgb;
         #endif
       `);
@@ -1345,8 +1546,8 @@ export function buildCityBuildings(buildingsData) {
       emissiveMap: set.emissiveMap,
       emissiveIntensity: 0
     });
-    mat.onBeforeCompile = facadePatch;
-    mat.customProgramCacheKey = () => `facade-ground-band-v3-${i}`;
+    mat.onBeforeCompile = (shader) => facadePatch(shader, set.heightMap);
+    mat.customProgramCacheKey = () => `facade-ground-band-v4-${i}`;
     return mat;
   });
 
@@ -1461,7 +1662,35 @@ export function buildCityBuildings(buildingsData) {
     mergedLod += geos.length;
   }
 
-  console.log(`Merged ${mergedBuildings} building bodies, ${mergedRoofs} gabled roofs, ${mergedFlat} flat roofs, ${mergedClutter} clutter pieces and ${mergedLod} LOD boxes into ${wallsMeshes.length} spatial tiles.`);
+  // Instanced street-level details (unit box scaled per instance)
+  let streetDetail = null;
+  if (streetDetailInstances.length > 0) {
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const detailMat = new THREE.MeshStandardMaterial({
+      roughness: 0.72,
+      metalness: 0.12,
+      envMapIntensity: 0.6
+    });
+    streetDetail = new THREE.InstancedMesh(unitBox, detailMat, streetDetailInstances.length);
+    const dummy = new THREE.Object3D();
+    dummy.rotation.order = 'YXZ';
+    const col = new THREE.Color();
+    streetDetailInstances.forEach((d, i) => {
+      dummy.position.set(d.x, d.y, d.z);
+      dummy.rotation.set(d.tilt || 0, d.yaw || 0, 0);
+      dummy.scale.set(d.sx, d.sy, d.sz);
+      dummy.updateMatrix();
+      streetDetail.setMatrixAt(i, dummy.matrix);
+      col.copy(d.color);
+      streetDetail.setColorAt(i, col);
+    });
+    streetDetail.castShadow = true;
+    streetDetail.receiveShadow = true;
+    streetDetail.name = 'malaga_street_detail';
+    streetDetail.frustumCulled = false;
+  }
+
+  console.log(`Merged ${mergedBuildings} building bodies, ${mergedRoofs} gabled roofs, ${mergedFlat} flat roofs, ${mergedClutter} clutter pieces, ${streetDetailInstances.length} street details and ${mergedLod} LOD boxes into ${wallsMeshes.length} spatial tiles.`);
 
   return {
     wallsMeshes,
@@ -1469,6 +1698,7 @@ export function buildCityBuildings(buildingsData) {
     flatRoofMeshes,
     clutterMeshes,
     lodMeshes,
+    streetDetail,
     tiles: Array.from(tileMap.values()),
     wallMats,
     landmarks: landmarkBuildings
@@ -3555,4 +3785,214 @@ export function buildBirds(scene) {
   update(0);
   scene.add(mesh);
   return { mesh, update };
+}
+
+/**
+ * Grass color + height-derived normal textures for park ground cover
+ * (subtle wildflower speckles in the albedo).
+ */
+function createGrassTextures() {
+  const size = 128;
+  let s = 12345;
+  const r = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+
+  const cColor = document.createElement('canvas');
+  cColor.width = cColor.height = size;
+  const cctx = cColor.getContext('2d');
+  cctx.fillStyle = '#5f7c40';
+  cctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 900; i++) {
+    const x = r() * size, y = r() * size, w = 2 + r() * 5, h = 2 + r() * 5;
+    const g = 100 + Math.floor(r() * 60);
+    const rr = 70 + Math.floor(r() * 40);
+    cctx.fillStyle = `rgba(${rr}, ${g}, ${50 + Math.floor(r() * 30)}, ${0.25 + r() * 0.35})`;
+    cctx.fillRect(x, y, w, h);
+  }
+  const flowerCols = ['#e8e2c8', '#f0d05a', '#d8c0e0', '#f2f0e8'];
+  for (let i = 0; i < 70; i++) {
+    cctx.fillStyle = flowerCols[Math.floor(r() * flowerCols.length)];
+    cctx.globalAlpha = 0.45 + r() * 0.4;
+    cctx.fillRect(r() * size, r() * size, 1.5 + r() * 1.5, 1.5 + r() * 1.5);
+  }
+  cctx.globalAlpha = 1;
+
+  const cHeight = document.createElement('canvas');
+  cHeight.width = cHeight.height = size;
+  const hctx = cHeight.getContext('2d');
+  hctx.fillStyle = '#808080';
+  hctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 1500; i++) {
+    const g = 90 + Math.floor(r() * 76);
+    hctx.fillStyle = `rgb(${g},${g},${g})`;
+    hctx.fillRect(r() * size, r() * size, 1 + r() * 2, 1 + r() * 2);
+  }
+
+  const map = new THREE.CanvasTexture(cColor);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(0.085, 0.085);
+
+  const normalMap = heightCanvasToNormalTexture(cHeight, 1.4);
+  normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(0.085, 0.085);
+
+  return { map, normalMap };
+}
+
+/**
+ * Park ground cover: OSM park polygons draped on the terrain as grass
+ * patches (albedo + normal), plus extra trees scattered inside them.
+ */
+export function buildParkGround(scene, naturalData, windTime) {
+  const parks = naturalData.parks || [];
+  const geos = [];
+  const extraTrees = [];
+  let parkCount = 0;
+  let seed = 555777;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  const pointInPoly = (x, z, pts) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i].x, zi = pts[i].y, xj = pts[j].x, zj = pts[j].y;
+      if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) inside = !inside;
+    }
+    return inside;
+  };
+
+  for (const park of parks) {
+    const ring = park.geometry;
+    if (!ring || ring.length < 4) continue;
+    const pts = projectRing(ring);
+    const area = calculateRingArea(pts);
+    if (area < 80 || area > 300000) continue;
+
+    // ShapeGeometry + rotateX(-PI/2) maps shape-y to world -z; negate y.
+    const shape = new THREE.Shape();
+    shape.moveTo(pts[0].x, -pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) shape.lineTo(pts[i].x, -pts[i].y);
+    shape.closePath();
+
+    let geo;
+    try {
+      geo = new THREE.ShapeGeometry(shape);
+    } catch (e) {
+      continue;
+    }
+    if (!geo.attributes.position || geo.attributes.position.count < 3) continue;
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, getTerrainElevation(x, z) + 0.14);
+    }
+    const tint = new THREE.Color().setRGB(0.82 + rand() * 0.2, 0.9 + rand() * 0.15, 0.8 + rand() * 0.15);
+    const cols = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      cols[i * 3] = tint.r;
+      cols[i * 3 + 1] = tint.g;
+      cols[i * 3 + 2] = tint.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geos.push(toNonIndexedSafe(geo));
+    parkCount++;
+
+    // Extra trees inside the park
+    const nTrees = Math.min(22, Math.floor(area / 140));
+    if (nTrees > 0 && extraTrees.length < 4000) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of pts) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minZ) minZ = p.y;
+        if (p.y > maxZ) maxZ = p.y;
+      }
+      let placed = 0;
+      for (let k = 0; k < nTrees * 4 && placed < nTrees && extraTrees.length < 4000; k++) {
+        const tx = minX + rand() * (maxX - minX);
+        const tz = minZ + rand() * (maxZ - minZ);
+        if (!pointInPoly(tx, tz, pts)) continue;
+        extraTrees.push({ x: tx, z: tz });
+        placed++;
+      }
+    }
+  }
+
+  let parksMesh = null;
+  if (geos.length > 0) {
+    const merged = safeMergeGeometries(geos, 'park ground');
+    if (merged) {
+      merged.computeVertexNormals();
+      const { map, normalMap } = createGrassTextures();
+      const parkMat = new THREE.MeshStandardMaterial({
+        map,
+        normalMap,
+        normalScale: new THREE.Vector2(0.5, 0.5),
+        roughness: 0.95,
+        metalness: 0.0,
+        vertexColors: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+      });
+      parksMesh = new THREE.Mesh(merged, parkMat);
+      parksMesh.receiveShadow = true;
+      parksMesh.name = 'malaga_parks_ground';
+      scene.add(parksMesh);
+    }
+  }
+
+  let parkTrees = null;
+  if (extraTrees.length > 0) {
+    const treeGeo = createStreetTreeGeometry();
+    const treeMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.9,
+      metalness: 0.0,
+      envMapIntensity: 0.5
+    });
+    if (windTime) {
+      treeMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = windTime;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uTime;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+              float swayPhase = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.11;
+              float sway = sin(uTime * 1.6 + swayPhase) * 0.05 + sin(uTime * 2.8 + swayPhase * 1.7) * 0.022;
+              float swayH = max(position.y, 0.0);
+              transformed.x += sway * swayH * 0.3;
+              transformed.z += sway * swayH * 0.2;
+            #endif
+          `);
+      };
+      treeMat.customProgramCacheKey = () => 'park-tree-wind';
+    }
+    parkTrees = new THREE.InstancedMesh(treeGeo, treeMat, extraTrees.length);
+    const dummy = new THREE.Object3D();
+    const tint = new THREE.Color();
+    extraTrees.forEach((t, i) => {
+      dummy.position.set(t.x, getTerrainElevation(t.x, t.z), t.z);
+      dummy.rotation.y = rand() * Math.PI * 2;
+      const sc = 0.9 + rand() * 0.6;
+      dummy.scale.set(sc, sc * (0.9 + rand() * 0.3), sc);
+      dummy.updateMatrix();
+      parkTrees.setMatrixAt(i, dummy.matrix);
+      const v = 0.8 + rand() * 0.35;
+      tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
+      parkTrees.setColorAt(i, tint);
+    });
+    parkTrees.castShadow = true;
+    parkTrees.name = 'malaga_park_trees';
+    scene.add(parkTrees);
+  }
+
+  console.log(`Park ground: ${parkCount} grass patches, ${extraTrees.length} extra trees.`);
+  return { parksMesh, parkTrees };
 }

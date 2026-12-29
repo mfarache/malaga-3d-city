@@ -217,7 +217,7 @@ function seededRandom(seed) {
 /**
  * Convert a grayscale height canvas to a tangent-space normal map texture.
  */
-function heightCanvasToNormalTexture(heightCanvas, strength = 2.0) {
+export function heightCanvasToNormalTexture(heightCanvas, strength = 2.0) {
   const size = heightCanvas.width;
   const hctx = heightCanvas.getContext('2d');
   const hdata = hctx.getImageData(0, 0, size, size).data;
@@ -524,7 +524,8 @@ export function createFacadeTextureSet(variantId = 0) {
     map: makeRepeatTexture(cColor, true),
     normalMap: normalTex,
     roughnessMap: makeRepeatTexture(cRough, false),
-    emissiveMap: makeRepeatTexture(cEmissive, true)
+    emissiveMap: makeRepeatTexture(cEmissive, true),
+    heightMap: makeRepeatTexture(cHeight, false)
   };
 }
 

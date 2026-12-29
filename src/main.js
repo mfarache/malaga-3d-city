@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds } from './core/scene_setup.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { MalagaUI } from './ui/ui.js';
 import { projectToLocal, setTerrainGrid } from './geo/projection.js';
@@ -84,6 +84,7 @@ async function init() {
   cityResult.flatRoofMeshes.forEach(m => scene.add(m));
   cityResult.clutterMeshes.forEach(m => scene.add(m));
   cityResult.lodMeshes.forEach(m => scene.add(m));
+  if (cityResult.streetDetail) scene.add(cityResult.streetDetail);
 
   // Distance-based LOD: near tiles render full detail, far tiles render the
   // merged LOD1 boxes (with hysteresis to avoid flicker at the threshold)
@@ -102,6 +103,10 @@ async function init() {
       for (const m of tile.detail) m.visible = buildingsVisible && showDetail;
       if (tile.lod) tile.lod.visible = buildingsVisible && !showDetail;
     }
+    if (cityResult.streetDetail) {
+      const focusDist = camera.position.distanceTo(controls.target);
+      cityResult.streetDetail.visible = buildingsVisible && focusDist < 950;
+    }
   }
 
   // 5. Build Road Network (13,298 calles, avenidas y paseos)
@@ -111,6 +116,9 @@ async function init() {
   // 6. Build Vegetation (Palmeras de la Malagueta, parques y arbolado)
   setProgress(80, 'Plantando palmeras y vegetación mediterránea...');
   const vegResult = buildVegetation(scene, naturalData, landmarks);
+
+  // 6a. Park ground cover (grass patches + extra trees from OSM parks)
+  const parkGround = buildParkGround(scene, naturalData, vegResult.windTime);
 
   // 6b. Street life (sidewalks, OSM trees & lamps, parked cars)
   setProgress(84, 'Añadiendo aceras, farolas, árboles y tráfico aparcado...');
@@ -305,6 +313,7 @@ async function init() {
         if (vegResult.palmMesh) vegResult.palmMesh.visible = visible;
         if (vegResult.greenMesh) vegResult.greenMesh.visible = visible;
         if (streetLife.streetTrees) streetLife.streetTrees.visible = visible;
+        if (parkGround.parkTrees) parkGround.parkTrees.visible = visible;
       } else if (layerName === 'landmarks') {
         landmarksGroup.visible = visible;
       }
