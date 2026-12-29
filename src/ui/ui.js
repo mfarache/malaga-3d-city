@@ -435,6 +435,7 @@ export class MalagaUI {
                 <button class="tour-chip active" data-sun="afternoon">Tarde</button>
                 <button class="tour-chip" data-sun="sunset">Atardecer</button>
                 <button class="tour-chip" data-sun="night">Noche</button>
+                <button class="tour-chip" data-sun="cycle">Ciclo Día</button>
               </div>
             </div>
 

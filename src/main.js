@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildStreetLife, buildWaterFeatures, buildLandmarks } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds } from './core/scene_setup.js';
 import { CameraFlyTo, MALAGA_TOURS, createCinematicTourPath } from './core/camera_rig.js';
 import { MalagaUI } from './ui/ui.js';
 import { projectToLocal, setTerrainGrid } from './geo/projection.js';
@@ -34,7 +34,7 @@ async function init() {
   setProgress(10, 'Inicializando motor WebGL y escena...');
 
   // 1. Core Three.js scene, camera, renderer, lights (Sky + IBL + sun)
-  const { renderer, scene, camera, controls, sunDirection, sunLight, setSun } = createCoreScene(appContainer);
+  const { renderer, scene, camera, controls, sunDirection, sunLight, setSun, sky } = createCoreScene(appContainer);
   const flyTo = new CameraFlyTo(camera, controls);
   const { composer, resize: resizePostprocessing } = createPostprocessing(renderer, scene, camera);
 
@@ -116,6 +116,9 @@ async function init() {
   setProgress(84, 'Añadiendo aceras, farolas, árboles y tráfico aparcado...');
   const streetLife = buildStreetLife(scene, roadsData, poisData, vegResult.windTime);
 
+  // 6c. Living traffic along the road network
+  const traffic = buildTraffic(scene, roadsData);
+
   // 7. Build Water Features (Puerto, Guadalmedina, dársenas y espigones)
   setProgress(88, 'Modelando el puerto de Málaga y zonas portuarias...');
   buildWaterFeatures(scene, naturalData);
@@ -124,6 +127,10 @@ async function init() {
   setProgress(94, 'Erigiendo monumentos: Alcazaba, Gibralfaro, Catedral y La Farola...');
   const landmarksGroup = buildLandmarks(scene, landmarks);
 
+  // 8b. Harbor & beach life (boats, cruise ship, cranes, parasols, foam) + birds
+  const harborLife = buildHarborLife(scene, landmarks);
+  const birds = buildBirds(scene);
+
   // 9. Initialize Interactive UI
   setProgress(98, 'Activando interfaz de usuario y controles de vuelo...');
 
@@ -131,6 +138,79 @@ async function init() {
   let cinematicCurve = null;
   let cinematicT = 0;
   let isCinematicPlaying = false;
+
+  // --- Day/night cycle: interpolates between sun states, with throttled IBL ---
+  const CYCLE_FRAMES = [
+    {
+      preset: {
+        elevation: 5, azimuth: 88, sunColor: 0xff9d5c, sunIntensity: 1.7, exposure: 1.0,
+        fogColor: 0xe8b98f, fogDensity: 0.00012, rayleigh: 3.0, mieCoefficient: 0.008,
+        cloudCoverage: 0.2, envIntensity: 0.4, skyScale: 0.45, emissiveIntensity: 0.5
+      },
+      duration: 10
+    },
+    { preset: SUN_PRESETS.midday, duration: 12 },
+    { preset: SUN_PRESETS.afternoon, duration: 12 },
+    { preset: SUN_PRESETS.sunset, duration: 12 },
+    { preset: SUN_PRESETS.night, duration: 12 }
+  ];
+  const CYCLE_TOTAL = CYCLE_FRAMES.reduce((s, f) => s + f.duration, 0);
+  let cycleActive = false;
+  let cycleTime = 0;
+  let envRebuildTimer = 0;
+  let lastSunKey = 'afternoon';
+
+  const NUMERIC_KEYS = ['elevation', 'azimuth', 'sunIntensity', 'exposure', 'fogDensity', 'rayleigh', 'mieCoefficient', 'cloudCoverage', 'envIntensity', 'skyScale', 'emissiveIntensity'];
+  const _cA = new THREE.Color();
+  const _cB = new THREE.Color();
+  function lerpPreset(a, b, t) {
+    const out = {};
+    for (const k of NUMERIC_KEYS) {
+      out[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * t;
+    }
+    out.sunColor = _cA.set(a.sunColor ?? 0xffffff).lerp(_cB.set(b.sunColor ?? 0xffffff), t).getHex();
+    out.fogColor = _cA.set(a.fogColor ?? 0xbcd6e4).lerp(_cB.set(b.fogColor ?? 0xbcd6e4), t).getHex();
+    return out;
+  }
+
+  function applyAuxLighting(preset) {
+    const em = preset.emissiveIntensity ?? 0;
+    if (cityResult.wallMats) {
+      for (const m of cityResult.wallMats) m.emissiveIntensity = em;
+    }
+    if (streetLife.lampHeadMat) {
+      streetLife.lampHeadMat.emissiveIntensity = Math.min(1, em * 1.3) * 2.4;
+    }
+    if (streetLife.lampPoolMat) {
+      streetLife.lampPoolMat.opacity = Math.min(1, em * 1.25) * 0.55;
+    }
+    if (traffic) {
+      const k = Math.min(1, em * 1.5);
+      traffic.headMat.emissiveIntensity = k * 3.0;
+      traffic.tailMat.emissiveIntensity = k * 2.2;
+    }
+  }
+
+  function updateCycle(delta) {
+    cycleTime = (cycleTime + delta) % CYCLE_TOTAL;
+    let t = cycleTime;
+    let i = 0;
+    while (i < CYCLE_FRAMES.length - 1 && t > CYCLE_FRAMES[i].duration) {
+      t -= CYCLE_FRAMES[i].duration;
+      i++;
+    }
+    const cur = CYCLE_FRAMES[i];
+    const next = CYCLE_FRAMES[(i + 1) % CYCLE_FRAMES.length];
+    const f = THREE.MathUtils.smoothstep(t / cur.duration, 0, 1);
+    const preset = lerpPreset(cur.preset, next.preset, f);
+    setSun(preset, false);
+    applyAuxLighting(preset);
+    envRebuildTimer += delta;
+    if (envRebuildTimer > 0.4) {
+      envRebuildTimer = 0;
+      setSun(preset, true);
+    }
+  }
 
   const ui = new MalagaUI(appContainer, {
     onResetView: () => {
@@ -153,15 +233,26 @@ async function init() {
       }
     },
     onSelectSun: (sunKey) => {
+      if (sunKey === 'cycle') {
+        cycleActive = !cycleActive;
+        if (cycleActive) {
+          cycleTime = 0;
+          envRebuildTimer = 0;
+          ui.setActiveSun('cycle');
+        } else {
+          const p = SUN_PRESETS[lastSunKey] || SUN_PRESETS.afternoon;
+          setSun(p, true);
+          applyAuxLighting(p);
+          ui.setActiveSun(lastSunKey);
+        }
+        return;
+      }
+      cycleActive = false;
+      lastSunKey = sunKey;
       const preset = SUN_PRESETS[sunKey];
       if (!preset) return;
-      setSun(preset);
-      if (cityResult.wallMats) {
-        for (const m of cityResult.wallMats) m.emissiveIntensity = preset.emissiveIntensity ?? 0;
-      }
-      if (streetLife.lampHeadMat) {
-        streetLife.lampHeadMat.emissiveIntensity = (preset.emissiveIntensity ?? 0) > 0 ? 2.4 : 0;
-      }
+      setSun(preset, true);
+      applyAuxLighting(preset);
     },
     onToggleLayer: (layerName, visible) => {
       if (layerName === 'buildings') {
@@ -172,7 +263,13 @@ async function init() {
         if (streetLife.sidewalksMesh) streetLife.sidewalksMesh.visible = visible;
         if (streetLife.lampPoles) streetLife.lampPoles.visible = visible;
         if (streetLife.lampHeads) streetLife.lampHeads.visible = visible;
+        if (streetLife.lampPools) streetLife.lampPools.visible = visible;
         if (streetLife.cars) streetLife.cars.visible = visible;
+        if (traffic) {
+          traffic.mesh.visible = visible;
+          traffic.heads.visible = visible;
+          traffic.tails.visible = visible;
+        }
       } else if (layerName === 'trees') {
         if (vegResult.palmMesh) vegResult.palmMesh.visible = visible;
         if (vegResult.greenMesh) vegResult.greenMesh.visible = visible;
@@ -215,7 +312,7 @@ async function init() {
   });
 
   // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, renderer, cityResult, composer };
+  window.__malaga = { scene, camera, renderer, cityResult, composer, traffic, harborLife, birds, streetLife };
 
   // Hide loading overlay
   setProgress(100, '¡Málaga 3D listo!');
@@ -278,6 +375,15 @@ async function init() {
 
     // 3d. Distance-based LOD for building tiles
     updateBuildingLod();
+
+    // 3e. Day/night cycle
+    if (cycleActive) updateCycle(delta);
+
+    // 3f. Living city: traffic, birds, shoreline foam, drifting clouds
+    if (traffic) traffic.update(delta);
+    if (birds) birds.update(elapsed);
+    if (harborLife.foamMat?.map) harborLife.foamMat.map.offset.x -= delta * 0.035;
+    if (sky?.material?.uniforms?.time) sky.material.uniforms.time.value += delta * 30;
 
     composer.render();
 

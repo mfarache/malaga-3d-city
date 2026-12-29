@@ -126,7 +126,7 @@ export function createCoreScene(container) {
   const ambientLight = new THREE.HemisphereLight(0xbfd9ff, 0x8c7a5f, 0.12);
   scene.add(ambientLight);
 
-  function setSun(preset) {
+  function setSun(preset, rebuildEnv = true) {
     const elev = THREE.MathUtils.degToRad(preset.elevation);
     const az = THREE.MathUtils.degToRad(preset.azimuth);
     sunDirection.setFromSphericalCoords(1, Math.PI / 2 - elev, az);
@@ -139,10 +139,13 @@ export function createCoreScene(container) {
     }
     skyUniforms.uSkyScale.value = preset.skyScale ?? 0.22;
 
-    // Rebuild the image-based lighting from the updated sky
-    if (envRT) envRT.dispose();
-    envRT = pmrem.fromScene(envScene, 0.02, 1, 100000);
-    scene.environment = envRT.texture;
+    // Rebuild the image-based lighting from the updated sky (skippable while
+    // the day-cycle interpolates every frame; it rebuilds on a throttle)
+    if (rebuildEnv) {
+      if (envRT) envRT.dispose();
+      envRT = pmrem.fromScene(envScene, 0.02, 1, 100000);
+      scene.environment = envRT.texture;
+    }
     scene.environmentIntensity = preset.envIntensity ?? 0.28;
 
     sunLight.color.set(preset.sunColor ?? 0xfff1dc);
@@ -2579,9 +2582,195 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
     scene.add(cars);
   }
 
+  // --- Night light pools under the lamps (additive ground glow) ---
+  let lampPools = null;
+  let lampPoolMat = null;
+  if (lampSpots.length > 0) {
+    const poolTex = createGlowTexture();
+    lampPoolMat = new THREE.MeshBasicMaterial({
+      map: poolTex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    });
+    const poolGeo = new THREE.PlaneGeometry(12, 12);
+    poolGeo.rotateX(-Math.PI / 2);
+    lampPools = new THREE.InstancedMesh(poolGeo, lampPoolMat, lampSpots.length);
+    const dummy = new THREE.Object3D();
+    lampSpots.forEach((s, i) => {
+      dummy.position.set(s.x, s.y + 0.24, s.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      lampPools.setMatrixAt(i, dummy.matrix);
+    });
+    lampPools.name = 'malaga_lamp_pools';
+    lampPools.renderOrder = 1;
+    scene.add(lampPools);
+  }
+
   console.log(`Street life: ${svIndices.length / 3} sidewalk tris, ${lampSpots.length} lamps, ${treeSpots.length} OSM trees, ${cars ? cars.count : 0} cars.`);
 
-  return { sidewalksMesh, lampPoles, lampHeads, lampHeadMat, streetTrees, cars };
+  return { sidewalksMesh, lampPoles, lampHeads, lampHeadMat, lampPools, lampPoolMat, streetTrees, cars };
+}
+
+/**
+ * Radial warm glow texture used for lamp light pools and lamp heads.
+ */
+function createGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255, 224, 168, 1)');
+  g.addColorStop(0.3, 'rgba(255, 205, 135, 0.55)');
+  g.addColorStop(0.65, 'rgba(255, 190, 115, 0.18)');
+  g.addColorStop(1, 'rgba(255, 185, 110, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Living traffic: instanced cars driving along the road network, with
+ * headlight / taillight meshes that glow at night.
+ */
+export function buildTraffic(scene, roadsData) {
+  const roads = roadsData.roads || [];
+  const carRoads = new Set(['primary', 'secondary', 'tertiary', 'residential']);
+  const lanes = [];
+  let totalLen = 0;
+
+  for (const road of roads) {
+    if (!carRoads.has(road.highway) || !road.geometry || road.geometry.length < 2) continue;
+    const pts = road.geometry.map(([lon, lat]) => {
+      const [x, z] = projectToLocal(lon, lat);
+      return new THREE.Vector3(x, getTerrainElevation(x, z) + 0.2, z);
+    });
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    const len = cum[cum.length - 1];
+    if (len < 30) continue;
+    lanes.push({ pts, cum, len });
+    totalLen += len;
+  }
+
+  const CAR_COUNT = 420;
+  let seed = 987654321;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const cars = [];
+  for (let i = 0; i < CAR_COUNT && lanes.length > 0; i++) {
+    let r = rand() * totalLen;
+    let lane = lanes[0];
+    for (const l of lanes) {
+      r -= l.len;
+      if (r <= 0) { lane = l; break; }
+    }
+    cars.push({
+      lane,
+      s: rand() * lane.len,
+      speed: 7 + rand() * 7,
+      dir: rand() < 0.5 ? 1 : -1,
+      seg: 0
+    });
+  }
+
+  const carGeo = createCarGeometry();
+  const carMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.35,
+    metalness: 0.5,
+    envMapIntensity: 0.9
+  });
+  const mesh = new THREE.InstancedMesh(carGeo, carMat, cars.length);
+  mesh.name = 'malaga_traffic';
+
+  const headGeo = new THREE.BoxGeometry(0.12, 0.16, 1.4);
+  headGeo.translate(2.06, 0.72, 0);
+  const tailGeo = new THREE.BoxGeometry(0.1, 0.14, 1.4);
+  tailGeo.translate(-2.06, 0.74, 0);
+  const headMat = new THREE.MeshStandardMaterial({
+    color: 0x2a2a28,
+    emissive: 0xfff0c8,
+    emissiveIntensity: 0
+  });
+  const tailMat = new THREE.MeshStandardMaterial({
+    color: 0x220000,
+    emissive: 0xff2a1a,
+    emissiveIntensity: 0
+  });
+  const heads = new THREE.InstancedMesh(headGeo, headMat, cars.length);
+  const tails = new THREE.InstancedMesh(tailGeo, tailMat, cars.length);
+  heads.name = 'malaga_traffic_heads';
+  tails.name = 'malaga_traffic_tails';
+
+  const palette = [
+    [0.95, 0.95, 0.95], [0.85, 0.85, 0.86], [0.55, 0.57, 0.6], [0.25, 0.26, 0.28],
+    [0.12, 0.12, 0.13], [0.6, 0.12, 0.12], [0.13, 0.25, 0.5], [0.75, 0.74, 0.7], [0.2, 0.35, 0.25]
+  ];
+  const col = new THREE.Color();
+  for (let i = 0; i < cars.length; i++) {
+    const p = palette[Math.floor(rand() * palette.length)];
+    col.setRGB(p[0], p[1], p[2], THREE.SRGBColorSpace);
+    mesh.setColorAt(i, col);
+  }
+
+  const dummy = new THREE.Object3D();
+  const _p = new THREE.Vector3();
+  const _t = new THREE.Vector3();
+
+  function sampleLane(car, outPos, outTan) {
+    const { lane } = car;
+    let i = car.seg;
+    const cum = lane.cum;
+    while (i < cum.length - 2 && cum[i + 1] < car.s) i++;
+    while (i > 0 && cum[i] > car.s) i--;
+    car.seg = i;
+    const a = lane.pts[i], b = lane.pts[i + 1];
+    const segLen = cum[i + 1] - cum[i] || 1;
+    const t = (car.s - cum[i]) / segLen;
+    outPos.lerpVectors(a, b, t);
+    outTan.subVectors(b, a).normalize();
+  }
+
+  function update(delta) {
+    for (let i = 0; i < cars.length; i++) {
+      const car = cars[i];
+      car.s += car.speed * delta * car.dir;
+      if (car.s > car.lane.len) { car.s -= car.lane.len; car.seg = 0; }
+      if (car.s < 0) { car.s += car.lane.len; car.seg = car.lane.cum.length - 2; }
+      sampleLane(car, _p, _t);
+      if (car.dir < 0) _t.negate();
+      const rx = -_t.z, rz = _t.x;
+      const off = 1.3;
+      dummy.position.set(_p.x + rx * off, _p.y, _p.z + rz * off);
+      dummy.rotation.set(0, Math.atan2(-_t.z, _t.x), 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      heads.setMatrixAt(i, dummy.matrix);
+      tails.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    heads.instanceMatrix.needsUpdate = true;
+    tails.instanceMatrix.needsUpdate = true;
+  }
+
+  update(0);
+  scene.add(mesh);
+  scene.add(heads);
+  scene.add(tails);
+
+  console.log(`Traffic: ${cars.length} moving cars on ${lanes.length} road lanes.`);
+  return { mesh, heads, tails, headMat, tailMat, update };
 }
 
 function createStreetTreeGeometry() {
@@ -2624,4 +2813,527 @@ function createCarGeometry() {
   wheels.translate(0, 0.22, 0);
   add(wheels, darkCol);
   return mergeGeometries(geos, false);
+}
+
+/**
+ * Harbor & beach life: sailboats, yachts, a cruise ship, port cranes with
+ * containers, beach parasols and an animated shoreline foam ribbon.
+ */
+export function buildHarborLife(scene, landmarksList) {
+  const group = new THREE.Group();
+  group.name = 'malaga_harbor_life';
+  let seed = 24680;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const waterAt = (x, z) => getTerrainElevation(x, z) < 0.12;
+
+  const white = new THREE.Color().setRGB(0.95, 0.95, 0.93, THREE.SRGBColorSpace);
+  const navy = new THREE.Color().setRGB(0.12, 0.2, 0.36, THREE.SRGBColorSpace);
+  const grey = new THREE.Color().setRGB(0.5, 0.52, 0.55, THREE.SRGBColorSpace);
+  const dark = new THREE.Color().setRGB(0.12, 0.13, 0.15, THREE.SRGBColorSpace);
+  const red = new THREE.Color().setRGB(0.78, 0.26, 0.12, THREE.SRGBColorSpace);
+  const yellow = new THREE.Color().setRGB(0.85, 0.68, 0.15, THREE.SRGBColorSpace);
+
+  function painted(geo, color) {
+    geo.deleteAttribute('uv');
+    paintGeometry(geo, color);
+    return toNonIndexedSafe(geo);
+  }
+  function box(w, h, d, x, y, z, color) {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(x, y, z);
+    return painted(g, color);
+  }
+
+  const boatMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.55,
+    metalness: 0.15,
+    side: THREE.DoubleSide
+  });
+
+  function createSailboatGeometry() {
+    const geos = [];
+    geos.push(box(6.6, 0.85, 2.1, 0, 0.42, 0, white));
+    geos.push(box(6.72, 0.18, 2.14, 0, 0.68, 0, navy));
+    geos.push(box(2.4, 0.45, 1.5, -0.8, 1.05, 0, white));
+    const mast = new THREE.CylinderGeometry(0.05, 0.07, 7.5, 5);
+    mast.translate(0.3, 4.4, 0);
+    geos.push(painted(mast, grey));
+    const sail = new THREE.BufferGeometry();
+    sail.setAttribute('position', new THREE.Float32BufferAttribute([
+      0.45, 1.5, 0,  0.45, 8.0, 0,  3.0, 1.75, 0
+    ], 3));
+    sail.computeVertexNormals();
+    geos.push(painted(sail, white));
+    return mergeGeometries(geos, false);
+  }
+
+  function createYachtGeometry() {
+    const geos = [];
+    geos.push(box(11, 1.3, 3.2, 0, 0.6, 0, white));
+    geos.push(box(11.1, 0.22, 3.24, 0, 0.95, 0, navy));
+    geos.push(box(5.2, 1.1, 2.5, -0.6, 1.8, 0, white));
+    geos.push(box(5.3, 0.35, 2.56, -0.6, 2.0, 0, dark));
+    geos.push(box(2.6, 0.7, 1.8, -0.3, 2.7, 0, white));
+    const mast = new THREE.CylinderGeometry(0.05, 0.06, 2.6, 5);
+    mast.translate(1.2, 3.4, 0);
+    geos.push(painted(mast, grey));
+    return mergeGeometries(geos, false);
+  }
+
+  function createCruiseShipGeometry() {
+    const geos = [];
+    geos.push(box(120, 11, 20, 0, 5.5, 0, white));
+    geos.push(box(120.4, 2.2, 20.4, 0, 8.6, 0, navy));
+    geos.push(box(96, 4.2, 16.5, -4, 13.1, 0, white));
+    geos.push(box(96.4, 1.1, 16.9, -4, 13.7, 0, dark));
+    geos.push(box(72, 3.6, 13.5, -8, 16.8, 0, white));
+    geos.push(box(44, 3.0, 10.5, -12, 19.8, 0, white));
+    for (const fx of [-34, -16]) {
+      const funnel = new THREE.CylinderGeometry(2.0, 2.4, 5.5, 10);
+      funnel.translate(fx, 23.5, 0);
+      geos.push(painted(funnel, navy));
+      geos.push(box(3.2, 0.9, 3.2, fx, 26.5, 0, red));
+    }
+    return mergeGeometries(geos, false);
+  }
+
+  function createCraneGeometry() {
+    const geos = [];
+    for (const lx of [-4, 4]) for (const lz of [-3, 3]) {
+      geos.push(box(1.6, 24, 1.6, lx, 12, lz, red));
+    }
+    geos.push(box(11, 1.8, 9, 0, 24.5, 0, red));
+    geos.push(box(36, 1.5, 1.5, 10, 27, 0, yellow));
+    geos.push(box(6, 2.4, 4, -5, 27.6, 0, red));
+    geos.push(box(2.6, 2.6, 2.6, 2, 26.6, 0, white));
+    return mergeGeometries(geos, false);
+  }
+
+  // --- Sailboats & yachts in the bay and harbor basin ---
+  const boatSpots = [];
+  function scatterSpots(count, x0, x1, z0, z1, minDist = 22) {
+    let placed = 0, tries = 0;
+    while (placed < count && tries < count * 40) {
+      tries++;
+      const x = x0 + rand() * (x1 - x0);
+      const z = z0 + rand() * (z1 - z0);
+      if (!waterAt(x, z)) continue;
+      if (boatSpots.some(s => Math.hypot(s.x - x, s.z - z) < minDist)) continue;
+      boatSpots.push({ x, z });
+      placed++;
+    }
+    return placed;
+  }
+
+  const sailGeo = createSailboatGeometry();
+  const sailCount = scatterSpots(14, 900, 1500, -1750, -850) + scatterSpots(6, 150, 560, -1250, -760);
+  if (sailCount > 0) {
+    const sails = new THREE.InstancedMesh(sailGeo, boatMat, sailCount);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < sailCount; i++) {
+      const s = boatSpots[i];
+      dummy.position.set(s.x, 0.26, s.z);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      const sc = 0.85 + rand() * 0.4;
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      sails.setMatrixAt(i, dummy.matrix);
+    }
+    sails.castShadow = true;
+    sails.name = 'malaga_sailboats';
+    group.add(sails);
+  }
+
+  const yachtGeo = createYachtGeometry();
+  const yachtCount = scatterSpots(8, 650, 1200, -1250, -700) + scatterSpots(4, 100, 500, -1050, -700);
+  if (yachtCount > 0) {
+    const yachts = new THREE.InstancedMesh(yachtGeo, boatMat, yachtCount);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < yachtCount; i++) {
+      const s = boatSpots[i];
+      dummy.position.set(s.x, 0.28, s.z);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      const sc = 0.85 + rand() * 0.35;
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      yachts.setMatrixAt(i, dummy.matrix);
+    }
+    yachts.castShadow = true;
+    yachts.name = 'malaga_yachts';
+    group.add(yachts);
+  }
+
+  // --- Cruise ship in the bay ---
+  let shipSpot = null;
+  for (let t = 0; t < 300 && !shipSpot; t++) {
+    const x = 1150 + rand() * 550;
+    const z = -1500 + rand() * 420;
+    if (waterAt(x, z) && waterAt(x + 70, z) && waterAt(x - 70, z) && waterAt(x, z + 15) && waterAt(x, z - 15)) {
+      shipSpot = { x, z };
+    }
+  }
+  if (shipSpot) {
+    const ship = new THREE.Mesh(createCruiseShipGeometry(), boatMat);
+    ship.position.set(shipSpot.x, 0.3, shipSpot.z);
+    ship.rotation.y = -0.5 + rand() * 0.3;
+    ship.castShadow = true;
+    ship.name = 'malaga_cruise_ship';
+    group.add(ship);
+  }
+
+  // --- Port cranes + containers near the quay (on land cells) ---
+  const muelle = landmarksList.find(l => l.id === 'muelle_uno');
+  if (muelle) {
+    const [mx, mz] = projectToLocal(muelle.lon, muelle.lat);
+
+    // Deterministic scan of the port platform for land cells
+    const landCells = [];
+    for (let x = mx - 540; x <= mx - 140; x += 25) {
+      for (let z = mz - 520; z <= mz - 40; z += 25) {
+        const e = getTerrainElevation(x, z);
+        if (e >= 0.8 && e <= 7.0) landCells.push({ x, z, e });
+      }
+    }
+
+    const craneGeo = createCraneGeometry();
+    const craneSpots = [];
+    for (const c of landCells) {
+      if (craneSpots.length >= 3) break;
+      if (craneSpots.every(s => Math.hypot(s.x - c.x, s.z - c.z) > 75)) craneSpots.push(c);
+    }
+    for (const c of craneSpots) {
+      const crane = new THREE.Mesh(craneGeo, boatMat);
+      crane.position.set(c.x, c.e, c.z);
+      crane.rotation.y = rand() * 0.5 - 0.25;
+      crane.castShadow = true;
+      crane.name = 'malaga_crane';
+      group.add(crane);
+    }
+
+    // Containers stacked near the cranes
+    const contGeo = createContainerGeometry();
+    const contMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.2 });
+    const contSpots = [];
+    const shuffled = landCells.slice().sort(() => rand() - 0.5);
+    for (const c of shuffled) {
+      if (contSpots.length >= 36) break;
+      if (contSpots.some(s => Math.hypot(s.x - c.x, s.z - c.z) < 9)) continue;
+      contSpots.push({ x: c.x + (rand() - 0.5) * 6, z: c.z + (rand() - 0.5) * 6, e: c.e });
+    }
+    if (contSpots.length > 0) {
+      const conts = new THREE.InstancedMesh(contGeo, contMat, contSpots.length);
+      const dummy = new THREE.Object3D();
+      const palette = [
+        [0.65, 0.18, 0.12], [0.12, 0.28, 0.5], [0.15, 0.45, 0.3],
+        [0.75, 0.45, 0.12], [0.85, 0.85, 0.82], [0.5, 0.2, 0.35]
+      ];
+      const col = new THREE.Color();
+      contSpots.forEach((s, i) => {
+        dummy.position.set(s.x, s.e + 1.35, s.z);
+        dummy.rotation.set(0, rand() * Math.PI, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        conts.setMatrixAt(i, dummy.matrix);
+        const p = palette[Math.floor(rand() * palette.length)];
+        col.setRGB(p[0], p[1], p[2], THREE.SRGBColorSpace);
+        conts.setColorAt(i, col);
+      });
+      conts.castShadow = true;
+      conts.receiveShadow = true;
+      conts.name = 'malaga_containers';
+      group.add(conts);
+    }
+  }
+
+  // --- Beach parasols + sunbeds on La Malagueta (placed along the shoreline contour) ---
+  const parasolGeo = createParasolGeometry();
+  const parasolMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+  const parasolSpots = [];
+  {
+    // Marching-squares contour of the waterline inside the beach area, then
+    // place parasols on the inland side in three loose rows.
+    const level = 0.26;
+    const step = 25;
+    const bx0 = 700, bx1 = 1450, bz0 = -1400, bz1 = -420;
+    const cols = Math.floor((bx1 - bx0) / step) + 1;
+    const rows = Math.floor((bz1 - bz0) / step) + 1;
+    const h = new Float32Array(cols * rows);
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) h[j * cols + i] = getTerrainElevation(bx0 + i * step, bz0 + j * step);
+    }
+    const interp = (x1, z1, h1, x2, z2, h2) => {
+      const t = (level - h1) / (h2 - h1);
+      return [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t];
+    };
+    const contourPts = [];
+    for (let j = 0; j < rows - 1; j++) {
+      for (let i = 0; i < cols - 1; i++) {
+        const x0 = bx0 + i * step, z0 = bz0 + j * step;
+        const x1 = x0 + step, z1 = z0 + step;
+        const h00 = h[j * cols + i], h10 = h[j * cols + i + 1];
+        const h01 = h[(j + 1) * cols + i], h11 = h[(j + 1) * cols + i + 1];
+        const pts = [];
+        if ((h00 < level) !== (h10 < level)) pts.push(interp(x0, z0, h00, x1, z0, h10));
+        if ((h01 < level) !== (h11 < level)) pts.push(interp(x0, z1, h01, x1, z1, h11));
+        if ((h00 < level) !== (h01 < level)) pts.push(interp(x0, z0, h00, x0, z1, h01));
+        if ((h10 < level) !== (h11 < level)) pts.push(interp(x1, z0, h10, x1, z1, h11));
+        for (const p of pts) contourPts.push(p);
+      }
+    }
+    // Keep contour points along the Malagueta beach (east of the port, south of center)
+    const beachPts = contourPts.filter(([x, z]) => x > 780 && x < 1420 && z > -1320 && z < -470);
+    let lastPlaced = null;
+    for (const [cx, cz] of beachPts) {
+      // inland direction = uphill gradient
+      const gx = getTerrainElevation(cx + 25, cz) - getTerrainElevation(cx - 25, cz);
+      const gz = getTerrainElevation(cx, cz + 25) - getTerrainElevation(cx, cz - 25);
+      const gl = Math.hypot(gx, gz) || 1;
+      const ux = gx / gl, uz = gz / gl;
+      for (const d of [14, 24, 34]) {
+        const px = cx + ux * d + (rand() - 0.5) * 6;
+        const pz = cz + uz * d + (rand() - 0.5) * 6;
+        const e = getTerrainElevation(px, pz);
+        if (e < 0.15 || e > 4.5) continue;
+        if (waterAt(px, pz)) continue;
+        if (parasolSpots.some(s => Math.hypot(s.x - px, s.z - pz) < 7)) continue;
+        parasolSpots.push({ x: px, z: pz, e });
+      }
+      lastPlaced = [cx, cz];
+      if (parasolSpots.length >= 130) break;
+    }
+  }
+  if (parasolSpots.length > 0) {
+    const parasols = new THREE.InstancedMesh(parasolGeo, parasolMat, parasolSpots.length);
+    const dummy = new THREE.Object3D();
+    const palette = [
+      [0.85, 0.85, 0.85], [0.15, 0.35, 0.62], [0.85, 0.45, 0.15],
+      [0.15, 0.55, 0.5], [0.8, 0.25, 0.22], [0.95, 0.85, 0.4]
+    ];
+    const col = new THREE.Color();
+    parasolSpots.forEach((s, i) => {
+      dummy.position.set(s.x, s.e, s.z);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      const sc = 0.9 + rand() * 0.2;
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      parasols.setMatrixAt(i, dummy.matrix);
+      const p = palette[Math.floor(rand() * palette.length)];
+      col.setRGB(p[0], p[1], p[2], THREE.SRGBColorSpace);
+      parasols.setColorAt(i, col);
+    });
+    parasols.castShadow = true;
+    parasols.name = 'malaga_parasols';
+    group.add(parasols);
+  }
+
+  // --- Shoreline foam ribbon (marching squares on the elevation grid) ---
+  let foamMat = null;
+  const foamMesh = createShorelineFoam();
+  if (foamMesh) {
+    foamMat = foamMesh.material;
+    group.add(foamMesh);
+  }
+
+  scene.add(group);
+  console.log(`Harbor life: ${sailCount} sailboats, ${yachtCount} yachts, ship=${!!shipSpot}, parasols=${parasolSpots.length}, foam=${!!foamMesh}`);
+  return { group, foamMat };
+}
+
+function createContainerGeometry() {
+  const g = new THREE.BoxGeometry(6.1, 2.6, 2.45);
+  const white = new THREE.Color(1, 1, 1);
+  paintGeometry(g, white);
+  g.deleteAttribute('uv');
+  return g;
+}
+
+function createParasolGeometry() {
+  const geos = [];
+  const poleCol = new THREE.Color().setRGB(0.75, 0.74, 0.72, THREE.SRGBColorSpace);
+  const canopyCol = new THREE.Color(1, 1, 1);
+  const bedCol = new THREE.Color().setRGB(0.9, 0.88, 0.82, THREE.SRGBColorSpace);
+  const add = (geo, color) => {
+    geo.deleteAttribute('uv');
+    paintGeometry(geo, color);
+    geos.push(toNonIndexedSafe(geo));
+  };
+  const pole = new THREE.CylinderGeometry(0.045, 0.05, 2.3, 5);
+  pole.translate(0, 1.15, 0);
+  add(pole, poleCol);
+  const canopy = new THREE.ConeGeometry(1.35, 0.55, 10, 1, true);
+  canopy.translate(0, 2.45, 0);
+  add(canopy, canopyCol);
+  const bed1 = new THREE.BoxGeometry(1.75, 0.22, 0.62);
+  bed1.translate(0.85, 0.2, 0.85);
+  add(bed1, bedCol);
+  const bed2 = new THREE.BoxGeometry(1.75, 0.22, 0.62);
+  bed2.translate(-0.85, 0.2, -0.85);
+  add(bed2, bedCol);
+  return mergeGeometries(geos, false);
+}
+
+/**
+ * Animated foam ribbon along the coastline: contour the terrain grid at sea
+ * level with marching squares and build a translucent ribbon mesh.
+ */
+function createShorelineFoam() {
+  const level = 0.26;
+  const step = 25;
+  const xMin = -2500, xMax = 2500;
+  const zMin = -2500, zMax = 0;
+  const cols = Math.floor((xMax - xMin) / step) + 1;
+  const rows = Math.floor((zMax - zMin) / step) + 1;
+  const h = new Float32Array(cols * rows);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      h[j * cols + i] = getTerrainElevation(xMin + i * step, zMin + j * step);
+    }
+  }
+
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  let vCount = 0;
+
+  const interp = (x1, z1, h1, x2, z2, h2) => {
+    const t = (level - h1) / (h2 - h1);
+    return [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t];
+  };
+
+  function addSegment(p1, p2) {
+    const dx = p2[0] - p1[0], dz = p2[1] - p1[1];
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len, nz = dx / len;
+    const w = 3.2;
+    const y = 0.24;
+    positions.push(
+      p1[0] + nx * w, y, p1[1] + nz * w,
+      p1[0] - nx * w, y, p1[1] - nz * w,
+      p2[0] + nx * w, y, p2[1] + nz * w,
+      p2[0] - nx * w, y, p2[1] - nz * w
+    );
+    uvs.push(0, 0, 0, 1, 1, 0, 1, 1);
+    indices.push(vCount, vCount + 1, vCount + 2, vCount + 1, vCount + 3, vCount + 2);
+    vCount += 4;
+  }
+
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < cols - 1; i++) {
+      const x0 = xMin + i * step, z0 = zMin + j * step;
+      const x1 = x0 + step, z1 = z0 + step;
+      const h00 = h[j * cols + i], h10 = h[j * cols + i + 1];
+      const h01 = h[(j + 1) * cols + i], h11 = h[(j + 1) * cols + i + 1];
+      const pts = [];
+      // bottom edge (z0), top edge (z1), left edge (x0), right edge (x1)
+      if ((h00 < level) !== (h10 < level)) pts.push(interp(x0, z0, h00, x1, z0, h10));
+      if ((h01 < level) !== (h11 < level)) pts.push(interp(x0, z1, h01, x1, z1, h11));
+      if ((h00 < level) !== (h01 < level)) pts.push(interp(x0, z0, h00, x0, z1, h01));
+      if ((h10 < level) !== (h11 < level)) pts.push(interp(x1, z0, h10, x1, z1, h11));
+      if (pts.length >= 2) addSegment(pts[0], pts[1]);
+      if (pts.length === 4) addSegment(pts[2], pts[3]);
+    }
+  }
+
+  if (vCount === 0) return null;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+
+  // Wavy foam alpha texture
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64);
+  for (let y = 0; y < 64; y++) {
+    const wobble = Math.sin(y * 0.35) * 8 + Math.sin(y * 0.9) * 4;
+    const alpha = Math.max(0, Math.sin(((y + wobble) / 64) * Math.PI));
+    ctx.fillStyle = `rgba(255,255,255,${(alpha * 0.75).toFixed(3)})`;
+    ctx.fillRect(0, y, 64, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    fog: true
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'malaga_shoreline_foam';
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+/**
+ * A few flocks of birds circling over Gibralfaro and the bay.
+ */
+export function buildBirds(scene) {
+  const COUNT = 42;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0, 0.38,  -1.15, 0.12, -0.16,  0, 0, -0.12,
+    0, 0, 0.38,  0, 0, -0.12,  1.15, 0.12, -0.16
+  ], 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshBasicMaterial({ color: 0x26262b, side: THREE.DoubleSide });
+  const mesh = new THREE.InstancedMesh(geo, mat, COUNT);
+  mesh.name = 'malaga_birds';
+  mesh.frustumCulled = false;
+
+  let seed = 13579;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const flocks = [
+    { cx: 862, cy: 175, cz: 182, rMin: 60, rMax: 190 },   // around Gibralfaro
+    { cx: 520, cy: 55, cz: -780, rMin: 90, rMax: 260 },   // over the bay
+    { cx: 150, cy: 70, cz: -200, rMin: 70, rMax: 180 }    // over the center
+  ];
+  const birds = [];
+  for (let i = 0; i < COUNT; i++) {
+    const f = flocks[i % flocks.length];
+    birds.push({
+      cx: f.cx, cy: f.cy, cz: f.cz,
+      r: f.rMin + rand() * (f.rMax - f.rMin),
+      w: (0.18 + rand() * 0.22) * (rand() < 0.5 ? 1 : -1),
+      a: rand() * Math.PI * 2,
+      bob: rand() * 6.28,
+      scale: 0.8 + rand() * 0.6,
+      flap: rand() * 6.28
+    });
+  }
+
+  const dummy = new THREE.Object3D();
+  function update(time) {
+    for (let i = 0; i < birds.length; i++) {
+      const b = birds[i];
+      const a = b.a + time * b.w;
+      const x = b.cx + Math.cos(a) * b.r;
+      const z = b.cz + Math.sin(a) * b.r;
+      const y = b.cy + Math.sin(time * 0.6 + b.bob) * 4;
+      const vx = -Math.sin(a) * Math.sign(b.w);
+      const vz = Math.cos(a) * Math.sign(b.w);
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, Math.atan2(-vz, vx), 0);
+      const flap = 0.55 + 0.45 * Math.abs(Math.sin(time * 6.5 + b.flap));
+      dummy.scale.set(b.scale * flap, b.scale, b.scale);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  update(0);
+  scene.add(mesh);
+  return { mesh, update };
 }
