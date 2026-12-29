@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds } from './core/scene_setup.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
+import { buildExtraLandmarks } from './core/extra_landmarks.js';
 import { MalagaUI } from './ui/ui.js';
 import { projectToLocal, localToLonLat, getTerrainElevation, calculateRingArea, setTerrainGrid } from './geo/projection.js';
 
@@ -207,6 +208,7 @@ async function init() {
   // 8. Build Iconic Landmarks (Alcazaba, Gibralfaro, Catedral, La Farola)
   setProgress(94, 'Erigiendo monumentos: Alcazaba, Gibralfaro, Catedral y La Farola...');
   const landmarksGroup = buildLandmarks(scene, landmarks);
+  buildExtraLandmarks(landmarks, landmarksGroup);
 
   // 8b. Harbor & beach life (boats, cruise ship, cranes, parasols, foam) + birds
   const harborLife = buildHarborLife(scene, landmarks);
@@ -298,6 +300,10 @@ async function init() {
     }
     if (landmarksGroup.userData?.glassMat) {
       landmarksGroup.userData.glassMat.emissiveIntensity = Math.min(1, em * 1.2) * 0.9;
+    }
+    const glassMats = landmarksGroup.userData?.glassMats;
+    if (glassMats) {
+      for (const gm of glassMats) gm.emissiveIntensity = Math.min(1, em * 1.2) * 0.9;
     }
     if (traffic) {
       const k = Math.min(1, em * 1.5);

@@ -1304,7 +1304,18 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
     alcazaba: { r: 45, minArea: 1200 },
     gibralfaro: { r: 50, minArea: 800 },
     la_farola: { r: 18, minArea: 150 },
-    roman_theatre: { r: 30, minArea: 400 }
+    roman_theatre: { r: 30, minArea: 400 },
+    plaza_toros: { r: 42, minArea: 1200 },
+    atarazanas: { r: 32, minArea: 800 },
+    ayuntamiento: { r: 32, minArea: 700 },
+    aduana: { r: 40, minArea: 1500 },
+    victoria: { r: 34, minArea: 700 },
+    santiago: { r: 26, minArea: 400 },
+    cervantes: { r: 26, minArea: 400 },
+    concepcion: { r: 24, minArea: 350 },
+    episcopal: { r: 26, minArea: 500 },
+    pompidou: { r: 24, minArea: 250 },
+    rosaleda: { r: 70, minArea: 2000 }
   };
   const suppressZones = [];
   for (const lm of landmarksList || []) {

@@ -461,6 +461,116 @@ ame: 'La Malagueta Beach',
         elevation: 115,
         description: 'The premier panoramic viewpoint overlooking Málaga Cathedral, La Malagueta Beach, the bullring, and the entire Curve of the Bay.',
         camera: { pos: [36.7245, 130, -4.4085], target: [36.7165, 15, -4.4100] }
+      },
+      {
+        id: 'plaza_toros',
+        name: 'Plaza de Toros de La Malagueta',
+        subtitle: 'Neo-Mudéjar Bullring (1876)',
+        category: 'Bullring & Arena',
+        lat: 36.720356,
+        lon: -4.410785,
+        elevation: 7,
+        description: 'Málaga\'s 16-sided neo-Mudéjar bullring, opened in 1876 and a Bien de Interés Cultural, with brick arcades, a tiled roof ring and tiered seating around the sand arena.'
+      },
+      {
+        id: 'atarazanas',
+        name: 'Mercado de Atarazanas',
+        subtitle: 'Nasrid Gate & Iron Market Hall',
+        category: 'Historic Market',
+        lat: 36.71843,
+        lon: -4.424061,
+        elevation: 4,
+        description: 'Málaga\'s central market (1879), built around the restored 14th-century Nasrid horseshoe arch of the old shipyards, with an iron-and-glass roof and a great stained-glass window.'
+      },
+      {
+        id: 'ayuntamiento',
+        name: 'Ayuntamiento de Málaga',
+        subtitle: 'Casa Consistorial',
+        category: 'City Hall',
+        lat: 36.720369,
+        lon: -4.415025,
+        elevation: 7,
+        description: 'The city hall on Avenida Cervantes, a 19th-century neoclassical palace with a central clock tower facing the port.'
+      },
+      {
+        id: 'aduana',
+        name: 'Palacio de la Aduana (Museo de Málaga)',
+        subtitle: 'Neoclassical Palace & Museum',
+        category: 'Museum & Palace',
+        lat: 36.719969,
+        lon: -4.417158,
+        elevation: 8,
+        description: 'The grand 19th-century customs palace, now the Museo de Málaga, with rusticated stonework, a columned portico, corner pavilions and a slate roof.'
+      },
+      {
+        id: 'victoria',
+        name: 'Santuario de la Victoria',
+        subtitle: 'Patroness Sanctuary',
+        category: 'Baroque Church',
+        lat: 36.72911,
+        lon: -4.412964,
+        elevation: 31,
+        description: 'The basilica of Málaga\'s patroness, Santa María de la Victoria: a long ochre church with a bell tower, a four-arch portico and a tiled dome.'
+      },
+      {
+        id: 'santiago',
+        name: 'Iglesia de Santiago',
+        subtitle: 'Oldest Church in Málaga',
+        category: 'Mudéjar Church',
+        lat: 36.722334,
+        lon: -4.417509,
+        elevation: 12,
+        description: 'The oldest church in Málaga (15th century), a Mudéjar temple with a brick tower and a brick horseshoe portal — Picasso was baptised here.'
+      },
+      {
+        id: 'cervantes',
+        name: 'Teatro Cervantes',
+        subtitle: '19th-Century Playhouse',
+        category: 'Neoclassical Theatre',
+        lat: 36.724774,
+        lon: -4.41845,
+        elevation: 17,
+        description: 'Málaga\'s main theatre (1870), a cream neoclassical playhouse with a curved pediment on the Plaza del Siglo.'
+      },
+      {
+        id: 'concepcion',
+        name: 'Iglesia de la Concepción',
+        subtitle: 'Baroque Parish Church',
+        category: 'Baroque Church',
+        lat: 36.720151,
+        lon: -4.422507,
+        elevation: 6,
+        description: 'A 17th-century baroque church in the old town with a brick-and-stone tower and an ornate white portal.'
+      },
+      {
+        id: 'episcopal',
+        name: 'Palacio Episcopal',
+        subtitle: 'Bishop\'s Palace',
+        category: 'Baroque Palace',
+        lat: 36.720426,
+        lon: -4.420431,
+        elevation: 7,
+        description: 'The rose-and-ochre baroque bishop\'s palace beside the cathedral, with a grey stone portal, balcony and white pinnacled balustrade.'
+      },
+      {
+        id: 'pompidou',
+        name: 'Centre Pompidou Málaga',
+        subtitle: 'The Colourful Cube',
+        category: 'Modern Art Centre',
+        lat: 36.7190429,
+        lon: -4.4132463,
+        elevation: 5,
+        description: 'The Pompidou\'s first overseas outpost: a glass cube of translucent red, blue, green and yellow panels on the Muelle Uno quay.'
+      },
+      {
+        id: 'rosaleda',
+        name: 'Estadio La Rosaleda',
+        subtitle: 'Home of Málaga CF',
+        category: 'Football Stadium',
+        lat: 36.734793,
+        lon: -4.426562,
+        elevation: 17,
+        description: 'Málaga CF\'s 30,000-seat stadium in the north of the city, with blue-and-white stands and four corner floodlights.'
       }
     ]
   };

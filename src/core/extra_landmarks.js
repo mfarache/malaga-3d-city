@@ -1,0 +1,966 @@
+/**
+ * Additional Málaga landmarks — procedural models built from reference photos:
+ *  - Plaza de Toros de La Malagueta (16-sided brick bullring, tiled roof ring, tiered seating)
+ *  - Mercado de Atarazanas (iron & glass market hall + Nasrid horseshoe portal)
+ *  - Ayuntamiento de Málaga (neoclassical city hall with clock tower)
+ *  - Palacio de la Aduana / Museo de Málaga (large neoclassical palace, slate roof)
+ *  - Santuario de la Victoria (long church, bell tower, 4-arch portico, tiled dome)
+ *  - Iglesia de Santiago (ochre church, Mudéjar brick tower, brick horseshoe portal)
+ *  - Teatro Cervantes (cream neoclassical theatre facade with curved pediment)
+ *  - Iglesia de la Concepción (cream church, brick-and-stone tower, baroque portal)
+ *  - Palacio Episcopal (rose & yellow baroque palace, stone portal, balustrade)
+ *  - Centre Pompidou Málaga (the colourful glass cube)
+ *  - Estadio La Rosaleda (football stadium)
+ *
+ * Shared triplanar ashlar / brick / tile / plaster textures keep the merged
+ * boxes from looking flat or stretched.
+ */
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { projectToLocal, getTerrainElevation } from '../geo/projection.js';
+
+// ---------------------------------------------------------------------------
+// Shared textures & triplanar materials
+// ---------------------------------------------------------------------------
+
+function makeTex(draw, size = 256) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+const texStone = makeTex((ctx, size) => {
+  let s = 4242;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  ctx.fillStyle = '#e9e1d0';
+  ctx.fillRect(0, 0, size, size);
+  for (let row = 0; row < 8; row++) {
+    const y = row * 32, off = (row % 2) * 32;
+    for (let x = -64; x < size; x += 64) {
+      const v = 226 + Math.floor(r() * 24);
+      ctx.fillStyle = `rgb(${v},${v - 7},${v - 22})`;
+      ctx.fillRect(x + off + 1, y + 1, 62, 30);
+      ctx.fillStyle = 'rgba(150,140,120,0.75)';
+      ctx.fillRect(x + off, y, 64, 2);
+      ctx.fillRect(x + off, y, 2, 32);
+    }
+  }
+  for (let i = 0; i < 36; i++) {
+    const x = r() * size, y = r() * size, rad = 10 + r() * 30;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, r() < 0.5 ? 'rgba(120,105,85,0.15)' : 'rgba(255,250,235,0.13)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+});
+
+const texBrick = makeTex((ctx, size) => {
+  let s = 777;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  ctx.fillStyle = '#e4c9b8';
+  ctx.fillRect(0, 0, size, size);
+  const bh = 10, bw = 24;
+  for (let row = 0; row < size / bh; row++) {
+    const y = row * bh, off = (row % 2) * (bw / 2);
+    for (let x = -bw; x < size; x += bw) {
+      const v = 205 + Math.floor(r() * 40);
+      ctx.fillStyle = `rgb(${v},${Math.floor(v * 0.82)},${Math.floor(v * 0.72)})`;
+      ctx.fillRect(x + off + 1, y + 1, bw - 2, bh - 2);
+    }
+  }
+});
+
+const texTile = makeTex((ctx, size) => {
+  let s = 99;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  ctx.fillStyle = '#f2e2d2';
+  ctx.fillRect(0, 0, size, size);
+  for (let y = 0; y < size; y += 10) {
+    ctx.fillStyle = 'rgba(160,110,85,0.55)';
+    ctx.fillRect(0, y, size, 2);
+    for (let x = 0; x < size; x += 10) {
+      const v = 215 + Math.floor(r() * 35);
+      ctx.fillStyle = `rgba(${v},${v - 35},${v - 60},0.55)`;
+      ctx.fillRect(x, y + 2, 8, 8);
+    }
+  }
+});
+
+const texPlaster = makeTex((ctx, size) => {
+  let s = 1234;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  ctx.fillStyle = '#efe9dd';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 900; i++) {
+    const v = 205 + Math.floor(r() * 45);
+    ctx.fillStyle = `rgba(${v},${v - 6},${v - 16},${0.25 + r() * 0.3})`;
+    ctx.fillRect(r() * size, r() * size, 2 + r() * 5, 2 + r() * 5);
+  }
+});
+
+function patchTriplanar(mat, tex, scale, key) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTriTex = { value: tex };
+    shader.uniforms.uTriScale = { value: scale };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTriPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvTriNormal = normalize(mat3(modelMatrix) * normal);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;\nuniform sampler2D uTriTex;\nuniform float uTriScale;')
+      .replace('#include <map_fragment>', `
+        {
+          vec3 bw = pow(abs(vTriNormal), vec3(4.0));
+          bw /= (bw.x + bw.y + bw.z);
+          vec3 wp = vTriPos * uTriScale;
+          vec3 triCol = texture2D(uTriTex, wp.zy).rgb * bw.x
+                      + texture2D(uTriTex, wp.xz).rgb * bw.y
+                      + texture2D(uTriTex, wp.xy).rgb * bw.z;
+          diffuseColor.rgb *= triCol;
+        }
+      `);
+  };
+  mat.customProgramCacheKey = () => key;
+}
+
+function createMaterials(glassMats) {
+  const M = {};
+  const std = (color, rough = 0.88, metal = 0, opts = {}) =>
+    new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...opts });
+
+  M.stoneL = std(0xcdb996); patchTriplanar(M.stoneL, texStone, 0.1, 'xl-stone-l');
+  M.stoneM = std(0xb7a37e); patchTriplanar(M.stoneM, texStone, 0.1, 'xl-stone-m');
+  M.stoneD = std(0x8c7a5c); patchTriplanar(M.stoneD, texStone, 0.1, 'xl-stone-d');
+  M.cream = std(0xe9e0cc); patchTriplanar(M.cream, texPlaster, 0.08, 'xl-cream');
+  M.ochre = std(0xdcb46c); patchTriplanar(M.ochre, texPlaster, 0.08, 'xl-ochre');
+  M.rose = std(0xd9a6a4); patchTriplanar(M.rose, texPlaster, 0.08, 'xl-rose');
+  M.yellow = std(0xe6c96a); patchTriplanar(M.yellow, texPlaster, 0.08, 'xl-yellow');
+  M.brick = std(0xa65a44, 0.9); patchTriplanar(M.brick, texBrick, 0.16, 'xl-brick');
+  M.brickDark = std(0x6e3b2c, 0.9); patchTriplanar(M.brickDark, texBrick, 0.16, 'xl-brick-dark');
+  M.tile = std(0xa85a3a, 0.82); patchTriplanar(M.tile, texTile, 0.22, 'xl-tile');
+  M.tileBand = std(0x3f6fa8, 0.45);
+  M.slate = std(0x6a6f78, 0.72);
+  M.iron = std(0x2c3136, 0.5, 0.5);
+  M.ironGlass = std(0x9fb6c4, 0.15, 0.35, { transparent: true, opacity: 0.8 });
+  M.white = std(0xf1ede2, 0.85);
+  M.sand = std(0xd9c274, 0.95);
+  M.red = std(0xb33a2c, 0.7);
+  M.blue = std(0x2f6fb3, 0.7);
+  M.greenPitch = std(0x3e7d3a, 0.95);
+  M.darkWood = std(0x5a3b22, 0.8);
+  M.gold = std(0xd4af37, 0.25, 0.8);
+  M.opening = std(0x1d1b18, 0.95);
+  M.glass = std(0x1b2a33, 0.22, 0.55, { envMapIntensity: 1.1, emissive: 0xffb45a, emissiveIntensity: 0 });
+  glassMats.push(M.glass);
+
+  // Pompidou cube coloured panels
+  const pompidou = [
+    ['pRed', 0xc0392b], ['pBlue', 0x2f6fb3], ['pGreen', 0x27ae60],
+    ['pYellow', 0xe6c229], ['pOrange', 0xe67e22], ['pTeal', 0x2aa8a0], ['pWhite', 0xdfeef2]
+  ];
+  for (const [k, c] of pompidou) {
+    M[k] = new THREE.MeshStandardMaterial({
+      color: c, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.86,
+      emissive: c, emissiveIntensity: 0, envMapIntensity: 1.2
+    });
+    glassMats.push(M[k]);
+  }
+  return M;
+}
+
+// ---------------------------------------------------------------------------
+// Geometry kit
+// ---------------------------------------------------------------------------
+
+function makeBuilder(cx, cz, rotY = 0) {
+  const group = new THREE.Group();
+  group.position.set(cx, getTerrainElevation(cx, cz), cz);
+  group.rotation.y = rotY;
+  const parts = new Map();
+  const add = (key, geo) => {
+    let arr = parts.get(key);
+    if (!arr) { arr = []; parts.set(key, arr); }
+    arr.push(geo);
+  };
+  const box = (key, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    if (rz) g.rotateZ(rz);
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    add(key, g);
+  };
+  const cyl = (key, rTop, rBot, h, seg, x, y, z, rx = 0, rz = 0, open = false, ry = 0) => {
+    const g = new THREE.CylinderGeometry(rTop, rBot, h, seg, 1, open);
+    if (rx) g.rotateX(rx);
+    if (rz) g.rotateZ(rz);
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    add(key, g);
+  };
+  const cone = (key, r, h, seg, x, y, z, ry = 0) => {
+    const g = new THREE.ConeGeometry(r, h, seg);
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    add(key, g);
+  };
+  const pyr = (key, r, h, x, y, z) => cone(key, r, h, 4, x, y, z, Math.PI / 4);
+  const sphere = (key, r, x, y, z, half = false) => {
+    const g = half ? new THREE.SphereGeometry(r, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2) : new THREE.SphereGeometry(r, 12, 8);
+    g.translate(x, y, z);
+    add(key, g);
+  };
+  const ring = (key, rIn, rOut, seg, x, y, z) => {
+    const g = new THREE.RingGeometry(rIn, rOut, seg);
+    g.rotateX(-Math.PI / 2);
+    g.translate(x, y, z);
+    add(key, g);
+  };
+  const disc = (key, r, seg, x, y, z) => {
+    const g = new THREE.CircleGeometry(r, seg);
+    g.rotateX(-Math.PI / 2);
+    g.translate(x, y, z);
+    add(key, g);
+  };
+  // Flat disc facing ±z / ±x (for arches & round windows)
+  const discFace = (key, r, depth, x, y, z, ry = 0) => {
+    const g = new THREE.CylinderGeometry(r, r, depth, 14);
+    g.rotateX(Math.PI / 2);
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    add(key, g);
+  };
+  const finish = (M) => {
+    for (const [key, geos] of parts) {
+      const mat = M[key];
+      if (!mat) continue;
+      const merged = mergeGeometries(geos, false);
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    return group;
+  };
+  return { group, add, box, cyl, cone, pyr, sphere, ring, disc, discFace, finish };
+}
+
+// Facade window row helper: dark glass + frame on a wall plane facing -z / +z / ±x
+function windowRow(b, { axis, side, pos, y, from, to, step, w = 2.0, h = 3.4, frameKey = 'stoneD', glassKey = 'glass', frameDepth = 0.35 }) {
+  for (let p = from; p <= to + 0.01; p += step) {
+    if (axis === 'z') {
+      // wall along x at z = pos (side = -1 facade faces -z, +1 faces +z)
+      const z = pos + side * 0.1;
+      b.box(frameKey, w + 0.7, h + 0.7, frameDepth, p, y, z);
+      b.box(glassKey, w, h, frameDepth * 0.6, p, y, z + side * 0.15);
+    } else {
+      const x = pos + side * 0.1;
+      b.box(frameKey, frameDepth, h + 0.7, w + 0.7, x, y, p);
+      b.box(glassKey, frameDepth * 0.6, h, w, x + side * 0.15, y, p);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 1. Plaza de Toros de La Malagueta
+// ---------------------------------------------------------------------------
+function plazaToros(lm, M, landmarksGroup, glassMats) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0);
+  const R = 25.5, H = 10.5;
+  // outer drum (brick) + plinth + white cornice
+  b.cyl('brick', R, R + 1.2, H, 16, 0, H / 2, 0);
+  b.cyl('stoneD', R + 1.4, R + 1.8, 1.3, 16, 0, 0.65, 0);
+  b.cyl('white', R + 1.6, R + 1.6, 0.9, 16, 0, H + 0.45, 0);
+  // tiled annular roof (frustum, open bottom) + inner dark gallery wall
+  b.cyl('tile', R - 2.4, R + 2.8, 3.0, 16, 0, H + 2.4, 0, 0, 0, true);
+  b.cyl('brickDark', R - 2.9, R - 2.9, 3.4, 16, 0, H + 0.2, 0, 0, 0, true);
+  // 16 bays: white pilasters + dark arched openings
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const a2 = a + Math.PI / 16;
+    b.box('white', 1.5, H - 1.6, 1.1, Math.cos(a) * (R + 0.95), H / 2 + 0.2, Math.sin(a) * (R + 0.95), -a);
+    const ox = Math.cos(a2) * (R + 0.5), oz = Math.sin(a2) * (R + 0.5);
+    const yaw = -a2 + Math.PI / 2;
+    b.box('opening', 3.4, 5.0, 0.7, ox, 3.3, oz, yaw);
+    b.discFace('opening', 1.7, 0.7, ox, 5.8, oz, yaw);
+    b.box('white', 0.9, 5.0, 0.6, Math.cos(a2 - 0.11) * (R + 0.45), 3.3, Math.sin(a2 - 0.11) * (R + 0.45), yaw);
+    b.box('white', 0.9, 5.0, 0.6, Math.cos(a2 + 0.11) * (R + 0.45), 3.3, Math.sin(a2 + 0.11) * (R + 0.45), yaw);
+  }
+  // tiered seating: 6 steps down to the arena
+  let r = R - 4.4, y = H - 0.5;
+  for (let k = 0; k < 6; k++) {
+    b.cyl('white', r, r, 1.55, 16, 0, y - 0.78, 0, 0, 0, true);
+    b.ring('cream', r - 2.05, r, 16, 0, y + 0.02, 0);
+    r -= 2.05; y -= 1.55;
+  }
+  // arena sand + red barrier ring
+  b.disc('sand', r + 0.4, 16, 0, y + 0.12, 0);
+  b.cyl('red', r + 0.7, r + 0.7, 1.15, 16, 0, y + 0.7, 0, 0, 0, true);
+  landmarksGroup.add(b.finish(M));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Mercado de Atarazanas
+// ---------------------------------------------------------------------------
+function atarazanas(lm, M, landmarksGroup) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0.78);
+  const W = 30, L = 64, H = 8.5;
+  // walls
+  b.box('cream', 1.4, H, L, -W / 2 + 0.7, H / 2, 0);
+  b.box('cream', 1.4, H, L, W / 2 - 0.7, H / 2, 0);
+  b.box('cream', W, H, 1.4, 0, H / 2, L / 2 - 0.7);
+  b.box('cream', W, H + 1.2, 1.6, 0, (H + 1.2) / 2, -L / 2 + 0.8);
+  // arched windows along the long sides
+  for (const sx of [-1, 1]) {
+    for (let k = 0; k < 9; k++) {
+      const z = -L / 2 + 5 + k * 6.6;
+      b.box('stoneD', 0.7, 6.4, 3.6, sx * (W / 2 + 0.05), 4.4, z);
+      b.box('glass', 0.4, 4.8, 2.4, sx * (W / 2 + 0.25), 4.2, z);
+      b.discFace('stoneD', 1.8, 0.7, sx * (W / 2 + 0.05), 7.8, z, Math.PI / 2);
+    }
+  }
+  // front facade flanking windows
+  for (const sx of [-1, 1]) {
+    b.box('stoneD', 3.2, 5.8, 0.7, sx * 10.6, 4.6, -L / 2 - 0.1);
+    b.box('glass', 2.2, 4.4, 0.45, sx * 10.6, 4.4, -L / 2 - 0.3);
+    b.discFace('stoneD', 1.6, 0.7, sx * 10.6, 7.5, -L / 2 - 0.1, 0);
+  }
+  // Nasrid horseshoe portal
+  b.box('stoneL', 13.6, 14.6, 2.4, 0, 7.3, -L / 2 - 0.6);
+  b.box('stoneD', 14.8, 1.3, 2.9, 0, 15.0, -L / 2 - 0.6);
+  b.box('opening', 7.0, 9.0, 0.8, 0, 4.5, -L / 2 - 1.85);
+  b.discFace('opening', 3.5, 0.8, 0, 9.0, -L / 2 - 1.85, 0);
+  // blue tile band around the arch + engaged columns
+  b.discFace('tileBand', 4.35, 0.5, 0, 9.0, -L / 2 - 2.0, 0);
+  b.box('tileBand', 0.9, 9.0, 0.5, -4.15, 4.5, -L / 2 - 2.0);
+  b.box('tileBand', 0.9, 9.0, 0.5, 4.15, 4.5, -L / 2 - 2.0);
+  b.discFace('stoneD', 3.6, 0.55, 0, 9.0, -L / 2 - 2.05, 0);
+  for (const sx of [-1, 1]) {
+    b.cyl('white', 0.5, 0.55, 8.6, 10, sx * 5.5, 4.3, -L / 2 - 2.1);
+    b.box('stoneD', 1.5, 0.7, 1.5, sx * 5.5, 8.9, -L / 2 - 2.1);
+  }
+  for (let k = -2; k <= 2; k++) b.box('stoneD', 1.3, 1.7, 1.7, k * 2.9, 16.4, -L / 2 - 0.6);
+  // iron & glass gabled roof
+  const ang = Math.atan2(7.5, W / 2);
+  const slopeLen = Math.hypot(W / 2, 7.5) + 0.6;
+  for (const sx of [-1, 1]) {
+    b.box('ironGlass', slopeLen, 0.35, L - 1.5, sx * (W / 4 - 0.1), H + 3.9, 0, 0, 0, sx * -ang);
+    for (let k = 0; k < 9; k++) {
+      const z = -L / 2 + 4 + k * (L - 8) / 8;
+      b.box('iron', slopeLen + 0.4, 0.32, 0.45, sx * (W / 4 - 0.1), H + 3.95, z, 0, 0, sx * -ang);
+    }
+  }
+  // ridge lantern + iron ribs
+  b.box('ironGlass', 5.0, 2.2, L - 3, 0, H + 8.3, 0);
+  b.box('iron', 0.4, 0.4, L - 1, 0, H + 9.5, 0);
+  for (let k = 0; k < 9; k++) {
+    const z = -L / 2 + 4 + k * (L - 8) / 8;
+    b.box('iron', 0.4, 2.3, 0.45, 0, H + 8.3, z);
+  }
+  // stepped cream gable ends
+  for (const sz of [-1, 1]) {
+    const z = sz * (L / 2 - 0.6);
+    b.box('cream', W, 2.4, 1.0, 0, H + 1.2, z);
+    b.box('cream', W * 0.68, 2.4, 1.0, 0, H + 3.6, z);
+    b.box('cream', W * 0.34, 2.4, 1.0, 0, H + 6.0, z);
+    b.discFace('glass', 2.0, 0.5, 0, H + 3.6, z - sz * 0.55, 0);
+  }
+  landmarksGroup.add(b.finish(M));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Ayuntamiento de Málaga (City Hall)
+// ---------------------------------------------------------------------------
+function ayuntamiento(lm, M, landmarksGroup) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0.15);
+  const W = 46, D = 22, H = 18;
+  // main block + rusticated base + cornice + balustrade
+  b.box('cream', W, H, D, 0, H / 2, 0);
+  b.box('stoneM', W + 0.8, 3.4, D + 0.8, 0, 1.7, 0);
+  b.box('white', W + 1.4, 1.2, D + 1.4, 0, H + 0.6, 0);
+  b.box('stoneD', W + 0.6, 0.6, D + 0.6, 0, 6.4, 0);
+  for (let x = -W / 2 + 2; x <= W / 2 - 2; x += 2.6) {
+    b.box('white', 0.55, 1.2, 0.55, x, H + 1.7, -D / 2 - 0.3);
+    b.box('white', 0.55, 1.2, 0.55, x, H + 1.7, D / 2 + 0.3);
+  }
+  b.box('white', W + 0.8, 0.45, 0.7, 0, H + 2.4, -D / 2 - 0.3);
+  b.box('white', W + 0.8, 0.45, 0.7, 0, H + 2.4, D / 2 + 0.3);
+  // pilasters on the facade
+  for (const x of [-20, -13.5, -7, 7, 13.5, 20]) {
+    b.box('white', 1.3, H - 5, 0.7, x, H / 2 + 1.5, -D / 2 - 0.15);
+  }
+  // windows: front + back + sides
+  windowRow(b, { axis: 'z', side: -1, pos: -D / 2, y: 9.4, from: -19, to: 19, step: 4.4, w: 1.9, h: 3.6 });
+  windowRow(b, { axis: 'z', side: -1, pos: -D / 2, y: 14.6, from: -19, to: 19, step: 4.4, w: 1.9, h: 3.0 });
+  windowRow(b, { axis: 'z', side: 1, pos: D / 2, y: 9.4, from: -19, to: 19, step: 4.4, w: 1.9, h: 3.6 });
+  windowRow(b, { axis: 'z', side: 1, pos: D / 2, y: 14.6, from: -19, to: 19, step: 4.4, w: 1.9, h: 3.0 });
+  windowRow(b, { axis: 'x', side: -1, pos: -W / 2, y: 9.4, from: -7, to: 7, step: 4.6, w: 1.9, h: 3.6 });
+  windowRow(b, { axis: 'x', side: -1, pos: -W / 2, y: 14.6, from: -7, to: 7, step: 4.6, w: 1.9, h: 3.0 });
+  windowRow(b, { axis: 'x', side: 1, pos: W / 2, y: 9.4, from: -7, to: 7, step: 4.6, w: 1.9, h: 3.6 });
+  windowRow(b, { axis: 'x', side: 1, pos: W / 2, y: 14.6, from: -7, to: 7, step: 4.6, w: 1.9, h: 3.0 });
+  // ground floor: 3 arched portals + windows
+  for (const x of [-14, -4.6, 4.6, 14]) {
+    b.box('opening', 2.6, 3.4, 0.7, x, 2.4, -D / 2 - 0.45);
+    b.box('stoneD', 3.4, 0.5, 0.8, x, 4.3, -D / 2 - 0.4);
+  }
+  b.box('opening', 5.4, 4.0, 0.8, 0, 2.6, -D / 2 - 0.5);
+  b.discFace('opening', 2.7, 0.8, 0, 4.6, -D / 2 - 0.5, 0);
+  b.box('stoneD', 7.0, 0.7, 1.0, 0, 7.4, -D / 2 - 0.5);
+  // central balcony + pediment
+  b.box('white', 9.0, 0.5, 1.6, 0, 8.2, -D / 2 - 0.8);
+  for (let x = -4.2; x <= 4.2; x += 0.7) b.box('white', 0.18, 0.9, 0.18, x, 8.9, -D / 2 - 1.5);
+  b.box('white', 9.0, 0.22, 0.22, 0, 9.4, -D / 2 - 1.5);
+  b.pyr('white', 5.5, 2.6, 0, 21.4, -D / 2 + 0.3);
+  // clock tower at the centre front
+  b.box('cream', 8.5, 12, 8.5, 0, H + 6.4, -D / 2 + 4.5);
+  b.box('white', 9.6, 1.0, 9.6, 0, H + 12.6, -D / 2 + 4.5);
+  for (const [ox, oz, ry] of [[0, -4.35, 0], [0, 4.35, 0], [-4.35, 0, Math.PI / 2], [4.35, 0, Math.PI / 2]]) {
+    b.discFace('white', 1.9, 0.4, ox, H + 9.4, -D / 2 + 4.5 + oz, ry);
+    b.discFace('opening', 1.3, 0.5, ox, H + 9.4, -D / 2 + 4.5 + oz, ry);
+    b.box('opening', 2.4, 2.4, 0.5, ox, H + 4.4, -D / 2 + 4.5 + oz, ry);
+  }
+  b.pyr('slate', 6.2, 5.5, 0, H + 16.4, -D / 2 + 4.5);
+  b.box('gold', 0.35, 3.4, 0.35, 0, H + 21.0, -D / 2 + 4.5);
+  // steps
+  b.box('stoneM', 12, 0.5, 4.5, 0, 0.25, -D / 2 - 2.6);
+  b.box('stoneM', 10, 0.5, 3.2, 0, 0.75, -D / 2 - 1.9);
+  const g = b.finish(M);
+  // replace placeholder cone: build proper hipped roof mesh
+  const roofGeo = new THREE.ConeGeometry(1, 1, 4);
+  roofGeo.rotateY(Math.PI / 4);
+  roofGeo.scale((W - 1) / Math.SQRT2, 4.0, (D - 1) / Math.SQRT2);
+  roofGeo.translate(0, H + 3.0, 0);
+  const roof = new THREE.Mesh(roofGeo, M.slate);
+  roof.castShadow = true;
+  g.add(roof);
+  landmarksGroup.add(g);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Palacio de la Aduana (Museo de Málaga)
+// ---------------------------------------------------------------------------
+function aduana(lm, M, landmarksGroup) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0);
+  const W = 90, D = 56, H = 20;
+  // main block + rusticated ground floor + cornice
+  b.box('stoneL', W, H, D, 0, H / 2, 0);
+  b.box('stoneM', W + 1.0, 5.2, D + 1.0, 0, 2.6, 0);
+  b.box('stoneD', W + 1.8, 1.4, D + 1.8, 0, H + 0.7, 0);
+  // corner pavilions (slightly taller & projecting)
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      b.box('stoneL', 15, H + 1.6, 15, sx * (W / 2 - 6.5), (H + 1.6) / 2, sz * (D / 2 - 6.5));
+      b.box('stoneD', 16, 1.2, 16, sx * (W / 2 - 6.5), H + 2.2, sz * (D / 2 - 6.5));
+    }
+  }
+  // windows: 3 floors on all four facades
+  for (const y of [8.4, 12.4, 16.2]) {
+    const h = y < 10 ? 3.2 : 2.6;
+    windowRow(b, { axis: 'z', side: -1, pos: -D / 2, y, from: -W / 2 + 9, to: W / 2 - 9, step: 6.0, w: 2.0, h });
+    windowRow(b, { axis: 'z', side: 1, pos: D / 2, y, from: -W / 2 + 9, to: W / 2 - 9, step: 6.0, w: 2.0, h });
+    windowRow(b, { axis: 'x', side: -1, pos: -W / 2, y, from: -D / 2 + 8, to: D / 2 - 8, step: 6.0, w: 2.0, h });
+    windowRow(b, { axis: 'x', side: 1, pos: W / 2, y, from: -D / 2 + 8, to: D / 2 - 8, step: 6.0, w: 2.0, h });
+  }
+  // central portico on the south facade: 6 columns + pediment + steps
+  for (let k = -2.5; k <= 2.5; k++) {
+    b.cyl('white', 0.7, 0.8, 9.5, 10, k * 3.6, 4.75, -D / 2 - 2.2);
+    b.box('white', 1.7, 0.5, 1.7, k * 3.6, 9.6, -D / 2 - 2.2);
+  }
+  b.box('white', 23, 1.4, 4.6, 0, 10.6, -D / 2 - 1.6);
+  b.pyr('white', 11.5, 3.0, 0, 12.8, -D / 2 - 1.6);
+  b.box('stoneM', 30, 0.6, 5.0, 0, 0.3, -D / 2 - 3.2);
+  b.box('stoneM', 26, 0.6, 3.6, 0, 0.9, -D / 2 - 2.4);
+  // ground-floor doors
+  for (const x of [-24, -8, 8, 24]) {
+    b.box('opening', 3.0, 4.2, 0.8, x, 2.2, -D / 2 - 0.55);
+  }
+  // dormers along the south slope
+  for (let x = -36; x <= 36; x += 9) {
+    b.box('stoneL', 2.4, 2.2, 2.0, x, H + 2.6, -D / 2 + 4.2);
+    b.pyr('slate', 1.7, 1.3, x, H + 4.3, -D / 2 + 4.2);
+    b.box('glass', 1.4, 1.3, 0.4, x, H + 2.6, -D / 2 + 3.3);
+  }
+  // slate hipped roof
+  const roofGeo = new THREE.ConeGeometry(1, 1, 4);
+  roofGeo.rotateY(Math.PI / 4);
+  roofGeo.scale((W + 2) / Math.SQRT2, 5.5, (D + 2) / Math.SQRT2);
+  roofGeo.translate(0, H + 4.2, 0);
+  const g = b.finish(M);
+  const roof = new THREE.Mesh(roofGeo, M.slate);
+  roof.castShadow = true;
+  g.add(roof);
+  landmarksGroup.add(g);
+}
+
+// ---------------------------------------------------------------------------
+// 5. Santuario de la Victoria
+// ---------------------------------------------------------------------------
+function victoria(lm, M, landmarksGroup) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0.4);
+  const L = 40, W = 15, H = 13;
+  // nave + tile gable roof + dormers
+  b.box('ochre', W, H, L, 0, H / 2, 0);
+  b.box('stoneM', W + 1, 1.0, L + 1, 0, H + 0.4, 0);
+  const ang = Math.atan2(4.5, W / 2);
+  const slope = Math.hypot(W / 2, 4.5) + 0.6;
+  for (const sx of [-1, 1]) {
+    b.box('tile', slope, 0.4, L + 1.5, sx * (W / 4 - 0.1), H + 2.3, 0, 0, 0, sx * -ang);
+  }
+  b.box('tile', 1.1, 0.4, L + 1.5, 0, H + 4.7, 0);
+  for (let k = -2; k <= 2; k++) {
+    b.box('cream', 1.7, 1.4, 2.0, k * 7, H + 2.9, -4.6);
+    b.box('tile', 2.1, 0.3, 2.4, k * 7, H + 3.7, -4.6);
+  }
+  // left bell tower (front-left corner)
+  const tx = -W / 2 - 3.2, tz = -L / 2 + 2.5;
+  b.box('ochre', 7.0, 25, 7.0, tx, 12.5, tz);
+  b.box('stoneM', 7.8, 1.1, 7.8, tx, 13.5, tz);
+  b.box('stoneM', 8.2, 1.2, 8.2, tx, 24.8, tz);
+  for (const [ox, oz, ry] of [[0, -3.6, 0], [0, 3.6, 0], [-3.6, 0, Math.PI / 2], [3.6, 0, Math.PI / 2]]) {
+    for (const off of [-1.5, 1.5]) {
+      const wx = tx + ox + (oz === 0 ? 0 : off);
+      const wz = tz + oz + (ox === 0 ? off : 0);
+      b.box('opening', 1.8, 4.2, 0.6, wx, 20.4, wz, ry);
+    }
+    b.discFace('opening', 1.0, 0.6, tx + ox, 23.6, tz + oz, ry);
+  }
+  b.box('stoneM', 7.4, 2.6, 7.4, tx, 26.4, tz);
+  b.pyr('tile', 5.0, 3.4, tx, 29.4, tz);
+  b.box('gold', 0.3, 2.6, 0.3, tx, 32.2, tz);
+  b.box('gold', 1.2, 0.3, 0.3, tx, 32.7, tz);
+  // front portico: 4-arch arcade in front of the nave
+  const pz = -L / 2 - 2.2;
+  b.box('cream', 26, 8.4, 1.6, -2, 4.2, pz + 1.2);
+  b.box('stoneM', 26.6, 1.1, 2.2, -2, 8.9, pz + 1.0);
+  for (let k = 0; k < 4; k++) {
+    const x = -2 - 9 + k * 6;
+    b.box('opening', 4.0, 4.6, 0.9, x, 2.9, pz + 0.3);
+    b.discFace('opening', 2.0, 0.9, x, 5.2, pz + 0.3, 0);
+    b.box('iron', 0.35, 4.6, 0.4, x, 2.9, pz + 0.1);
+  }
+  // steps
+  for (let s = 0; s < 4; s++) b.box('stoneM', 30 - s * 1.5, 0.4, 1.8, -2, 0.2 + s * 0.4, pz - 4.6 + s * 1.2);
+  // rear octagonal dome (tiled) with lantern
+  const dx = 4, dz = L / 2 - 4;
+  b.cyl('ochre', 6.2, 6.2, 5.5, 8, dx, H + 2.6, dz);
+  b.cyl('tile', 6.4, 7.2, 4.2, 8, dx, H + 7.4, dz);
+  b.cyl('cream', 1.4, 1.5, 2.4, 8, dx, H + 10.6, dz);
+  b.pyr('tile', 1.7, 1.6, dx, H + 12.4, dz);
+  b.box('gold', 0.28, 2.2, 0.28, dx, H + 14.0, dz);
+  // windows on the nave facade
+  for (let k = 0; k < 4; k++) {
+    const x = -14 + k * 7.6;
+    b.box('stoneM', 1.8, 2.4, 0.5, x, 10.6, -L / 2 - 0.1);
+    b.box('glass', 1.2, 1.8, 0.35, x, 10.6, -L / 2 - 0.25);
+  }
+  landmarksGroup.add(b.finish(M));
+}
+
+// ---------------------------------------------------------------------------
+// 6. Iglesia de Santiago
+// ---------------------------------------------------------------------------
+function santiago(lm, M, landmarksGroup) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0.05);
+  const L = 26, W = 14, H = 12.5;
+  // ochre nave + tile gable roof
+  b.box('ochre', W, H, L, 0, H / 2, 0);
+  b.box('stoneM', W + 0.9, 0.9, L + 0.9, 0, H + 0.35, 0);
+  const ang = Math.atan2(4.2, W / 2);
+  const slope = Math.hypot(W / 2, 4.2) + 0.6;
+  for (const sx of [-1, 1]) {
+    b.box('tile', slope, 0.4, L + 1.2, sx * (W / 4 - 0.1), H + 2.2, 0, 0, 0, sx * -ang);
+  }
+  b.box('tile', 1.0, 0.4, L + 1.2, 0, H + 4.4, 0);
+  // Mudéjar brick tower at front-right
+  const tx = W / 2 + 1.8, tz = -L / 2 + 2.4;
+  b.box('brick', 5.6, 28, 5.6, tx, 14, tz);
+  for (const y of [9.5, 18.5, 24.5]) b.box('stoneM', 6.2, 0.7, 6.2, tx, y, tz);
+  for (const y of [6, 13]) {
+    for (const [ox, oz, ry] of [[0, -2.85, 0], [0, 2.85, 0], [-2.85, 0, Math.PI / 2], [2.85, 0, Math.PI / 2]]) {
+      b.box('opening', 1.3, 2.6, 0.5, tx + ox, y, tz + oz, ry);
+    }
+  }
+  for (const [ox, oz, ry] of [[0, -2.85, 0], [0, 2.85, 0], [-2.85, 0, Math.PI / 2], [2.85, 0, Math.PI / 2]]) {
+    for (const off of [-1.2, 1.2]) {
+      const wx = tx + ox + (oz === 0 ? 0 : off);
+      const wz = tz + oz + (ox === 0 ? off : 0);
+      b.box('opening', 1.5, 3.6, 0.55, wx, 22.6, wz, ry);
+      b.discFace('opening', 0.8, 0.55, wx, 24.4, wz, ry);
+    }
+  }
+  b.box('stoneM', 6.0, 1.0, 6.0, tx, 28.6, tz);
+  b.pyr('tile', 4.0, 2.6, tx, 30.4, tz);
+  // brick horseshoe portal with tile spandrel band + medallion
+  const fz = -L / 2;
+  b.box('brickDark', 7.6, 9.6, 1.4, -1.5, 4.8, fz - 0.5);
+  b.box('opening', 4.2, 6.2, 0.6, -1.5, 3.1, fz - 1.1);
+  b.discFace('opening', 2.1, 0.6, -1.5, 6.2, fz - 1.1, 0);
+  b.discFace('tileBand', 2.7, 0.45, -1.5, 6.2, fz - 1.2, 0);
+  b.box('tileBand', 1.1, 6.2, 0.45, -4.2, 3.1, fz - 1.2);
+  b.box('tileBand', 1.1, 6.2, 0.45, 1.2, 3.1, fz - 1.2);
+  b.box('brickDark', 8.4, 0.9, 1.6, -1.5, 10.1, fz - 0.5);
+  b.discFace('red', 1.1, 0.4, -1.5, 11.9, fz - 0.2, 0);
+  b.discFace('white', 0.75, 0.45, -1.5, 11.9, fz - 0.22, 0);
+  // small rose window + buttresses
+  b.discFace('glass', 1.3, 0.4, -1.5, 14.8, fz - 0.2, 0);
+  for (const sx of [-1, 1]) {
+    for (const z of [-8, 0, 8]) b.box('stoneM', 1.0, H - 2, 1.2, sx * (W / 2 + 0.4), (H - 2) / 2, z);
+    for (const z of [-5.5, 5.5]) {
+      b.box('stoneM', 0.5, 5.6, 2.2, sx * (W / 2 + 0.1), 6.4, z);
+      b.box('glass', 0.35, 4.6, 1.4, sx * (W / 2 + 0.28), 6.2, z);
+    }
+  }
+  landmarksGroup.add(b.finish(M));
+}
+
+// ---------------------------------------------------------------------------
+// 7. Teatro Cervantes
+// ---------------------------------------------------------------------------
+function cervantes(lm, M, landmarksGroup) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0.1);
+  const W = 30, D = 22, H = 15;
+  // main block (cream) + returns
+  b.box('cream', W, H, D, 0, H / 2, 0);
+  b.box('stoneM', W + 0.8, 1.0, D + 0.8, 0, 0.5, 0);
+  // cornice bands + attic
+  b.box('yellow', W + 1.0, 0.9, D + 1.0, 0, H + 0.45, 0);
+  b.box('cream', W - 2, 3.4, 2.4, 0, H + 2.6, -D / 2 + 1.2);
+  b.box('yellow', W - 1.4, 0.7, 2.9, 0, H + 4.5, -D / 2 + 1.2);
+  // curved central pediment (half cylinder lying on its flat side)
+  const ped = new THREE.CylinderGeometry(9.5, 9.5, 1.6, 24, 1, false, 0, Math.PI);
+  ped.rotateZ(Math.PI / 2);
+  ped.rotateX(Math.PI / 2);
+  ped.translate(0, H + 4.8, -D / 2 + 1.0);
+  b.add('cream', ped);
+  // "TEATRO CERVANTES" sign band (gold letters suggested by thin gold strip)
+  b.box('yellow', 16, 1.1, 0.5, 0, H + 1.9, -D / 2 - 0.35);
+  // pilasters (4 pairs) on the facade
+  for (const x of [-13.2, -6.8, 6.8, 13.2]) {
+    b.box('yellow', 1.4, H - 1.5, 0.8, x, H / 2 + 0.4, -D / 2 - 0.2);
+    b.box('yellow', 1.9, 0.6, 1.0, x, H - 0.4, -D / 2 - 0.2);
+  }
+  // ground floor: 3 arched doors (dark green) + 2 side windows
+  for (const x of [-5.2, 0, 5.2]) {
+    b.box('greenPitch', 2.8, 3.6, 0.6, x, 2.2, -D / 2 - 0.3);
+    b.discFace('greenPitch', 1.4, 0.6, x, 4.0, -D / 2 - 0.3, 0);
+    b.box('cream', 3.6, 0.5, 0.8, x, 5.6, -D / 2 - 0.25);
+  }
+  for (const x of [-11.4, 11.4]) {
+    b.box('glass', 1.8, 2.6, 0.5, x, 2.6, -D / 2 - 0.35);
+  }
+  // middle floor: 5 niches with blue poster panels + upper windows
+  for (const x of [-11.4, -5.7, 0, 5.7, 11.4]) {
+    b.box('stoneM', 2.5, 4.4, 0.6, x, 8.4, -D / 2 - 0.15);
+    b.box('tileBand', 1.7, 3.2, 0.45, x, 8.4, -D / 2 - 0.4);
+  }
+  for (const x of [-11.4, -5.7, 0, 5.7, 11.4]) {
+    b.box('yellow', 1.9, 1.9, 0.5, x, 12.6, -D / 2 - 0.15);
+    b.box('glass', 1.3, 1.3, 0.4, x, 12.6, -D / 2 - 0.32);
+  }
+  // side windows + rear
+  windowRow(b, { axis: 'x', side: -1, pos: -W / 2, y: 8.4, from: -7, to: 7, step: 4.6, w: 1.8, h: 3.2 });
+  windowRow(b, { axis: 'x', side: 1, pos: W / 2, y: 8.4, from: -7, to: 7, step: 4.6, w: 1.8, h: 3.2 });
+  // wide entrance steps
+  for (let s = 0; s < 3; s++) b.box('stoneM', 20 - s * 1.6, 0.35, 1.6, 0, 0.18 + s * 0.35, -D / 2 - 1.0 - s * 1.4);
+  // slate roof behind the attic
+  const roofGeo = new THREE.ConeGeometry(1, 1, 4);
+  roofGeo.rotateY(Math.PI / 4);
+  roofGeo.scale((W - 2) / Math.SQRT2, 3.2, (D - 3) / Math.SQRT2);
+  roofGeo.translate(0, H + 5.6, 1.4);
+  const g = b.finish(M);
+  const roof = new THREE.Mesh(roofGeo, M.slate);
+  roof.castShadow = true;
+  g.add(roof);
+  landmarksGroup.add(g);
+}
+
+// ---------------------------------------------------------------------------
+// 8. Iglesia de la Concepción
+// ---------------------------------------------------------------------------
+function concepcion(lm, M, landmarksGroup) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, -0.3);
+  const L = 24, W = 13, H = 13;
+  // cream nave + tile gable roof
+  b.box('cream', W, H, L, 0, H / 2, 0);
+  b.box('stoneM', W + 0.9, 0.9, L + 0.9, 0, H + 0.35, 0);
+  const ang = Math.atan2(4.4, W / 2);
+  const slope = Math.hypot(W / 2, 4.4) + 0.6;
+  for (const sx of [-1, 1]) {
+    b.box('tile', slope, 0.4, L + 1.2, sx * (W / 4 - 0.1), H + 2.3, 0, 0, 0, sx * -ang);
+  }
+  b.box('tile', 1.0, 0.4, L + 1.2, 0, H + 4.6, 0);
+  // tall brick & cream tower at front-left
+  const tx = -W / 2 - 2.4, tz = -L / 2 + 2.6;
+  for (let k = 0; k < 7; k++) {
+    b.box(k % 2 === 0 ? 'brick' : 'cream', 6.2, 4.2, 6.2, tx, 2.1 + k * 4.2, tz);
+  }
+  b.box('stoneM', 6.8, 1.0, 6.8, tx, 30.2, tz);
+  for (const [ox, oz, ry] of [[0, -3.15, 0], [0, 3.15, 0], [-3.15, 0, Math.PI / 2], [3.15, 0, Math.PI / 2]]) {
+    for (const off of [-1.3, 1.3]) {
+      const wx = tx + ox + (oz === 0 ? 0 : off);
+      const wz = tz + oz + (ox === 0 ? off : 0);
+      b.box('opening', 1.6, 4.0, 0.55, wx, 26.8, wz, ry);
+      b.discFace('opening', 0.85, 0.55, wx, 28.8, wz, ry);
+    }
+  }
+  b.pyr('tile', 4.3, 3.0, tx, 32.6, tz);
+  b.box('gold', 0.28, 2.2, 0.28, tx, 35.0, tz);
+  // baroque portal: white stone arch, engaged columns, wooden door, curved pediment
+  const fz = -L / 2;
+  b.box('white', 7.4, 10.4, 1.5, 0, 5.2, fz - 0.5);
+  b.box('darkWood', 3.6, 5.4, 0.6, 0, 2.7, fz - 1.2);
+  b.discFace('darkWood', 1.8, 0.6, 0, 5.4, fz - 1.2, 0);
+  b.discFace('white', 2.4, 0.5, 0, 5.4, fz - 1.25, 0);
+  for (const sx of [-1, 1]) {
+    b.cyl('white', 0.5, 0.55, 8.6, 10, sx * 3.5, 4.3, fz - 1.5);
+    b.box('white', 1.5, 0.6, 1.5, sx * 3.5, 8.8, fz - 1.5);
+  }
+  b.box('white', 9.2, 0.8, 1.8, 0, 9.8, fz - 0.9);
+  b.box('white', 7.0, 0.7, 1.6, 0, 10.8, fz - 0.8);
+  b.discFace('glass', 1.5, 0.45, 0, 13.2, fz - 0.25, 0);
+  // side pilasters + windows
+  for (const sx of [-1, 1]) {
+    for (const z of [-7, 0, 7]) b.box('cream', 1.0, H - 2, 1.0, sx * (W / 2 + 0.3), (H - 2) / 2, z);
+    for (const z of [-3.6, 3.6]) {
+      b.box('stoneM', 0.5, 5.4, 2.0, sx * (W / 2 + 0.1), 6.6, z);
+      b.box('glass', 0.35, 4.4, 1.3, sx * (W / 2 + 0.28), 6.4, z);
+    }
+  }
+  landmarksGroup.add(b.finish(M));
+}
+
+// ---------------------------------------------------------------------------
+// 9. Palacio Episcopal
+// ---------------------------------------------------------------------------
+function episcopal(lm, M, landmarksGroup) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0.68);
+  const W = 44, D = 30, H = 19;
+  // rose walls + ochre pilasters/bands + white cornice
+  b.box('rose', W, H, D, 0, H / 2, 0);
+  b.box('yellow', W + 0.8, 1.2, D + 0.8, 0, H + 0.6, 0);
+  b.box('yellow', W + 0.5, 0.9, D + 0.5, 0, 7.2, 0);
+  b.box('yellow', W + 0.5, 0.9, D + 0.5, 0, 13.4, 0);
+  // pilasters front & sides
+  for (const x of [-20.5, -13, -6.5, 6.5, 13, 20.5]) {
+    b.box('yellow', 1.5, H - 1.6, 0.8, x, H / 2 + 0.4, -D / 2 - 0.2);
+  }
+  for (const sx of [-1, 1]) {
+    for (const z of [-12.5, -4.5, 4.5, 12.5]) {
+      b.box('yellow', 0.8, H - 1.6, 1.5, sx * (W / 2 + 0.2), H / 2 + 0.4, z);
+    }
+  }
+  // windows with dark shutters: 3 floors, front & sides
+  for (const [y, h] of [[9.6, 3.8], [15.6, 3.0]]) {
+    for (const x of [-16.5, -9.7, -3.2, 3.2, 9.7, 16.5]) {
+      b.box('stoneM', 2.3, h + 0.8, 0.5, x, y, -D / 2 - 0.2);
+      b.box('glass', 1.6, h, 0.4, x, y, -D / 2 - 0.38);
+      b.box('darkWood', 0.5, h, 0.4, x - 1.25, y, -D / 2 - 0.45);
+      b.box('darkWood', 0.5, h, 0.4, x + 1.25, y, -D / 2 - 0.45);
+    }
+  }
+  for (const y of [9.6, 15.6]) {
+    windowRow(b, { axis: 'x', side: -1, pos: -W / 2, y, from: -10, to: 10, step: 5.2, w: 1.9, h: 3.2 });
+    windowRow(b, { axis: 'x', side: 1, pos: W / 2, y, from: -10, to: 10, step: 5.2, w: 1.9, h: 3.2 });
+  }
+  // central grey stone portal with balcony, niche & columns
+  const fz = -D / 2;
+  b.box('stoneM', 8.6, 15.5, 1.6, 0, 7.75, fz - 0.6);
+  b.box('stoneD', 9.6, 1.0, 2.0, 0, 15.6, fz - 0.6);
+  b.box('opening', 4.4, 6.4, 0.7, 0, 3.2, fz - 1.5);
+  b.discFace('opening', 2.2, 0.7, 0, 6.4, fz - 1.5, 0);
+  for (const sx of [-1, 1]) {
+    b.cyl('stoneM', 0.55, 0.6, 9.4, 10, sx * 3.6, 4.7, fz - 1.7);
+    b.box('stoneM', 1.5, 0.6, 1.5, sx * 3.6, 9.5, fz - 1.7);
+  }
+  // balcony above the portal + white balustrade
+  b.box('stoneM', 8.0, 0.5, 1.8, 0, 10.2, fz - 1.0);
+  for (let x = -3.6; x <= 3.6; x += 0.75) b.box('white', 0.18, 0.95, 0.18, x, 10.95, fz - 1.75);
+  b.box('white', 8.0, 0.25, 0.25, 0, 11.45, fz - 1.75);
+  // niche with statue above
+  b.box('stoneM', 2.4, 4.4, 1.2, 0, 14.2, fz - 0.9);
+  b.discFace('pBlue', 1.0, 0.5, 0, 14.6, fz - 1.5, 0);
+  b.box('white', 1.2, 2.2, 0.5, 0, 14.4, fz - 1.55);
+  // roof balustrade with pinnacles + tiled hipped roof
+  for (let x = -W / 2 + 1; x <= W / 2 - 1; x += 2.6) {
+    b.box('white', 0.5, 1.2, 0.5, x, H + 1.8, fz + 0.4);
+    b.box('white', 0.5, 1.2, 0.5, x, H + 1.8, D / 2 - 0.4);
+  }
+  b.box('white', W, 0.4, 0.6, 0, H + 2.5, fz + 0.4);
+  b.box('white', W, 0.4, 0.6, 0, H +2.5, D / 2 - 0.4);
+  for (const [px, pz] of [[-W / 2 + 1, fz + 0.4], [W / 2 - 1, fz + 0.4], [-W / 2 + 1, D / 2 - 0.4], [W / 2 - 1, D / 2 - 0.4], [-13, fz + 0.4], [13, fz + 0.4]]) {
+    b.pyr('white', 0.7, 1.6, px, H + 3.4, pz);
+  }
+  const roofGeo = new THREE.ConeGeometry(1, 1, 4);
+  roofGeo.rotateY(Math.PI / 4);
+  roofGeo.scale((W - 3) / Math.SQRT2, 3.6, (D - 3) / Math.SQRT2);
+  roofGeo.translate(0, H + 3.4, 0);
+  const g = b.finish(M);
+  const roof = new THREE.Mesh(roofGeo, M.tile);
+  roof.castShadow = true;
+  g.add(roof);
+  landmarksGroup.add(g);
+}
+
+// ---------------------------------------------------------------------------
+// 10. Centre Pompidou Málaga — the colourful glass cube
+// ---------------------------------------------------------------------------
+function pompidou(lm, M, landmarksGroup, glassMats) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0.12);
+  const S = 30, BH = 5, CH = 26; // cube side, glass base height, cube height
+  // glass pavilion base + white frame
+  b.box('ironGlass', S - 2, BH, S - 2, 0, BH / 2, 0);
+  b.box('white', S + 0.6, 0.6, S + 0.6, 0, BH, 0);
+  b.box('white', S + 0.6, 0.6, S + 0.6, 0, BH + CH, 0);
+  // corner columns + mid columns (white steel frame)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    b.box('white', 0.8, CH + BH, 0.8, sx * (S / 2), (CH + BH) / 2, sz * (S / 2));
+  }
+  // panel grid: 4 faces + roof, 5 rows x 8 cols, random colour mix
+  const colors = ['pRed', 'pBlue', 'pGreen', 'pYellow', 'pOrange', 'pTeal', 'pWhite', 'pWhite'];
+  let seed = 20240607;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const rows = 5, cols = 8;
+  const cellW = S / cols, cellH = CH / rows;
+  const pick = () => {
+    const r = rnd();
+    if (r < 0.18) return null; // open / louver gap
+    return colors[Math.floor(rnd() * colors.length)];
+  };
+  for (let side = 0; side < 4; side++) {
+    const yaw = (side * Math.PI) / 2;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const key = pick();
+        const cy = BH + (row + 0.5) * cellH;
+        const cpos = -S / 2 + (col + 0.5) * cellW;
+        const px = Math.sin(yaw) * (S / 2 - 0.15) + Math.cos(yaw) * cpos;
+        const pz = Math.cos(yaw) * (S / 2 - 0.15) - Math.sin(yaw) * cpos;
+        if (key) {
+          b.box(key, cellW - 0.35, cellH - 0.35, 0.32, px, cy, pz, yaw);
+        } else {
+          // white vertical louver strips
+          for (let k = -1; k <= 1; k++) {
+            b.box('white', 0.22, cellH - 0.4, 0.2, px + Math.cos(yaw) * k * 1.1, cy, pz - Math.sin(yaw) * k * 1.1, yaw);
+          }
+        }
+      }
+    }
+  }
+  // roof panels (partly coloured, partly glass)
+  for (let row = 0; row < cols; row++) {
+    for (let col = 0; col < cols; col++) {
+      const key = rnd() < 0.45 ? colors[Math.floor(rnd() * colors.length)] : null;
+      const px = -S / 2 + (col + 0.5) * cellW;
+      const pz = -S / 2 + (row + 0.5) * cellW;
+      if (key) b.box(key, cellW - 0.4, 0.3, cellW - 0.4, px, BH + CH + 0.25, pz);
+      else b.box('ironGlass', cellW - 0.4, 0.3, cellW - 0.4, px, BH + CH + 0.25, pz);
+    }
+  }
+  landmarksGroup.add(b.finish(M));
+}
+
+// ---------------------------------------------------------------------------
+// 11. Estadio La Rosaleda
+// ---------------------------------------------------------------------------
+function rosaleda(lm, M, landmarksGroup) {
+  const [cx, cz] = projectToLocal(lm.lon, lm.lat);
+  const b = makeBuilder(cx, cz, 0);
+  const W = 104, D = 74, wallH = 14;
+  // outer shell walls (white/grey) with red trim
+  b.box('white', W, wallH, 2.0, 0, wallH / 2, -D / 2 + 1);
+  b.box('white', W, wallH, 2.0, 0, wallH / 2, D / 2 - 1);
+  b.box('white', 2.0, wallH, D, -W / 2 + 1, wallH / 2, 0);
+  b.box('white', 2.0, wallH, D, W / 2 - 1, wallH / 2, 0);
+  b.box('red', W + 0.4, 1.6, 2.4, 0, wallH - 0.6, -D / 2 + 1);
+  b.box('red', W + 0.4, 1.6, 2.4, 0, wallH - 0.6, D / 2 - 1);
+  b.box('red', 2.4, 1.6, D + 0.4, -W / 2 + 1, wallH - 0.6, 0);
+  b.box('red', 2.4, 1.6, D + 0.4, W / 2 - 1, wallH - 0.6, 0);
+  // pitch + white markings
+  b.box('greenPitch', 68, 0.3, 45, 0, 0.35, 0);
+  for (const z of [-22.5, 22.5]) b.box('white', 68, 0.12, 0.4, 0, 0.56, z);
+  for (const x of [-34, 34]) b.box('white', 0.4, 0.12, 45, x, 0.56, 0);
+  b.box('white', 0.4, 0.12, 45, 0, 0.56, 0);
+  b.ring('white', 8.9, 9.3, 24, 0, 0.58, 0);
+  // tiered stands on all four sides: 5 rows alternating blue / white / red seats
+  const seatKeys = ['blue', 'white', 'blue', 'red', 'blue'];
+  const tiers = 5;
+  // long sides (north/south): run along x, tiers rise away from pitch
+  for (const sz of [-1, 1]) {
+    for (let k = 0; k < tiers; k++) {
+      const y = 1.6 + k * 2.0;
+      const z = sz * (24 + k * 2.6 + 1.3);
+      b.box(seatKeys[k], 86, 1.9, 2.6, 0, y, z);
+      b.box('white', 86, 0.5, 0.5, 0, y - 1.2, z - sz * 1.2);
+    }
+  }
+  // short sides (east/west): run along z
+  for (const sx of [-1, 1]) {
+    for (let k = 0; k < tiers; k++) {
+      const y = 1.6 + k * 2.0;
+      const x = sx * (36 + k * 2.6 + 1.3);
+      b.box(seatKeys[k], 2.6, 1.9, 52, x, y, 0);
+      b.box('white', 0.5, 0.5, 52, x - sx * 1.2, y - 1.2, 0);
+    }
+  }
+  // corner floodlight towers + roof canopy over the main stand
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    b.cyl('white', 0.5, 0.7, 34, 8, sx * (W / 2 - 3), 17, sz * (D / 2 - 3));
+    b.box('white', 6.5, 3.0, 1.0, sx * (W / 2 - 3), 34, sz * (D / 2 - 3), Math.atan2(sx * 1, sz * 1));
+    b.box('glass', 5.6, 2.2, 0.4, sx * (W / 2 - 3), 34, sz * (D / 2 - 3) - sz * 0.6, Math.atan2(sx * 1, sz * 1));
+  }
+  // canopy over the south stand
+  b.box('white', 90, 0.5, 16, 0, wallH + 3.2, D / 2 - 8, 0, 0.16);
+  for (const x of [-36, -12, 12, 36]) {
+    b.cyl('white', 0.4, 0.4, 6.5, 6, x, wallH + 0.4, D / 2 - 2.5);
+  }
+  landmarksGroup.add(b.finish(M));
+}
+
+// ---------------------------------------------------------------------------
+// Entry point
+// ---------------------------------------------------------------------------
+
+export function buildExtraLandmarks(landmarksList, landmarksGroup) {
+  const glassMats = [];
+  const M = createMaterials(glassMats);
+  const byId = Object.fromEntries((landmarksList || []).map(l => [l.id, l]));
+  const builders = {
+    plaza_toros: (lm) => plazaToros(lm, M, landmarksGroup, glassMats),
+    atarazanas: (lm) => atarazanas(lm, M, landmarksGroup),
+    ayuntamiento: (lm) => ayuntamiento(lm, M, landmarksGroup),
+    aduana: (lm) => aduana(lm, M, landmarksGroup),
+    victoria: (lm) => victoria(lm, M, landmarksGroup),
+    santiago: (lm) => santiago(lm, M, landmarksGroup),
+    cervantes: (lm) => cervantes(lm, M, landmarksGroup),
+    concepcion: (lm) => concepcion(lm, M, landmarksGroup),
+    episcopal: (lm) => episcopal(lm, M, landmarksGroup),
+    pompidou: (lm) => pompidou(lm, M, landmarksGroup, glassMats),
+    rosaleda: (lm) => rosaleda(lm, M, landmarksGroup)
+  };
+  let built = 0;
+  for (const [id, fn] of Object.entries(builders)) {
+    const lm = byId[id];
+    if (!lm) continue;
+    fn(lm);
+    built++;
+  }
+  landmarksGroup.userData = landmarksGroup.userData || {};
+  landmarksGroup.userData.glassMats = (landmarksGroup.userData.glassMats || []).concat(glassMats);
+  console.log(`Extra landmarks: ${built} models built.`);
+}

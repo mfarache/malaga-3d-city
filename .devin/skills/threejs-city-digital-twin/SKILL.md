@@ -343,6 +343,29 @@ before moving on. Commit after each milestone (one commit per phase works well).
   tiled roofs, towers, rose window, glowing windows — instead of a grey box.
 - **Gotcha:** fix the tour camera targets to the landmarks' real local
   coordinates; a stale target can point 700 m away and never show the model.
+- **Do — scaling to many landmarks:** put extra landmark models in their own
+  module (`extra_landmarks.js`) with one shared `createMaterials(glassMats)`
+  kit (stone/cream/ochre/rose/yellow/brick/tile/slate/iron/glass…) and a
+  `makeBuilder(cx, cz, rotY)` that merges boxes, cylinders, cones, rings and
+  discs per material into one mesh per material. Each landmark becomes a
+  ~40–90 line function. Add the POI to `pois.json` + the curated list in
+  `fetch_data.js` (elevation from the LiDAR terrain grid) and a suppression
+  zone in `LANDMARK_SUPPRESS` — pins, POI cards and the guided tour pick them
+  up automatically.
+- **Reference photos:** fetch one lead photo per landmark from Wikipedia
+  (`es.wikipedia.org/w/api.php?action=query&titles=…&prop=pageimages&piprop=thumbnail&pithumbsize=900`)
+  and look at it before modelling — proportions, colours and the few
+  signature elements (bullring tiled roof ring, Atarazanas horseshoe arch +
+  iron-glass roof, Pompidou coloured cube, Santiago brick tower, etc.) make
+  the difference. Commons `list=search` can return `cirrussearch-too-busy`;
+  pageimages is reliable (pace requests ~2–3 s apart).
+- **Architectural vocabulary for civil landmarks:** arched portals = dark box
+  + dark disc on top (cylinders rotated to face outward); hipped slate/tile
+  roofs = 4-sided `ConeGeometry` rotated 45° and scaled `(W/√2, H, D/√2)`;
+  tiered seating = open cylinders (risers) + `RingGeometry` (treads);
+  stadium stands = stacked coloured boxes; glass market roofs = two tilted
+  boxes + iron rib boxes + ridge lantern; balustrades = posts + rail boxes;
+  statues/posters = small coloured boxes or discs.
 
 ### 3.1 Roofs: PCA gables, recessed flat roofs, clutter & props
 - **Do — gabled roofs (low-rise):** find the ridge with **PCA** on the
