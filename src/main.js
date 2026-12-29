@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildWaterFeatures, buildLandmarks } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildWaterFeatures, buildLandmarks } from './core/scene_setup.js';
 import { CameraFlyTo, MALAGA_TOURS, createCinematicTourPath } from './core/camera_rig.js';
 import { MalagaUI } from './ui/ui.js';
 import { projectToLocal, setTerrainGrid } from './geo/projection.js';
@@ -34,7 +34,7 @@ async function init() {
   setProgress(10, 'Inicializando motor WebGL y escena...');
 
   // 1. Core Three.js scene, camera, renderer, lights (Sky + IBL + sun)
-  const { renderer, scene, camera, controls, sunDirection } = createCoreScene(appContainer);
+  const { renderer, scene, camera, controls, sunDirection, sunLight, setSun } = createCoreScene(appContainer);
   const flyTo = new CameraFlyTo(camera, controls);
   const { composer, resize: resizePostprocessing } = createPostprocessing(renderer, scene, camera);
 
@@ -82,7 +82,27 @@ async function init() {
   cityResult.wallsMeshes.forEach(m => scene.add(m));
   cityResult.roofsMeshes.forEach(m => scene.add(m));
   cityResult.flatRoofMeshes.forEach(m => scene.add(m));
-  if (cityResult.clutterMesh) scene.add(cityResult.clutterMesh);
+  cityResult.clutterMeshes.forEach(m => scene.add(m));
+  cityResult.lodMeshes.forEach(m => scene.add(m));
+
+  // Distance-based LOD: near tiles render full detail, far tiles render the
+  // merged LOD1 boxes (with hysteresis to avoid flicker at the threshold)
+  let buildingsVisible = true;
+  const LOD_NEAR = 1250;
+  const LOD_FAR = 1450;
+  function updateBuildingLod() {
+    for (const tile of cityResult.tiles) {
+      const dx = camera.position.x - tile.cx;
+      const dz = camera.position.z - tile.cz;
+      const dist = Math.hypot(dx, dz);
+      const showDetail = tile.__detail !== undefined
+        ? (dist < (tile.__detail ? LOD_FAR : LOD_NEAR))
+        : dist < LOD_NEAR;
+      tile.__detail = showDetail;
+      for (const m of tile.detail) m.visible = buildingsVisible && showDetail;
+      if (tile.lod) tile.lod.visible = buildingsVisible && !showDetail;
+    }
+  }
 
   // 5. Build Road Network (13,298 calles, avenidas y paseos)
   setProgress(70, 'Trazando red viaria, carriles y aceras...');
@@ -128,12 +148,18 @@ async function init() {
         ui.setActiveTour(tourKey);
       }
     },
+    onSelectSun: (sunKey) => {
+      const preset = SUN_PRESETS[sunKey];
+      if (!preset) return;
+      setSun(preset);
+      if (cityResult.wallMats) {
+        for (const m of cityResult.wallMats) m.emissiveIntensity = preset.emissiveIntensity ?? 0;
+      }
+    },
     onToggleLayer: (layerName, visible) => {
       if (layerName === 'buildings') {
-        cityResult.wallsMeshes.forEach(m => { m.visible = visible; });
-        cityResult.roofsMeshes.forEach(m => { m.visible = visible; });
-        cityResult.flatRoofMeshes.forEach(m => { m.visible = visible; });
-        if (cityResult.clutterMesh) cityResult.clutterMesh.visible = visible;
+        buildingsVisible = visible;
+        updateBuildingLod();
       } else if (layerName === 'roads') {
         if (roadResult.roadsMesh) roadResult.roadsMesh.visible = visible;
       } else if (layerName === 'trees') {
@@ -229,6 +255,17 @@ async function init() {
 
     // 3. Ocean wave animation (Water shader time uniform)
     if (waterTime) waterTime.value += delta * 0.55;
+
+    // 3b. Keep the shadow frustum centred on the focus, tighter when zoomed in
+    const focusDist = camera.position.distanceTo(controls.target);
+    const shadowRadius = THREE.MathUtils.clamp(focusDist * 0.85, 420, 2600);
+    updateSunShadow(sunLight, sunDirection, controls.target, shadowRadius);
+
+    // 3c. Vegetation wind sway
+    if (vegResult.windTime) vegResult.windTime.value = elapsed;
+
+    // 3d. Distance-based LOD for building tiles
+    updateBuildingLod();
 
     composer.render();
 

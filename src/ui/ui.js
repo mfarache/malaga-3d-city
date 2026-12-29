@@ -428,6 +428,14 @@ export class MalagaUI {
                 <button class="tour-chip" data-tour="malagueta">Playa Malagueta</button>
                 <button class="tour-chip" data-tour="port">Puerto y Muelle Uno</button>
               </div>
+
+              <div class="sidebar-section-title" style="margin-top: 6px;">Hora del Día</div>
+              <div class="tour-chips" id="sun-chips">
+                <button class="tour-chip" data-sun="midday">Mediodía</button>
+                <button class="tour-chip active" data-sun="afternoon">Tarde</button>
+                <button class="tour-chip" data-sun="sunset">Atardecer</button>
+                <button class="tour-chip" data-sun="night">Noche</button>
+              </div>
             </div>
 
             <div class="poi-list" id="poi-list">
@@ -506,7 +514,7 @@ export class MalagaUI {
     });
 
     // Tour chips
-    const tourChips = this.container.querySelectorAll('.tour-chip');
+    const tourChips = this.container.querySelectorAll('#tour-chips .tour-chip');
     tourChips.forEach(chip => {
       chip.addEventListener('click', () => {
         tourChips.forEach(c => c.classList.remove('active'));
@@ -514,6 +522,19 @@ export class MalagaUI {
         const tourKey = chip.getAttribute('data-tour');
         if (this.callbacks.onSelectTour) {
           this.callbacks.onSelectTour(tourKey);
+        }
+      });
+    });
+
+    // Time-of-day chips
+    const sunChips = this.container.querySelectorAll('#sun-chips .tour-chip');
+    sunChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        sunChips.forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        const sunKey = chip.getAttribute('data-sun');
+        if (this.callbacks.onSelectSun) {
+          this.callbacks.onSelectSun(sunKey);
         }
       });
     });
@@ -595,9 +616,23 @@ export class MalagaUI {
    * Set active tour chip visually
    */
   setActiveTour(tourKey) {
-    const chips = this.container.querySelectorAll('.tour-chip');
+    const chips = this.container.querySelectorAll('#tour-chips .tour-chip');
     chips.forEach(c => {
       if (c.getAttribute('data-tour') === tourKey) {
+        c.classList.add('active');
+      } else {
+        c.classList.remove('active');
+      }
+    });
+  }
+
+  /**
+   * Set active time-of-day chip visually
+   */
+  setActiveSun(sunKey) {
+    const chips = this.container.querySelectorAll('#sun-chips .tour-chip');
+    chips.forEach(c => {
+      if (c.getAttribute('data-sun') === sunKey) {
         c.classList.add('active');
       } else {
         c.classList.remove('active');

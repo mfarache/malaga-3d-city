@@ -12,6 +12,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   projectToLocal,
@@ -20,7 +21,7 @@ import {
   calculateRingPerimeter,
   isClockwise,
   getTerrainElevation,
-  createFacadeTexture,
+  createFacadeTextureSet,
   createRoofTexture,
   MALAGA_ORIGIN
 } from '../geo/projection.js';
@@ -53,8 +54,8 @@ export function createCoreScene(container) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.45;
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 0.8;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   container.appendChild(renderer.domElement);
@@ -73,53 +74,38 @@ export function createCoreScene(container) {
   controls.maxDistance = 9000;
   controls.target.set(0, 40, 100);
 
-  // --- Physical sky & sun: Mediterranean afternoon, sun SW over the bay ---
+  // --- Physical sky, sun & IBL rig (time-of-day aware) ---
   const sunDirection = new THREE.Vector3();
-  const sunElevation = THREE.MathUtils.degToRad(38);
-  const sunAzimuth = THREE.MathUtils.degToRad(252);
-  sunDirection.setFromSphericalCoords(1, Math.PI / 2 - sunElevation, sunAzimuth);
 
   const sky = new Sky();
   sky.scale.setScalar(45000);
   const skyUniforms = sky.material.uniforms;
-  skyUniforms.rayleigh.value = 2.2;
-  skyUniforms.mieCoefficient.value = 0.002;
   skyUniforms.mieDirectionalG.value = 0.8;
-  skyUniforms.cloudCoverage.value = 0.0;
   skyUniforms.cloudDensity.value = 0.3;
-  skyUniforms.sunPosition.value.copy(sunDirection);
-  // Scale the HDR sky radiance so it sits in range at our scene exposure
-  // instead of clipping to white near the horizon.
-  sky.material.fragmentShader = sky.material.fragmentShader.replace(
-    'gl_FragColor = vec4( texColor, 1.0 );',
-    'gl_FragColor = vec4( texColor * 0.22, 1.0 );'
-  );
+  // Scale the HDR sky radiance via a uniform so presets can tune it instead
+  // of clipping to white near the horizon.
+  sky.material.fragmentShader = sky.material.fragmentShader
+    .replace('void main() {', 'uniform float uSkyScale;\nvoid main() {')
+    .replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( texColor * uSkyScale, 1.0 );');
+  skyUniforms.uSkyScale = { value: 0.22 };
   sky.material.needsUpdate = true;
   scene.add(sky);
 
-  // Image-based lighting (IBL) generated from the sky (no sun disc to avoid
-  // blown-out specular; scaled down via environmentIntensity)
+  // Environment sky used to generate the PMREM image-based lighting
+  // (no sun disc to avoid blown-out specular)
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   const envSky = new Sky();
   envSky.scale.setScalar(45000);
   const eu = envSky.material.uniforms;
-  eu.rayleigh.value = skyUniforms.rayleigh.value;
-  eu.mieCoefficient.value = skyUniforms.mieCoefficient.value;
-  eu.mieDirectionalG.value = skyUniforms.mieDirectionalG.value;
-  eu.cloudCoverage.value = skyUniforms.cloudCoverage.value;
-  eu.cloudDensity.value = skyUniforms.cloudDensity.value;
-  eu.sunPosition.value.copy(sunDirection);
+  eu.mieDirectionalG.value = 0.8;
+  eu.cloudDensity.value = 0.3;
   eu.showSunDisc.value = 0;
   envScene.add(envSky);
-  const envRT = pmrem.fromScene(envScene, 0.02, 1, 100000);
-  scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.28;
-  pmrem.dispose();
+  let envRT = null;
 
   // Sunlight
   const sunLight = new THREE.DirectionalLight(0xfff1dc, 2.0);
-  sunLight.position.copy(sunDirection).multiplyScalar(2600);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = 4096;
   sunLight.shadow.mapSize.height = 4096;
@@ -139,7 +125,89 @@ export function createCoreScene(container) {
   const ambientLight = new THREE.HemisphereLight(0xbfd9ff, 0x8c7a5f, 0.12);
   scene.add(ambientLight);
 
-  return { renderer, scene, camera, controls, sky, sunLight, sunDirection };
+  function setSun(preset) {
+    const elev = THREE.MathUtils.degToRad(preset.elevation);
+    const az = THREE.MathUtils.degToRad(preset.azimuth);
+    sunDirection.setFromSphericalCoords(1, Math.PI / 2 - elev, az);
+
+    for (const u of [skyUniforms, eu]) {
+      u.sunPosition.value.copy(sunDirection);
+      if (preset.rayleigh !== undefined) u.rayleigh.value = preset.rayleigh;
+      if (preset.mieCoefficient !== undefined) u.mieCoefficient.value = preset.mieCoefficient;
+      if (preset.cloudCoverage !== undefined) u.cloudCoverage.value = preset.cloudCoverage;
+    }
+    skyUniforms.uSkyScale.value = preset.skyScale ?? 0.22;
+
+    // Rebuild the image-based lighting from the updated sky
+    if (envRT) envRT.dispose();
+    envRT = pmrem.fromScene(envScene, 0.02, 1, 100000);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = preset.envIntensity ?? 0.28;
+
+    sunLight.color.set(preset.sunColor ?? 0xfff1dc);
+    sunLight.intensity = preset.sunIntensity ?? 2.0;
+
+    scene.fog.color.set(preset.fogColor ?? 0xbcd6e4);
+    scene.fog.density = preset.fogDensity ?? 0.00009;
+
+    renderer.toneMappingExposure = preset.exposure ?? 0.8;
+  }
+
+  setSun(SUN_PRESETS.afternoon);
+
+  return { renderer, scene, camera, controls, sky, sunLight, sunDirection, setSun };
+}
+
+/**
+ * Time-of-day lighting presets (Málaga, late spring / summer sun paths).
+ */
+export const SUN_PRESETS = {
+  midday: {
+    elevation: 58, azimuth: 195,
+    sunColor: 0xfff6e8, sunIntensity: 2.7, exposure: 0.68,
+    fogColor: 0xbdd7e6, fogDensity: 0.00008,
+    rayleigh: 1.6, mieCoefficient: 0.0025, cloudCoverage: 0.08,
+    envIntensity: 0.3, skyScale: 0.15, emissiveIntensity: 0
+  },
+  afternoon: {
+    elevation: 38, azimuth: 252,
+    sunColor: 0xfff1dc, sunIntensity: 2.0, exposure: 0.8,
+    fogColor: 0xbcd6e4, fogDensity: 0.00009,
+    rayleigh: 2.2, mieCoefficient: 0.002, cloudCoverage: 0.0,
+    envIntensity: 0.28, skyScale: 0.15, emissiveIntensity: 0
+  },
+  sunset: {
+    elevation: 8, azimuth: 262,
+    sunColor: 0xffa25a, sunIntensity: 2.2, exposure: 1.15,
+    fogColor: 0xe8c2a0, fogDensity: 0.00011,
+    rayleigh: 3.0, mieCoefficient: 0.006, cloudCoverage: 0.25,
+    envIntensity: 0.45, skyScale: 0.5, emissiveIntensity: 0.45
+  },
+  night: {
+    elevation: 14, azimuth: 240,
+    sunColor: 0x9fb4ff, sunIntensity: 0.22, exposure: 1.15,
+    fogColor: 0x0d1622, fogDensity: 0.00012,
+    rayleigh: 0.6, mieCoefficient: 0.001, cloudCoverage: 0.1,
+    envIntensity: 0.06, skyScale: 0.015, emissiveIntensity: 1.8
+  }
+};
+
+/**
+ * Keeps the sun's shadow frustum centred on the camera's focus point and
+ * shrinks the coverage radius when zoomed in, giving much crisper shadows.
+ */
+export function updateSunShadow(sunLight, sunDirection, focus, radius) {
+  sunLight.target.position.copy(focus);
+  sunLight.target.updateMatrixWorld();
+  sunLight.position.copy(focus).addScaledVector(sunDirection, 2200);
+  const cam = sunLight.shadow.camera;
+  if (Math.abs(cam.right - radius) > 0.5) {
+    cam.left = -radius;
+    cam.right = radius;
+    cam.top = radius;
+    cam.bottom = -radius;
+    cam.updateProjectionMatrix();
+  }
 }
 
 /**
@@ -286,12 +354,16 @@ export function createPostprocessing(renderer, scene, camera) {
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.16, 0.5, 0.92);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
+  const smaaPass = new SMAAPass();
+  smaaPass.setSize(w, h);
+  composer.addPass(smaaPass);
 
   function resize(width, height) {
     const ratio = renderer.getPixelRatio();
     const pw = Math.max(1, Math.floor(width * ratio));
     const ph = Math.max(1, Math.floor(height * ratio));
     composer.setSize(width, height);
+    smaaPass.setSize(pw, ph);
     for (const target of [composer.renderTarget1, composer.renderTarget2]) {
       if (target.depthTexture) {
         target.depthTexture.image.width = pw;
@@ -301,7 +373,7 @@ export function createPostprocessing(renderer, scene, camera) {
     }
   }
 
-  return { composer, bloomPass, ssaoPass, resize };
+  return { composer, bloomPass, ssaoPass, smaaPass, resize };
 }
 
 /**
@@ -489,15 +561,25 @@ export function buildSea(scene, sunDirection = new THREE.Vector3(0.5, 0.6, -0.5)
  * procedural stucco facades and terracotta tiled gabled roofs.
  */
 export function buildCityBuildings(buildingsData) {
-  const facadeTex = createFacadeTexture();
+  const FACADE_VARIANT_COUNT = 4;
+  const facadeSets = [];
+  for (let i = 0; i < FACADE_VARIANT_COUNT; i++) facadeSets.push(createFacadeTextureSet(i));
   const roofTex = createRoofTexture();
 
   const TILE_SIZE = 800; // meters per spatial chunk (enables frustum culling)
   const wallTiles = new Map();
   const roofTiles = new Map();
   const flatTiles = new Map();
-  const clutterGeos = [];
+  const clutterTiles = new Map();
+  const lodTiles = new Map();
+  const tileCenters = new Map();
   const landmarkBuildings = [];
+
+  function getList(map, key) {
+    let arr = map.get(key);
+    if (!arr) { arr = []; map.set(key, arr); }
+    return arr;
+  }
 
   // Special override heights for prominent landmarks in meters
   const landmarkHeights = {
@@ -546,7 +628,8 @@ export function buildCityBuildings(buildingsData) {
   }
 
   // Deterministic rooftop clutter for flat-roofed modern blocks
-  function addRoofClutter(b, cx, cz, roofTop, radius, area) {
+  function addRoofClutter(b, cx, cz, roofTop, radius, area, tileKey) {
+    const list = getList(clutterTiles, tileKey);
     const rnd = (k) => hash01(b.id * 13.7 + k);
     const acCount = 1 + Math.floor(rnd(1) * 2.5);
     for (let i = 0; i < acCount; i++) {
@@ -557,18 +640,51 @@ export function buildCityBuildings(buildingsData) {
         roofTop + 0.4,
         cz + (rnd(8 + i) - 0.5) * radius * 1.6
       );
-      pushColoredGeo(clutterGeos, box, AC_COLOR);
+      pushColoredGeo(list, box, AC_COLOR);
     }
     if (area > 220 && rnd(11) < 0.55) {
       const core = new THREE.BoxGeometry(2.8, 2.2, 2.4);
       core.translate(cx + (rnd(12) - 0.5) * radius, roofTop + 1.1, cz + (rnd(13) - 0.5) * radius);
-      pushColoredGeo(clutterGeos, core, CORE_COLOR);
+      pushColoredGeo(list, core, CORE_COLOR);
     }
     if (rnd(14) < 0.35) {
       const mast = new THREE.CylinderGeometry(0.05, 0.05, 3.2, 4);
       mast.translate(cx + (rnd(15) - 0.5) * radius, roofTop + 1.6, cz + (rnd(16) - 0.5) * radius);
-      pushColoredGeo(clutterGeos, mast, MAST_COLOR);
+      pushColoredGeo(list, mast, MAST_COLOR);
     }
+  }
+
+  // LOD1 proxy: footprint bounding box extruded to the building height, with
+  // wall tint on the sides and roof color on top (5 quads, 30 verts).
+  function createLodBox(points2D, groundElev, height, wallTint, roofTint) {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of points2D) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minZ) minZ = p.y;
+      if (p.y > maxZ) maxZ = p.y;
+    }
+    const y0 = groundElev;
+    const y1 = groundElev + height;
+    const positions = [];
+    const colors = [];
+    const quad = (a, b, c, d, color) => {
+      for (const p of [a, b, c, a, c, d]) {
+        positions.push(p[0], p[1], p[2]);
+        colors.push(color.r, color.g, color.b);
+      }
+    };
+    // sides (CCW seen from outside)
+    quad([minX, y0, maxZ], [maxX, y0, maxZ], [maxX, y1, maxZ], [minX, y1, maxZ], wallTint); // north
+    quad([maxX, y0, minZ], [minX, y0, minZ], [minX, y1, minZ], [maxX, y1, minZ], wallTint); // south
+    quad([maxX, y0, maxZ], [maxX, y0, minZ], [maxX, y1, minZ], [maxX, y1, maxZ], wallTint); // east
+    quad([minX, y0, minZ], [minX, y0, maxZ], [minX, y1, maxZ], [minX, y1, minZ], wallTint); // west
+    quad([minX, y1, maxZ], [maxX, y1, maxZ], [maxX, y1, minZ], [minX, y1, minZ], roofTint); // top
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    return g;
   }
 
   // Málaga urban fabric: historic core (4-5 floors), Ensanche/Soho (5-8),
@@ -680,11 +796,32 @@ export function buildCityBuildings(buildingsData) {
       wallColors[v * 3 + 2] = tint.b * ao;
     }
     buildingGeo.setAttribute('color', new THREE.BufferAttribute(wallColors, 3));
+
+    // Height above ground per vertex — used by the facade shader to place the
+    // ground-floor band (shopfronts) once at street level and tile only the
+    // upper floors above it.
+    const groundElevAttr = new Float32Array(posAttr.count);
+    groundElevAttr.fill(groundElev);
+    buildingGeo.setAttribute('aGroundElev', new THREE.BufferAttribute(groundElevAttr, 1));
+
     buildingGeo.computeVertexNormals();
 
     const tileKey = `${Math.floor(centroid.x / TILE_SIZE)},${Math.floor(centroid.y / TILE_SIZE)}`;
-    let wArr = wallTiles.get(tileKey);
-    if (!wArr) { wArr = []; wallTiles.set(tileKey, wArr); }
+
+    // Facade variant: whitewash / ochre / brick / modern glass
+    const inHistoricCore = Math.hypot(centroid.x + 500, centroid.y - 50) < 420;
+    const vRand = hash01(b.id * 3.31);
+    let variant;
+    if (height >= 24) variant = 3;
+    else if (inHistoricCore) variant = vRand < 0.55 ? 0 : (vRand < 0.85 ? 1 : 2);
+    else if (vRand < 0.4) variant = 0;
+    else if (vRand < 0.68) variant = 1;
+    else if (vRand < 0.86) variant = 2;
+    else variant = 3;
+
+    const wallKey = `${variant}|${tileKey}`;
+    let wArr = wallTiles.get(wallKey);
+    if (!wArr) { wArr = []; wallTiles.set(wallKey, wArr); }
     wArr.push(buildingGeo);
 
     // Roof color: sampled from the orthophoto (fallback terracotta)
@@ -696,7 +833,14 @@ export function buildCityBuildings(buildingsData) {
       rc = roofColor.setRGB(Math.min(1, r * boost), Math.min(1, g * boost), Math.min(1, bl * boost), THREE.SRGBColorSpace);
     }
 
-    const inHistoricCore = Math.hypot(centroid.x + 500, centroid.y - 50) < 420;
+    // LOD1 proxy box + tile centre accumulation for distance LOD
+    getList(lodTiles, tileKey).push(createLodBox(points2D, groundElev, height, tint, rc));
+    let tc = tileCenters.get(tileKey);
+    if (!tc) { tc = { x: 0, z: 0, n: 0 }; tileCenters.set(tileKey, tc); }
+    tc.x += centroid.x;
+    tc.z += centroid.y;
+    tc.n++;
+
     // Modern blocks get flat roofs with parapets + rooftop clutter; low-rise
     // buildings keep tiled gabled roofs.
     const flatRoof = height >= 15.5
@@ -723,7 +867,7 @@ export function buildCityBuildings(buildingsData) {
         fArr.push(slab);
 
         const footprintRadius = Math.max(1.2, Math.sqrt(area / Math.PI) * 0.42);
-        addRoofClutter(b, centroid.x, centroid.y, groundElev + height + 0.9, footprintRadius, area);
+        addRoofClutter(b, centroid.x, centroid.y, groundElev + height + 0.9, footprintRadius, area, tileKey);
       } else {
         // Procedural Gabled / Hip Roof
         const roofHeight = THREE.MathUtils.clamp(height * 0.2, 2.2, 5.5);
@@ -751,7 +895,7 @@ export function buildCityBuildings(buildingsData) {
             groundElev + height + roofHeight * 0.55,
             centroid.y + (hash01(b.id * 4.1) - 0.5) * 2.5
           );
-          pushColoredGeo(clutterGeos, chimney, CHIMNEY_COLOR);
+          pushColoredGeo(getList(clutterTiles, tileKey), chimney, CHIMNEY_COLOR);
         }
       }
     }
@@ -767,13 +911,63 @@ export function buildCityBuildings(buildingsData) {
     }
   }
 
-  // Shared materials (vertex colors carry per-building palette / roof color)
-  const wallMat = new THREE.MeshStandardMaterial({
-    map: facadeTex,
-    vertexColors: true,
-    roughness: 0.88,
-    metalness: 0.0,
-    envMapIntensity: 0.7
+  // Shared wall materials per facade variant (vertex colors carry per-building
+  // tint + contact AO; emissive map holds randomly lit windows for night/dusk)
+  const facadePatch = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aGroundElev;\nvarying float vAboveGround;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAboveGround = position.y - aGroundElev;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAboveGround;')
+      .replace('#include <map_fragment>', `
+        float hAbove = max(vAboveGround, 0.0);
+        float texV = hAbove < 3.2
+          ? (hAbove / 3.2) * 0.332
+          : 0.332 + fract((hAbove - 3.2) / 6.4) * 0.668;
+        vec2 facadeUv = vec2(vMapUv.x, texV);
+        #ifdef USE_MAP
+          diffuseColor *= texture2D(map, facadeUv);
+        #endif
+      `)
+      .replace('#include <roughnessmap_fragment>', `
+        float roughnessFactor = roughness;
+        #ifdef USE_ROUGHNESSMAP
+          vec4 texelRoughness = texture2D(roughnessMap, facadeUv);
+          roughnessFactor *= texelRoughness.g;
+        #endif
+      `)
+      .replace('#include <normal_fragment_maps>', `
+        #ifdef USE_NORMALMAP_TANGENTSPACE
+          vec3 mapN = texture2D(normalMap, facadeUv).xyz * 2.0 - 1.0;
+          mapN.xy *= normalScale;
+          normal = normalize(tbn * mapN);
+        #endif
+      `)
+      .replace('#include <emissivemap_fragment>', `
+        #ifdef USE_EMISSIVEMAP
+          vec4 emissiveColor = texture2D(emissiveMap, facadeUv);
+          totalEmissiveRadiance *= emissiveColor.rgb;
+        #endif
+      `);
+  };
+
+  const wallMats = facadeSets.map((set, i) => {
+    const mat = new THREE.MeshStandardMaterial({
+      map: set.map,
+      normalMap: set.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: set.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
+      vertexColors: true,
+      envMapIntensity: 0.7,
+      emissive: new THREE.Color(0xffc98a),
+      emissiveMap: set.emissiveMap,
+      emissiveIntensity: 0
+    });
+    mat.onBeforeCompile = facadePatch;
+    mat.customProgramCacheKey = () => `facade-ground-band-v3-${i}`;
+    return mat;
   });
 
   const roofMat = new THREE.MeshStandardMaterial({
@@ -796,22 +990,45 @@ export function buildCityBuildings(buildingsData) {
     metalness: 0.35
   });
 
+  const lodMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+    metalness: 0.0
+  });
+
   // Merge per spatial tile so frustum culling can skip off-screen districts
   const wallsMeshes = [];
   const roofsMeshes = [];
   const flatRoofMeshes = [];
+  const clutterMeshes = [];
+  const lodMeshes = [];
+  const tileMap = new Map(); // tileKey -> { cx, cz, detail: [], lod }
+  function tileEntry(tileKey) {
+    let t = tileMap.get(tileKey);
+    if (!t) {
+      const tc = tileCenters.get(tileKey);
+      t = { key: tileKey, cx: tc ? tc.x / tc.n : 0, cz: tc ? tc.z / tc.n : 0, detail: [], lod: null };
+      tileMap.set(tileKey, t);
+    }
+    return t;
+  }
+
   let mergedBuildings = 0;
   let mergedRoofs = 0;
   let mergedFlat = 0;
+  let mergedClutter = 0;
+  let mergedLod = 0;
 
   for (const [key, geos] of wallTiles) {
     const merged = safeMergeGeometries(geos, `walls tile ${key}`);
     if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, wallMat);
+    const variant = parseInt(key.split('|')[0], 10);
+    const mesh = new THREE.Mesh(merged, wallMats[variant] || wallMats[0]);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = `malaga_walls_${key}`;
     wallsMeshes.push(mesh);
+    tileEntry(key.split('|')[1]).detail.push(mesh);
     mergedBuildings += geos.length;
   }
 
@@ -823,6 +1040,7 @@ export function buildCityBuildings(buildingsData) {
     mesh.receiveShadow = true;
     mesh.name = `malaga_roofs_${key}`;
     roofsMeshes.push(mesh);
+    tileEntry(key).detail.push(mesh);
     mergedRoofs += geos.length;
   }
 
@@ -834,27 +1052,45 @@ export function buildCityBuildings(buildingsData) {
     mesh.receiveShadow = true;
     mesh.name = `malaga_flatroofs_${key}`;
     flatRoofMeshes.push(mesh);
+    tileEntry(key).detail.push(mesh);
     mergedFlat += geos.length;
   }
 
-  let clutterMesh = null;
-  if (clutterGeos.length > 0) {
-    const merged = safeMergeGeometries(clutterGeos, 'roof clutter');
-    if (merged) {
-      clutterMesh = new THREE.Mesh(merged, clutterMat);
-      clutterMesh.castShadow = true;
-      clutterMesh.receiveShadow = true;
-      clutterMesh.name = 'malaga_roof_clutter';
-    }
+  for (const [key, geos] of clutterTiles) {
+    const merged = safeMergeGeometries(geos, `roof clutter tile ${key}`);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, clutterMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = `malaga_clutter_${key}`;
+    clutterMeshes.push(mesh);
+    tileEntry(key).detail.push(mesh);
+    mergedClutter += geos.length;
   }
 
-  console.log(`Merged ${mergedBuildings} building bodies, ${mergedRoofs} gabled roofs, ${mergedFlat} flat roofs and ${clutterGeos.length} clutter pieces into ${wallsMeshes.length} spatial tiles.`);
+  for (const [key, geos] of lodTiles) {
+    const merged = safeMergeGeometries(geos, `LOD tile ${key}`);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, lodMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = `malaga_lod_${key}`;
+    mesh.visible = false;
+    lodMeshes.push(mesh);
+    tileEntry(key).lod = mesh;
+    mergedLod += geos.length;
+  }
+
+  console.log(`Merged ${mergedBuildings} building bodies, ${mergedRoofs} gabled roofs, ${mergedFlat} flat roofs, ${mergedClutter} clutter pieces and ${mergedLod} LOD boxes into ${wallsMeshes.length} spatial tiles.`);
 
   return {
     wallsMeshes,
     roofsMeshes,
     flatRoofMeshes,
-    clutterMesh,
+    clutterMeshes,
+    lodMeshes,
+    tiles: Array.from(tileMap.values()),
+    wallMats,
     landmarks: landmarkBuildings
   };
 }
@@ -1119,13 +1355,36 @@ export function buildVegetation(scene, parksData, landmarksList) {
     }
   }
 
-  // Build Palm Tree geometry (trunk + 8 curved fronds)
+  // Shared wind time uniform (updated in the render loop)
+  const windTime = { value: 0 };
+  function applyWind(mat) {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = windTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            float swayPhase = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.11;
+            float sway = sin(uTime * 1.6 + swayPhase) * 0.055 + sin(uTime * 2.8 + swayPhase * 1.7) * 0.025;
+            float swayH = max(position.y, 0.0);
+            transformed.x += sway * swayH * 0.35;
+            transformed.z += sway * swayH * 0.22;
+          #endif
+        `);
+    };
+    mat.customProgramCacheKey = () => 'veg-wind';
+  }
+
+  // Build Palm Tree geometry (tapered trunk + drooping frond strips)
   const palmGeo = createPalmTreeGeometry();
   const palmMat = new THREE.MeshStandardMaterial({
-    color: 0x3e7c3a,
-    roughness: 0.8,
-    side: THREE.DoubleSide
+    vertexColors: true,
+    roughness: 0.85,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.5
   });
+  applyWind(palmMat);
 
   let palmMesh = null;
   if (palmGeo && palmPositions.length > 0) {
@@ -1146,12 +1405,15 @@ export function buildVegetation(scene, parksData, landmarksList) {
     scene.add(palmMesh);
   }
 
-  // Build Green Broadleaf tree geometry (trunk + spherical canopy)
+  // Build Green Broadleaf tree geometry (trunk + clustered canopy)
   const greenGeo = createGreenTreeGeometry();
   const greenMat = new THREE.MeshStandardMaterial({
-    color: 0x3f6b33,
-    roughness: 0.85
+    vertexColors: true,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.5
   });
+  applyWind(greenMat);
 
   let greenMesh = null;
   if (greenGeo && greenPositions.length > 0) {
@@ -1171,48 +1433,112 @@ export function buildVegetation(scene, parksData, landmarksList) {
     scene.add(greenMesh);
   }
 
-  return { palmMesh, greenMesh };
+  return { palmMesh, greenMesh, windTime };
+}
+
+function paintGeometry(geo, color) {
+  const pos = geo.attributes.position;
+  const cols = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    cols[i * 3] = color.r;
+    cols[i * 3 + 1] = color.g;
+    cols[i * 3 + 2] = color.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return geo;
 }
 
 function createPalmTreeGeometry() {
-  const group = new THREE.Group();
+  const geos = [];
+  const trunkColor = new THREE.Color().setRGB(0.46, 0.34, 0.21, THREE.SRGBColorSpace);
+  const frondA = new THREE.Color().setRGB(0.17, 0.43, 0.18, THREE.SRGBColorSpace);
+  const frondB = new THREE.Color().setRGB(0.24, 0.52, 0.22, THREE.SRGBColorSpace);
 
-  // Curved trunk
-  const trunkGeo = new THREE.CylinderGeometry(0.25, 0.4, 7.5, 6);
-  trunkGeo.translate(0, 3.75, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a6742, roughness: 0.9 });
-  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-  group.add(trunk);
+  // Tapered trunk
+  const trunk = new THREE.CylinderGeometry(0.2, 0.42, 8.0, 7, 3);
+  trunk.translate(0, 4.0, 0);
+  trunk.deleteAttribute('uv');
+  paintGeometry(trunk, trunkColor);
+  geos.push(toNonIndexedSafe(trunk));
 
-  // Crown of 8 palm fronds
-  const frondGeo = new THREE.ConeGeometry(0.35, 4.2, 4);
-  frondGeo.translate(0, 2.1, 0);
-  frondGeo.rotateX(Math.PI / 3); // droop downwards
-  const frondMat = new THREE.MeshStandardMaterial({ color: 0x2d6a32, roughness: 0.7, side: THREE.DoubleSide });
-
-  for (let i = 0; i < 8; i++) {
-    const frond = new THREE.Mesh(frondGeo, frondMat);
-    frond.position.set(0, 7.5, 0);
-    frond.rotation.y = (i / 8) * Math.PI * 2;
-    group.add(frond);
+  // Frond: a drooping, V-folded strip built from quads along +x
+  function makeFrond() {
+    const positions = [];
+    const colors = [];
+    const segs = 4;
+    const len = 3.5;
+    const droop = 2.0;
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      pts.push({
+        x: 0.25 + t * len,
+        y: 8.0 + Math.sin(t * Math.PI * 0.5) * 0.55 - t * t * droop,
+        w: 0.44 * (1 - t * 0.82)
+      });
+    }
+    for (let i = 0; i < segs; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const c = i % 2 === 0 ? frondA : frondB;
+      const quad = [
+        [a.x, a.y, -a.w], [a.x, a.y + 0.07, 0], [b.x, b.y, -b.w],
+        [a.x, a.y + 0.07, 0], [b.x, b.y + 0.05, 0], [b.x, b.y, -b.w],
+        [a.x, a.y, a.w], [b.x, b.y, b.w], [a.x, a.y + 0.07, 0],
+        [a.x, a.y + 0.07, 0], [b.x, b.y, b.w], [b.x, b.y + 0.05, 0]
+      ];
+      for (const p of quad) {
+        positions.push(p[0], p[1], p[2]);
+        colors.push(c.r, c.g, c.b);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    return g;
   }
 
-  return mergeGeometries(group.children.map(c => toNonIndexedSafe(c.geometry)), false);
+  const frondBase = makeFrond();
+  const FRONDS = 11;
+  for (let i = 0; i < FRONDS; i++) {
+    const f = frondBase.clone();
+    f.rotateY((i / FRONDS) * Math.PI * 2 + (i % 2) * 0.18);
+    f.rotateZ(0.22 * Math.sin(i * 2.1));
+    geos.push(f);
+  }
+
+  return mergeGeometries(geos, false);
 }
 
 function createGreenTreeGeometry() {
   const geos = [];
+  const trunkColor = new THREE.Color().setRGB(0.4, 0.3, 0.2, THREE.SRGBColorSpace);
+  const canopyA = new THREE.Color().setRGB(0.22, 0.4, 0.17, THREE.SRGBColorSpace);
+  const canopyB = new THREE.Color().setRGB(0.27, 0.46, 0.2, THREE.SRGBColorSpace);
+  const canopyC = new THREE.Color().setRGB(0.19, 0.35, 0.15, THREE.SRGBColorSpace);
 
   // Trunk (indexed) and canopy (PolyhedronGeometry is non-indexed): normalize
-  // both to non-indexed or mergeGeometries returns null.
-  const trunkGeo = new THREE.CylinderGeometry(0.25, 0.4, 3.2, 5);
-  trunkGeo.translate(0, 1.6, 0);
+  // both to non-indexed with identical attributes or mergeGeometries returns null.
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.38, 3.0, 6);
+  trunkGeo.translate(0, 1.5, 0);
+  trunkGeo.deleteAttribute('uv');
+  paintGeometry(trunkGeo, trunkColor);
   geos.push(toNonIndexedSafe(trunkGeo));
 
-  // Canopy
-  const canopyGeo = new THREE.IcosahedronGeometry(2.8, 1);
-  canopyGeo.translate(0, 5.2, 0);
-  geos.push(toNonIndexedSafe(canopyGeo));
+  // Clustered canopy blobs
+  const blobs = [
+    { r: 2.3, x: 0, y: 4.6, z: 0, color: canopyA },
+    { r: 1.7, x: 1.4, y: 4.0, z: 0.7, color: canopyB },
+    { r: 1.6, x: -1.3, y: 4.2, z: -0.7, color: canopyC },
+    { r: 1.4, x: 0.2, y: 5.9, z: -0.4, color: canopyB }
+  ];
+  for (const b of blobs) {
+    const g = new THREE.IcosahedronGeometry(b.r, 1);
+    g.deleteAttribute('uv');
+    g.translate(b.x, b.y, b.z);
+    paintGeometry(g, b.color);
+    geos.push(toNonIndexedSafe(g));
+  }
 
   return mergeGeometries(geos, false);
 }

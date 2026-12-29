@@ -117,110 +117,365 @@ export function getTerrainElevation(x, y) {
 }
 
 /**
- * Procedural façade texture generator with realistic Mediterranean stucco,
- * window frames with shutters, wrought-iron balconies, and ground floor arcades.
+ * Facade variants: Málaga stucco, ochre, brick and modern concrete/glass.
+ * All variants share the same layout (ground floor band bottom 33% + two
+ * upper floors) so the shader UV remapping works uniformly.
  */
-export function createFacadeTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-
-  // Light neutral stucco base — per-building tint is applied via vertex colors
-  ctx.fillStyle = '#fbf8f2';
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Subtle plaster noise / weathering
-  for (let i = 0; i < 350; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const s = Math.random() * 2 + 0.5;
-    ctx.fillStyle = `rgba(180, 170, 155, ${Math.random() * 0.08})`;
-    ctx.fillRect(x, y, s, s);
+const FACADE_VARIANTS = [
+  {
+    // Andalusian whitewashed stucco with dark green shutters and balconies
+    wall: '#fbf8f2', wallNoise: [180, 170, 155], wallRough: 215,
+    shutter: '#2b4036', frame: '#e8e2d6', mullion: '#e8e2d6',
+    glass: ['#87a6b8', '#3d5266', '#1e2b36'],
+    ground: '#c9bda9', groundRough: 170, stoneLines: true,
+    balcony: true, modern: false, litChance: 0.34
+  },
+  {
+    // Ochre / warm Andalusian plaster with white frames and shutters
+    wall: '#efd7a4', wallNoise: [190, 150, 95], wallRough: 220,
+    shutter: '#f2ede1', frame: '#f7f2e6', mullion: '#f7f2e6',
+    glass: ['#9bb7c6', '#46586a', '#24303c'],
+    ground: '#b9a88c', groundRough: 175, stoneLines: true,
+    balcony: true, modern: false, litChance: 0.34
+  },
+  {
+    // Brick facade with pale mortar and cream frames
+    wall: '#b5654a', wallNoise: [140, 80, 60], wallRough: 235, brick: true,
+    shutter: '#e9dfc9', frame: '#efe8d8', mullion: '#efe8d8',
+    glass: ['#8ba9ba', '#3f5264', '#1f2b36'],
+    ground: '#8d7f6e', groundRough: 190, stoneLines: true,
+    balcony: true, modern: false, litChance: 0.32
+  },
+  {
+    // Modern concrete block with large glazing bands
+    wall: '#dcdad3', wallNoise: [170, 168, 160], wallRough: 190,
+    shutter: null, frame: '#9aa0a4', mullion: '#8f959a',
+    glass: ['#9fc2d6', '#4a6d86', '#22384a'],
+    ground: '#9a9a94', groundRough: 150, stoneLines: false,
+    balcony: false, modern: true, litChance: 0.42
   }
+];
 
-  // Floor height bands (3m per floor -> 85px per floor in 256px texture = ~3 floors)
-  const floorHeight = 85;
+function seededRandom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
 
-  // Draw windows on upper floors (Floor 1 and Floor 2)
-  for (let f = 1; f <= 2; f++) {
-    const yBase = 256 - (f * floorHeight);
+/**
+ * Convert a grayscale height canvas to a tangent-space normal map texture.
+ */
+function heightCanvasToNormalTexture(heightCanvas, strength = 2.0) {
+  const size = heightCanvas.width;
+  const hctx = heightCanvas.getContext('2d');
+  const hdata = hctx.getImageData(0, 0, size, size).data;
 
-    // Balcony floor (Floor 1) gets wrought iron railing
-    if (f === 1) {
-      // Continuous balcony railing
-      ctx.fillStyle = '#1a1a1a';
-      ctx.fillRect(0, yBase + 12, 256, 4); // top rail
-      ctx.fillRect(0, yBase + 40, 256, 3); // bottom rail
-      for (let bx = 5; bx < 256; bx += 16) {
-        ctx.fillRect(bx, yBase + 16, 2, 24); // vertical bars
-      }
+  const out = document.createElement('canvas');
+  out.width = size;
+  out.height = size;
+  const octx = out.getContext('2d');
+  const img = octx.createImageData(size, size);
+
+  const heightAt = (x, y) => {
+    const cx = ((x % size) + size) % size;
+    const cy = ((y % size) + size) % size;
+    return hdata[(cy * size + cx) * 4] / 255;
+  };
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const hL = heightAt(x - 1, y), hR = heightAt(x + 1, y);
+      const hU = heightAt(x, y - 1), hD = heightAt(x, y + 1);
+      const nx = (hL - hR) * strength;
+      const ny = (hU - hD) * strength;
+      const nz = 1.0;
+      const len = Math.hypot(nx, ny, nz);
+      const o = (y * size + x) * 4;
+      img.data[o] = (nx / len * 0.5 + 0.5) * 255;
+      img.data[o + 1] = (ny / len * 0.5 + 0.5) * 255;
+      img.data[o + 2] = (nz / len * 0.5 + 0.5) * 255;
+      img.data[o + 3] = 255;
     }
-
-    // Windows across the facade
-    for (let wx = 16; wx < 240; wx += 56) {
-      const winW = 28;
-      const winH = 44;
-      const winY = yBase + 18;
-
-      // Window recess / frame
-      ctx.fillStyle = '#3b3a36';
-      ctx.fillRect(wx - 2, winY - 2, winW + 4, winH + 4);
-
-      // Glass panes with sky reflection gradient
-      const grad = ctx.createLinearGradient(wx, winY, wx, winY + winH);
-      grad.addColorStop(0, '#87a6b8');
-      grad.addColorStop(0.5, '#3d5266');
-      grad.addColorStop(1, '#1e2b36');
-      ctx.fillStyle = grad;
-      ctx.fillRect(wx, winY, winW, winH);
-
-      // Window cross mullions
-      ctx.fillStyle = '#e8e2d6';
-      ctx.fillRect(wx + winW / 2 - 1, winY, 2, winH);
-      ctx.fillRect(wx, winY + winH / 2 - 1, winW, 2);
-
-      // Shutters (Verde Botella / Deep Green or White)
-      ctx.fillStyle = f === 1 ? '#2b4036' : '#d8d2c5';
-      ctx.fillRect(wx - 10, winY, 8, winH);
-      ctx.fillRect(wx + winW + 2, winY, 8, winH);
-    }
   }
+  octx.putImageData(img, 0, 0);
 
-  // Ground floor (Floor 0): stone cladding, arched doorways and shopfronts
-  const groundY = 256 - floorHeight;
-  ctx.fillStyle = '#c9bda9';
-  ctx.fillRect(0, groundY, 256, floorHeight);
+  const texture = new THREE.CanvasTexture(out);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
 
-  // Stone horizontal lines
-  ctx.strokeStyle = 'rgba(120, 110, 95, 0.3)';
-  ctx.lineWidth = 1;
-  for (let sy = groundY + 10; sy < 256; sy += 12) {
-    ctx.beginPath();
-    ctx.moveTo(0, sy);
-    ctx.lineTo(256, sy);
-    ctx.stroke();
-  }
-
-  // Arched commercial entrance / portal
-  ctx.fillStyle = '#2a2622';
-  ctx.beginPath();
-  ctx.moveTo(90, 256);
-  ctx.lineTo(90, groundY + 45);
-  ctx.quadraticCurveTo(128, groundY + 10, 166, groundY + 45);
-  ctx.lineTo(166, 256);
-  ctx.closePath();
-  ctx.fill();
-
-  // Door wood grain
-  ctx.fillStyle = '#4a3524';
-  ctx.fillRect(96, groundY + 48, 64, 208 - groundY - 48);
-
+function makeRepeatTexture(canvas, srgb = false) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
+  if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+/**
+ * Generate the full facade texture set for a variant:
+ *  - map          color/albedo (stucco, windows, shutters, ground floor)
+ *  - normalMap    recessed windows, frames, shutters, balconies, stone lines
+ *  - roughnessMap matte stucco vs glossy glass
+ *  - emissiveMap  randomly lit windows for night/dusk
+ */
+export function createFacadeTextureSet(variantId = 0) {
+  const size = 256;
+  const floorHeight = 85;
+  const v = FACADE_VARIANTS[variantId] || FACADE_VARIANTS[0];
+  const rand = seededRandom(1000 + variantId * 77);
+
+  const mk = () => {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    return c;
+  };
+  const cColor = mk(), cHeight = mk(), cRough = mk(), cEmissive = mk();
+  const ctx = cColor.getContext('2d');
+  const hctx = cHeight.getContext('2d');
+  const rctx = cRough.getContext('2d');
+  const ectx = cEmissive.getContext('2d');
+
+  // --- Base fills ---
+  ctx.fillStyle = v.wall;
+  ctx.fillRect(0, 0, size, size);
+  hctx.fillStyle = '#808080';
+  hctx.fillRect(0, 0, size, size);
+  rctx.fillStyle = `rgb(${v.wallRough},${v.wallRough},${v.wallRough})`;
+  rctx.fillRect(0, 0, size, size);
+  ectx.fillStyle = '#000000';
+  ectx.fillRect(0, 0, size, size);
+
+  // Plaster / brick grain
+  if (v.brick) {
+    ctx.fillStyle = 'rgba(216, 196, 176, 0.55)';
+    rctx.fillStyle = 'rgb(205,205,205)';
+    for (let y = 0; y < size; y += 6) {
+      ctx.fillRect(0, y, size, 1.2);
+      rctx.fillRect(0, y, size, 1.2);
+      hctx.fillStyle = '#9a9a9a';
+      hctx.fillRect(0, y, size, 1.5);
+      const off = ((y / 6) % 2) * 8;
+      for (let x = off; x < size; x += 16) {
+        ctx.fillRect(x, y, 1.2, 6);
+        rctx.fillRect(x, y, 1.2, 6);
+        hctx.fillRect(x, y, 1.5, 6);
+      }
+    }
+  } else {
+    const [nr, ng, nb] = v.wallNoise;
+    for (let i = 0; i < 500; i++) {
+      const x = rand() * size, y = rand() * size;
+      const s = 1 + rand() * 2.5;
+      ctx.fillStyle = `rgba(${nr},${ng},${nb},${0.05 + rand() * 0.07})`;
+      ctx.fillRect(x, y, s, s);
+      const g = 112 + Math.floor(rand() * 28);
+      hctx.fillStyle = `rgb(${g},${g},${g})`;
+      hctx.fillRect(x, y, s, s);
+      const rr = Math.max(0, Math.min(255, v.wallRough - 20 + Math.floor(rand() * 40)));
+      rctx.fillStyle = `rgb(${rr},${rr},${rr})`;
+      rctx.fillRect(x, y, s, s);
+    }
+  }
+
+  // --- Window layout ---
+  const windows = [];
+  for (let f = 1; f <= 2; f++) {
+    const yBase = size - f * floorHeight;
+    if (v.modern) {
+      for (const wx of [10, 136]) windows.push({ f, x: wx, y: yBase + 16, w: 110, h: 52 });
+    } else {
+      for (let wx = 16; wx < 240; wx += 56) windows.push({ f, x: wx, y: yBase + 18, w: 28, h: 44 });
+    }
+  }
+
+  for (const w of windows) {
+    const { x, y, w: ww, h: wh, f } = w;
+
+    // Color: frame + glass + mullions + shutters
+    ctx.fillStyle = v.frame;
+    ctx.fillRect(x - (v.modern ? 2 : 2), y - 2, ww + 4, wh + 4);
+    const grad = ctx.createLinearGradient(x, y, x, y + wh);
+    grad.addColorStop(0, v.glass[0]);
+    grad.addColorStop(0.5, v.glass[1]);
+    grad.addColorStop(1, v.glass[2]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, ww, wh);
+    ctx.fillStyle = v.mullion;
+    if (v.modern) {
+      ctx.fillRect(x + ww / 2 - 1, y, 2, wh);
+      if (ww > 80) ctx.fillRect(x + ww / 4 - 1, y, 2, wh), ctx.fillRect(x + (3 * ww) / 4 - 1, y, 2, wh);
+    } else {
+      ctx.fillRect(x + ww / 2 - 1, y, 2, wh);
+      ctx.fillRect(x, y + wh / 2 - 1, ww, 2);
+    }
+    if (v.shutter) {
+      ctx.fillStyle = v.shutter;
+      ctx.fillRect(x - 10, y, 8, wh);
+      ctx.fillRect(x + ww + 2, y, 8, wh);
+    }
+
+    // Height: raised frame, recessed glass, mullions, shutters
+    hctx.fillStyle = '#b0b0b0';
+    hctx.fillRect(x - 3, y - 3, ww + 6, wh + 6);
+    hctx.fillStyle = '#3a3a3a';
+    hctx.fillRect(x, y, ww, wh);
+    hctx.fillStyle = '#a0a0a0';
+    if (v.modern) {
+      hctx.fillRect(x + ww / 2 - 1, y, 2, wh);
+    } else {
+      hctx.fillRect(x + ww / 2 - 1, y, 2, wh);
+      hctx.fillRect(x, y + wh / 2 - 1, ww, 2);
+    }
+    if (v.shutter) {
+      hctx.fillStyle = '#9a9a9a';
+      hctx.fillRect(x - 10, y, 8, wh);
+      hctx.fillRect(x + ww + 2, y, 8, wh);
+    }
+
+    // Roughness: glossy glass, mid frames/shutters
+    rctx.fillStyle = 'rgb(30,30,30)';
+    rctx.fillRect(x, y, ww, wh);
+    rctx.fillStyle = 'rgb(140,140,140)';
+    if (v.modern) {
+      rctx.fillRect(x + ww / 2 - 1, y, 2, wh);
+    } else {
+      rctx.fillRect(x + ww / 2 - 1, y, 2, wh);
+      rctx.fillRect(x, y + wh / 2 - 1, ww, 2);
+    }
+    if (v.shutter) {
+      rctx.fillStyle = 'rgb(150,150,150)';
+      rctx.fillRect(x - 10, y, 8, wh);
+      rctx.fillRect(x + ww + 2, y, 8, wh);
+    }
+
+    // Emissive: randomly lit windows (warm interior light)
+    if (rand() < v.litChance) {
+      const bright = 0.55 + rand() * 0.45;
+      const r = Math.round(255 * bright);
+      const g = Math.round((180 + rand() * 40) * bright);
+      const b = Math.round((95 + rand() * 35) * bright);
+      ectx.fillStyle = `rgb(${r},${g},${b})`;
+      ectx.fillRect(x, y, ww, wh);
+      // mullion / frame stays dark
+      ectx.fillStyle = '#000000';
+      if (v.modern) {
+        ectx.fillRect(x + ww / 2 - 1, y, 2, wh);
+      } else {
+        ectx.fillRect(x + ww / 2 - 1, y, 2, wh);
+        ectx.fillRect(x, y + wh / 2 - 1, ww, 2);
+      }
+      if (v.shutter) {
+        ectx.fillRect(x - 10, y, 8, wh);
+        ectx.fillRect(x + ww + 2, y, 8, wh);
+      }
+    }
+
+    // Balcony railing on floor 1
+    if (v.balcony && f === 1) {
+      const yBase = size - f * floorHeight;
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fillRect(0, yBase + 12, size, 4);
+      ctx.fillRect(0, yBase + 40, size, 3);
+      for (let bx = 5; bx < size; bx += 16) {
+        ctx.fillStyle = '#1a1a1a';
+        ctx.fillRect(bx, yBase + 16, 2, 24);
+        hctx.fillStyle = '#c8c8c8';
+        hctx.fillRect(bx, yBase + 16, 2, 24);
+      }
+      hctx.fillStyle = '#c8c8c8';
+      hctx.fillRect(0, yBase + 12, size, 4);
+      hctx.fillRect(0, yBase + 40, size, 3);
+      rctx.fillStyle = 'rgb(90,90,90)';
+      rctx.fillRect(0, yBase + 12, size, 4);
+      rctx.fillRect(0, yBase + 40, size, 3);
+    }
+  }
+
+  // --- Ground floor ---
+  const groundY = size - floorHeight;
+  ctx.fillStyle = v.ground;
+  ctx.fillRect(0, groundY, size, floorHeight);
+  hctx.fillStyle = '#8c8c8c';
+  hctx.fillRect(0, groundY, size, floorHeight);
+  rctx.fillStyle = `rgb(${v.groundRough},${v.groundRough},${v.groundRough})`;
+  rctx.fillRect(0, groundY, size, floorHeight);
+
+  if (v.stoneLines) {
+    for (let sy = groundY + 10; sy < size; sy += 12) {
+      ctx.strokeStyle = 'rgba(120, 110, 95, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, sy);
+      ctx.lineTo(size, sy);
+      ctx.stroke();
+      hctx.fillStyle = '#6e6e6e';
+      hctx.fillRect(0, sy, size, 1.5);
+    }
+  }
+
+  // Shopfront / doorway glass
+  const shopLit = rand() < 0.6;
+  const shopR = Math.round(255 * (0.5 + rand() * 0.4));
+  const shopG = Math.round(190 * (0.5 + rand() * 0.4));
+  const shopB = Math.round(110 * (0.5 + rand() * 0.4));
+  if (v.modern) {
+    // Wide glazed shopfront band
+    ctx.fillStyle = '#26343e';
+    ctx.fillRect(12, groundY + 24, size - 24, floorHeight - 34);
+    ctx.fillStyle = '#7d878d';
+    for (let mx = 12; mx < size - 12; mx += 58) ctx.fillRect(mx, groundY + 24, 3, floorHeight - 34);
+    hctx.fillStyle = '#303030';
+    hctx.fillRect(12, groundY + 24, size - 24, floorHeight - 34);
+    rctx.fillStyle = 'rgb(35,35,35)';
+    rctx.fillRect(12, groundY + 24, size - 24, floorHeight - 34);
+    if (shopLit) {
+      ectx.fillStyle = `rgb(${shopR},${shopG},${shopB})`;
+      ectx.fillRect(12, groundY + 24, size - 24, floorHeight - 34);
+      ectx.fillStyle = '#000000';
+      for (let mx = 12; mx < size - 12; mx += 58) ectx.fillRect(mx, groundY + 24, 3, floorHeight - 34);
+    }
+  } else {
+    // Arched doorway / shopfront
+    ctx.fillStyle = '#2a2622';
+    ctx.beginPath();
+    ctx.moveTo(90, size);
+    ctx.lineTo(90, groundY + 45);
+    ctx.quadraticCurveTo(128, groundY + 10, 166, groundY + 45);
+    ctx.lineTo(166, size);
+    ctx.closePath();
+    ctx.fill();
+    hctx.fillStyle = '#303030';
+    hctx.beginPath();
+    hctx.moveTo(90, size);
+    hctx.lineTo(90, groundY + 45);
+    hctx.quadraticCurveTo(128, groundY + 10, 166, groundY + 45);
+    hctx.lineTo(166, size);
+    hctx.closePath();
+    hctx.fill();
+    rctx.fillStyle = 'rgb(45,45,45)';
+    rctx.fillRect(96, groundY + 48, 64, size - groundY - 48);
+    ctx.fillStyle = '#4a3524';
+    ctx.fillRect(96, groundY + 48, 64, size - groundY - 48);
+    if (shopLit) {
+      ectx.fillStyle = `rgb(${shopR},${shopG},${shopB})`;
+      ectx.fillRect(96, groundY + 50, 64, size - groundY - 52);
+      ectx.fillStyle = '#000000';
+      ectx.fillRect(126, groundY + 50, 3, size - groundY - 52);
+    }
+  }
+
+  const normalTex = heightCanvasToNormalTexture(cHeight, 2.4);
+  return {
+    map: makeRepeatTexture(cColor, true),
+    normalMap: normalTex,
+    roughnessMap: makeRepeatTexture(cRough, false),
+    emissiveMap: makeRepeatTexture(cEmissive, true)
+  };
 }
 
 /**
