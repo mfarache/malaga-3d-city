@@ -299,6 +299,51 @@ before moving on. Commit after each milestone (one commit per phase works well).
 
 ## Phase 3 — Street-level detail (close-up wow)
 
+### 3.1a Landmarks: suppress the generic block, build the real model
+- **Do — suppress the footprint:** the buildings dataset contains a large
+  footprint for every monument. If you extrude it, a giant box buries your
+  detailed landmark model (the cathedral turned into a 7,400 m² glass block!).
+  Pass the landmark list into `buildCityBuildings(buildingsData, landmarks)`
+  and skip footprints whose `area > minArea` and whose centroid is within `r`
+  of a landmark (`cathedral: r 55 / area 2500`, `alcazaba: 45/1200`,
+  `gibralfaro: 50/800`, `la_farola: 18/150`, `roman_theatre: 30/400`).
+- **Do — variant priority:** test the historic core **before** the height
+  checks (`if (inHistoricCore) variant = stucco/ochre/brick; else if
+  (height >= 34) curtain tower; …`) so tall old buildings (churches, palaces)
+  never get the glass curtain-wall facade. Centre the core on the real old
+  town (e.g. `hypot(x + 50, z + 80) < 520`), not a guessed point.
+- **Do — real dimensions & orientation:** model the landmark at its true size
+  (Málaga cathedral: ~95 m long, ~50 m wide with chapels, nave ~36 m, towers
+  ~84 m + dome and ~98 m "La Manquita"), orient the nave axis from the main
+  facade (faces the plaza) to the apse (compute from known coordinates:
+  facade SW → apse NE ≈ `rotation.y = 0.68`), and place at
+  `projectToLocal(lon, lat)` with `getTerrainElevation`.
+- **Do — architecture vocabulary:** ashlar walls, side aisles with lean-to
+  tiled roofs, buttresses + pinnacles (4-sided `ConeGeometry` rotated 45°),
+  clerestory & aisle windows (stone frame box + dark reflective glass box),
+  gabled nave roof + ridge cap, transept arms with gables & oculus windows,
+  octagonal apse with conical roof, two flanking towers (shaft with corner
+  pilasters, cornice bands, slit windows, belfry stage with arched openings,
+  corner pinnacles, dome + lantern + gold cross or unfinished cap), facade
+  with pilasters, string courses, pointed portal (extruded triangle arch),
+  rose window (glass cylinder + torus rings + 12 spoke boxes), pediment with
+  cross, balustrades, gold gable crosses. Merge all boxes/cones/cylinders per
+  material (keep non-indexed `ExtrudeGeometry` shapes as separate meshes).
+- **Do — textures via triplanar:** merged `BoxGeometry` faces have 0..1 UVs
+  that stretch per box size. Patch the stone/roof materials with
+  `onBeforeCompile`: `#include <map_fragment>` replaced by a triplanar sample
+  in world space (`vTriPos = (modelMatrix * vec4(position,1)).xyz`,
+  weights `pow(abs(normal), 4)`), canvas ashlar texture (courses + staggered
+  joints + stains) at scale ~0.1, tile texture at ~0.22. Keeps block/tile
+  scale consistent on every face.
+- **Do — night windows:** put the landmark's glass material on
+  `landmarksGroup.userData.glassMat` and drive `emissiveIntensity` from the
+  night preset in `applyAuxLighting` (warm stained-glass glow at night).
+- **Plain words:** the monument becomes a real building — stone blocks,
+  tiled roofs, towers, rose window, glowing windows — instead of a grey box.
+- **Gotcha:** fix the tour camera targets to the landmarks' real local
+  coordinates; a stale target can point 700 m away and never show the model.
+
 ### 3.1 Roofs: PCA gables, recessed flat roofs, clutter & props
 - **Do — gabled roofs (low-rise):** find the ridge with **PCA** on the
   footprint (principal axis = longest extent), ridge from `umin+inset` to
@@ -712,6 +757,10 @@ Rules of thumb:
 - [ ] Headlights/taillights/blobs on mixed vehicle lengths: scale the instanced geometry's X/Z by `len/4.24` and `width/1.74` so they sit at the bumper.
 - [ ] Park hedges: `DoubleSide` + per-quad vertex colours (winding varies with polygon orientation).
 - [ ] Grass vertex tint noise: only polygon corner vertices exist on big `ShapeGeometry` parks → smooth sin/cos noise (not random per vertex) so it interpolates into gradients.
+- [ ] Landmark footprints in the buildings dataset must be suppressed, or a giant extruded block buries the detailed landmark model.
+- [ ] Facade variant: check the historic core BEFORE building height, or tall churches/palaces become glass curtain-wall towers.
+- [ ] Merged landmark boxes have 0..1 UVs per face → use a triplanar `map_fragment` patch for stone/tile textures, not `material.map`.
+- [ ] Tour camera targets: always verify against real landmark local coordinates.
 
 ---
 

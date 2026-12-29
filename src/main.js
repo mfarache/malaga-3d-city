@@ -140,7 +140,7 @@ async function init() {
 
   // 4. Build City Buildings (12,130 footprints, LiDAR heights, chunked tiles)
   setProgress(55, 'Compilando 12,130 edificios y tejados de teja árabe...');
-  const cityResult = buildCityBuildings(buildingsData);
+  const cityResult = buildCityBuildings(buildingsData, landmarks);
   cityResult.wallsMeshes.forEach(m => scene.add(m));
   cityResult.roofsMeshes.forEach(m => scene.add(m));
   cityResult.flatRoofMeshes.forEach(m => scene.add(m));
@@ -295,6 +295,9 @@ async function init() {
     }
     if (parkGround.parkLampMat) {
       parkGround.parkLampMat.emissiveIntensity = Math.min(1, em * 1.3) * 2.0;
+    }
+    if (landmarksGroup.userData?.glassMat) {
+      landmarksGroup.userData.glassMat.emissiveIntensity = Math.min(1, em * 1.2) * 0.9;
     }
     if (traffic) {
       const k = Math.min(1, em * 1.5);

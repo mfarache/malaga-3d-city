@@ -941,7 +941,7 @@ export function buildSea(scene, sunDirection = new THREE.Vector3(0.5, 0.6, -0.5)
  * Merges thousands of building footprints into clean BufferGeometry with UV-mapped
  * procedural stucco facades and terracotta tiled gabled roofs.
  */
-export function buildCityBuildings(buildingsData) {
+export function buildCityBuildings(buildingsData, landmarksList = []) {
   const FACADE_VARIANT_COUNT = 6;
   const facadeSets = [];
   for (let i = 0; i < FACADE_VARIANT_COUNT; i++) facadeSets.push(createFacadeTextureSet(i));
@@ -1297,6 +1297,23 @@ export function buildCityBuildings(buildingsData) {
   const buildings = buildingsData.buildings || [];
   console.log(`Compiling ${buildings.length} building footprints into 3D meshes...`);
 
+  // Footprints that belong to modeled landmarks (Cathedral, Alcazaba, …) are
+  // skipped here — the detailed procedural landmark model replaces them.
+  const LANDMARK_SUPPRESS = {
+    cathedral: { r: 55, minArea: 2500 },
+    alcazaba: { r: 45, minArea: 1200 },
+    gibralfaro: { r: 50, minArea: 800 },
+    la_farola: { r: 18, minArea: 150 },
+    roman_theatre: { r: 30, minArea: 400 }
+  };
+  const suppressZones = [];
+  for (const lm of landmarksList || []) {
+    const z = LANDMARK_SUPPRESS[lm.id];
+    if (!z) continue;
+    const [lx, lz] = projectToLocal(lm.lon, lm.lat);
+    suppressZones.push({ x: lx, z: lz, r: z.r, minArea: z.minArea });
+  }
+
   for (let i = 0; i < buildings.length; i++) {
     const b = buildings[i];
     const ring = b.ring;
@@ -1311,6 +1328,9 @@ export function buildCityBuildings(buildingsData) {
     const centroid = new THREE.Vector2();
     points2D.forEach(p => centroid.add(p));
     centroid.divideScalar(points2D.length);
+
+    // Suppress generic extrusion under modeled landmarks
+    if (suppressZones.some(s => area > s.minArea && Math.hypot(centroid.x - s.x, centroid.y - s.z) < s.r)) continue;
 
     // Determine base terrain elevation at building center
     const groundElev = getTerrainElevation(centroid.x, centroid.y);
@@ -1423,13 +1443,14 @@ export function buildCityBuildings(buildingsData) {
     const tileKey = `${Math.floor(centroid.x / TILE_SIZE)},${Math.floor(centroid.y / TILE_SIZE)}`;
 
     // Facade variant: whitewash / ochre / brick / modern concrete / glass
-    // curtain-wall tower / industrial brick
-    const inHistoricCore = Math.hypot(centroid.x + 500, centroid.y - 50) < 420;
+    // curtain-wall tower / industrial brick. Historic core is checked first so
+    // tall old buildings (churches, palaces) never become glass towers.
+    const inHistoricCore = Math.hypot(centroid.x + 50, centroid.y + 80) < 520;
     const vRand = hash01(b.id * 3.31);
     let variant;
-    if (height >= 34 && vRand < 0.55) variant = 4;
+    if (inHistoricCore) variant = vRand < 0.55 ? 0 : (vRand < 0.85 ? 1 : 2);
+    else if (height >= 34 && vRand < 0.55) variant = 4;
     else if (height >= 24) variant = vRand < 0.25 ? 4 : 3;
-    else if (inHistoricCore) variant = vRand < 0.55 ? 0 : (vRand < 0.85 ? 1 : 2);
     else if (vRand < 0.34) variant = 0;
     else if (vRand < 0.56) variant = 1;
     else if (vRand < 0.74) variant = 2;
@@ -2720,7 +2741,7 @@ export function buildLandmarks(scene, landmarksList) {
     landmarksGroup.add(castleGroup);
   }
 
-  // --- 4. Cathedral: towers, nave + tiled roof, buttresses, rose window ------
+  // --- 4. Cathedral of Málaga (La Manquita) — detailed Gothic-Renaissance model ---
   const cathedral = landmarksList.find(l => l.id === 'cathedral');
   if (cathedral) {
     const [cx, cy] = projectToLocal(cathedral.lon, cathedral.lat);
@@ -2728,118 +2749,406 @@ export function buildLandmarks(scene, landmarksList) {
 
     const cathGroup = new THREE.Group();
     cathGroup.position.set(cx, elev, cy);
+    // Nave axis runs SW (main facade, Plaza del Obispo) → NE (apse)
+    cathGroup.rotation.y = 0.68;
 
-    // North Tower (completed, ~75 m) with belfry openings, cornices, dome
-    const tower1 = new THREE.Mesh(new THREE.BoxGeometry(10, 75, 10), stoneMat);
-    tower1.position.set(-14, 37.5, 0);
-    tower1.castShadow = true;
-    cathGroup.add(tower1);
-    // cornice bands
-    for (const y of [52, 66, 73]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.9, 11.4), darkStoneMat);
-      band.position.set(-14, y, 0);
-      cathGroup.add(band);
-    }
-    // belfry openings on 4 sides
-    const belfry1 = [];
-    for (const [ox, oz, w, d] of [[0, 5.05, 3.4, 0.3], [0, -5.05, 3.4, 0.3], [5.05, 0, 0.3, 3.4], [-5.05, 0, 0.3, 3.4]]) {
-      pushBox(belfry1, w, 6.5, d, -14 + ox, 59, oz);
-    }
-    const belfryMesh1 = mergedBoxes(belfry1, openingMat, false);
-    if (belfryMesh1) cathGroup.add(belfryMesh1);
-    // dome + lantern
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(4.4, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), roofMat);
-    dome.position.set(-14, 75, 0);
-    dome.castShadow = true;
-    cathGroup.add(dome);
-    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 3.2, 8), stoneMat);
-    lantern.position.set(-14, 75 + 4.4 + 1.4, 0);
-    cathGroup.add(lantern);
+    const cathStone = new THREE.MeshStandardMaterial({ color: 0xcbb896, roughness: 0.88 });
+    const cathStoneMid = new THREE.MeshStandardMaterial({ color: 0xb5a07c, roughness: 0.9 });
+    const cathStoneDark = new THREE.MeshStandardMaterial({ color: 0x8d7a5c, roughness: 0.92 });
+    const cathGlass = new THREE.MeshStandardMaterial({
+      color: 0x1b2a33,
+      roughness: 0.22,
+      metalness: 0.55,
+      envMapIntensity: 1.1,
+      emissive: 0xffb45a,
+      emissiveIntensity: 0
+    });
+    const cathRoof = new THREE.MeshStandardMaterial({ color: 0xa85a3a, roughness: 0.82 });
+    const cathGold = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 });
+    landmarksGroup.userData.glassMat = cathGlass;
 
-    // South Tower ("La Manquita", unfinished, ~40 m) with open belfry + pinnacles
-    const tower2 = new THREE.Mesh(new THREE.BoxGeometry(10, 40, 10), stoneMat);
-    tower2.position.set(14, 20, 0);
-    tower2.castShadow = true;
-    cathGroup.add(tower2);
-    for (const y of [30, 39]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.9, 11.4), darkStoneMat);
-      band.position.set(14, y, 0);
-      cathGroup.add(band);
-    }
-    const belfry2 = [];
-    for (const [ox, oz, w, d] of [[0, 5.05, 3.4, 0.3], [0, -5.05, 3.4, 0.3], [5.05, 0, 0.3, 3.4], [-5.05, 0, 0.3, 3.4]]) {
-      pushBox(belfry2, w, 6, d, 14 + ox, 35, oz);
-    }
-    const belfryMesh2 = mergedBoxes(belfry2, openingMat, false);
-    if (belfryMesh2) cathGroup.add(belfryMesh2);
-    const pinnacleGeos = [];
-    for (const [px, pz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
-      pushBox(pinnacleGeos, 1.3, 3.6, 1.3, 14 + px, 41.8, pz);
-    }
-    const pinnacles = mergedBoxes(pinnacleGeos, darkStoneMat);
-    if (pinnacles) cathGroup.add(pinnacles);
+    // Procedural ashlar stone & roof-tile textures, applied with triplanar
+    // mapping so merged boxes get consistent block/tile scale on every face.
+    const makeCanvasTex = (draw) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      draw(c.getContext('2d'));
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      return t;
+    };
+    const stoneTex = makeCanvasTex((ctx) => {
+      let s = 4242;
+      const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+      ctx.fillStyle = '#e9e1d0';
+      ctx.fillRect(0, 0, 256, 256);
+      // ashlar courses: 8 rows, staggered vertical joints
+      for (let row = 0; row < 8; row++) {
+        const y = row * 32;
+        const off = (row % 2) * 32;
+        for (let x = -64; x < 256; x += 64) {
+          const v = 228 + Math.floor(r() * 22);
+          ctx.fillStyle = `rgb(${v},${v - 7},${v - 22})`;
+          ctx.fillRect(x + off + 1, y + 1, 62, 30);
+          // mortar joints
+          ctx.fillStyle = 'rgba(150,140,120,0.75)';
+          ctx.fillRect(x + off, y, 64, 2);
+          ctx.fillRect(x + off, y, 2, 32);
+        }
+      }
+      // subtle weathering blotches
+      for (let i = 0; i < 40; i++) {
+        const x = r() * 256, y = r() * 256, rad = 10 + r() * 30;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+        const dark = r() < 0.5;
+        g.addColorStop(0, dark ? 'rgba(120,105,85,0.16)' : 'rgba(255,250,235,0.14)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+    });
+    const tileTex = makeCanvasTex((ctx) => {
+      let s = 99;
+      const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+      ctx.fillStyle = '#f2e2d2';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 10) {
+        ctx.fillStyle = 'rgba(160,110,85,0.55)';
+        ctx.fillRect(0, y, 256, 2);
+        for (let x = 0; x < 256; x += 10) {
+          const v = 215 + Math.floor(r() * 35);
+          ctx.fillStyle = `rgba(${v},${v - 35},${v - 60},0.55)`;
+          ctx.fillRect(x, y + 2, 8, 8);
+        }
+      }
+    });
+    const patchTriplanar = (mat, tex, scale, key) => {
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uTriTex = { value: tex };
+        shader.uniforms.uTriScale = { value: scale };
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTriPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvTriNormal = normalize(mat3(modelMatrix) * normal);');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;\nuniform sampler2D uTriTex;\nuniform float uTriScale;')
+          .replace('#include <map_fragment>', `
+            {
+              vec3 bw = pow(abs(vTriNormal), vec3(4.0));
+              bw /= (bw.x + bw.y + bw.z);
+              vec3 wp = vTriPos * uTriScale;
+              vec3 triCol = texture2D(uTriTex, wp.zy).rgb * bw.x
+                          + texture2D(uTriTex, wp.xz).rgb * bw.y
+                          + texture2D(uTriTex, wp.xy).rgb * bw.z;
+              diffuseColor.rgb *= triCol;
+            }
+          `);
+      };
+      mat.customProgramCacheKey = () => key;
+    };
+    patchTriplanar(cathStone, stoneTex, 0.1, 'cath-stone-l');
+    patchTriplanar(cathStoneMid, stoneTex, 0.1, 'cath-stone-m');
+    patchTriplanar(cathStoneDark, stoneTex, 0.1, 'cath-stone-d');
+    patchTriplanar(cathRoof, tileTex, 0.22, 'cath-roof-tiles');
 
-    // Central nave + transept
-    const nave = new THREE.Mesh(new THREE.BoxGeometry(36, 32, 22), stoneMat);
-    nave.position.set(0, 16, 0);
-    nave.castShadow = true;
-    nave.receiveShadow = true;
-    cathGroup.add(nave);
+    const stoneL = [], stoneD = [], glassBoxes = [], doorBoxes = [], tileBoxes = [], goldBoxes = [];
+    const addMerged = (arr, mat, cast = true) => {
+      const m = mergedBoxes(arr, mat, cast);
+      if (m) cathGroup.add(m);
+    };
+    const pyramid = (arr, r, h, x, y, z) => {
+      const pin = new THREE.ConeGeometry(r, h, 4);
+      pin.rotateY(Math.PI / 4);
+      pin.translate(x, y, z);
+      arr.push(pin);
+    };
 
-    // Tiled gabled roof over the nave (ridge along x)
-    const naveRoof = gableRoofMesh(38, 24, 7.5, roofMat, 32);
-    cathGroup.add(naveRoof);
+    const FZ = -40;          // front facade plane
+    const NAVE_L = 78;
+    const NAVE_Z = -1;
+    const NAVE_H = 36;
+    const NAVE_W = 26;
 
-    // Buttresses along both long sides with pinnacles
-    const buttGeos = [];
-    const buttPinGeos = [];
-    for (let bx = -15; bx <= 15; bx += 5) {
-      for (const side of [-1, 1]) {
-        pushBox(buttGeos, 1.6, 26, 2.4, bx, 13, side * (11 + 1.2));
-        pushBox(buttPinGeos, 1.5, 4.5, 1.5, bx, 26 + 2.25, side * (11 + 1.2));
+    // ---- Plinth & entrance steps ----
+    pushBox(stoneL, 54, 1.4, 99, 0, 0.7, 4);
+    pushBox(stoneD, 34, 1.0, 5.5, 0, 0.5, FZ - 4.4);
+    pushBox(stoneD, 30, 0.7, 4.2, 0, 1.1, FZ - 3.8);
+
+    // ---- Main nave ----
+    pushBox(stoneL, NAVE_W, NAVE_H, NAVE_L, 0, NAVE_H / 2 + 1.4, NAVE_Z);
+    pushBox(stoneD, NAVE_W + 2, 1.5, NAVE_L + 1.5, 0, NAVE_H + 1.9, NAVE_Z);
+
+    // ---- Side aisles / chapels with lean-to tiled roofs & buttresses ----
+    for (const sx of [-1, 1]) {
+      pushBox(stoneL, 10, 22, NAVE_L - 4, sx * 18, 12.4, NAVE_Z);
+      pushBox(stoneD, 11.2, 1.1, NAVE_L - 3, sx * 18, 23.6, NAVE_Z);
+      const lean = new THREE.BoxGeometry(11.8, 0.7, NAVE_L - 2);
+      lean.rotateZ(sx * 0.34);
+      lean.translate(sx * 18, 25.6, NAVE_Z);
+      tileBoxes.push(lean);
+      for (let z = -34; z <= 32; z += 8.4) {
+        pushBox(stoneD, 2.2, 22, 2.0, sx * 23.1, 12.4, z);
+        pushBox(stoneD, 1.8, 2.4, 1.7, sx * 23.1, 24.2, z);
+        pyramid(stoneL, 1.1, 3.4, sx * 23.1, 27.1, z);
+      }
+      // aisle windows between the buttresses (stone frame + dark glass)
+      for (let z = -29.8; z <= 32; z += 8.4) {
+        pushBox(stoneD, 0.6, 10.0, 3.2, sx * 23.05, 14.5, z);
+        pushBox(glassBoxes, 0.32, 8.6, 2.1, sx * 23.3, 14.3, z);
+        pyramid(stoneD, 1.4, 2.0, sx * 23.05, 20.6, z);
       }
     }
-    // Corner buttresses
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      pushBox(buttGeos, 2.4, 28, 2.4, sx * 18, 14, sz * 11);
-    }
-    const buttMesh = mergedBoxes(buttGeos, darkStoneMat);
-    if (buttMesh) cathGroup.add(buttMesh);
-    const buttPinMesh = mergedBoxes(buttPinGeos, stoneMat);
-    if (buttPinMesh) cathGroup.add(buttPinMesh);
 
-    // Rose window on the south wall (z = +11)
-    const roseGlass = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.5, 24), openingMat);
-    roseGlass.rotation.x = Math.PI / 2;
-    roseGlass.position.set(0, 24, 11.2);
-    cathGroup.add(roseGlass);
-    const roseRing = new THREE.Mesh(new THREE.TorusGeometry(3.7, 0.45, 8, 28), darkStoneMat);
-    roseRing.position.set(0, 24, 11.35);
-    cathGroup.add(roseRing);
-    // Tracery spokes
-    const spokeGeos = [];
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      pushBox(spokeGeos, 0.25, 6.4, 0.2, 0, 0, 0);
-      const g = spokeGeos[spokeGeos.length - 1];
-      g.rotateZ(a);
-      g.translate(0, 24, 11.45);
+    // ---- Clerestory windows (tall dark glass + stone frames + pointed caps) ----
+    for (const sx of [-1, 1]) {
+      for (let z = -30; z <= 30; z += 8.4) {
+        pushBox(stoneD, 0.5, 10.4, 3.6, sx * 13.15, 30.2, z);
+        pushBox(glassBoxes, 0.35, 9.0, 2.4, sx * 13.4, 30.0, z);
+        pyramid(stoneD, 1.6, 2.2, sx * 13.15, 36.6, z);
+      }
     }
-    const spokes = mergedBoxes(spokeGeos, stoneMat, false);
-    if (spokes) cathGroup.add(spokes);
 
-    // South portal: arched doorway
-    const door = new THREE.Mesh(new THREE.BoxGeometry(5.2, 9, 0.5), openingMat);
-    door.position.set(0, 4.5, 11.2);
-    cathGroup.add(door);
-    const arch = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.5, 16, 1, false, 0, Math.PI), openingMat);
-    arch.rotation.x = Math.PI / 2;
-    arch.rotation.z = Math.PI;
-    arch.position.set(0, 9, 11.2);
-    cathGroup.add(arch);
-    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.8, 0.6), darkStoneMat);
-    doorFrame.position.set(0, 11.8, 11.3);
-    cathGroup.add(doorFrame);
+    // ---- Main nave gabled tiled roof (ridge along z) ----
+    const naveRoof = gableRoofMesh(NAVE_L + 2, NAVE_W + 2, 9.5, cathRoof, 0);
+    naveRoof.rotation.y = Math.PI / 2;
+    naveRoof.position.set(0, NAVE_H + 2.4, NAVE_Z);
+    cathGroup.add(naveRoof);
+
+    // ---- Transept arms with gabled roofs + oculus windows ----
+    for (const sx of [-1, 1]) {
+      pushBox(stoneL, 7, 31, 15, sx * 24, 16.4, 10);
+      pushBox(stoneD, 8.2, 1.3, 16.2, sx * 24, 32.4, 10);
+      const trRoof = gableRoofMesh(7.8, 16.5, 5.2, cathRoof, 0);
+      trRoof.position.set(sx * 24, 33.1, 10);
+      cathGroup.add(trRoof);
+      const oc = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.4, 20), cathGlass);
+      oc.rotation.z = Math.PI / 2;
+      oc.position.set(sx * 27.6, 24, 10);
+      cathGroup.add(oc);
+      const ocRing = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.4, 6, 24), cathStoneMid);
+      ocRing.rotation.y = Math.PI / 2;
+      ocRing.position.set(sx * 27.8, 24, 10);
+      cathGroup.add(ocRing);
+      for (const zz of [2.6, 17.4]) {
+        pushBox(stoneD, 1.9, 31, 1.9, sx * 27.4, 16.4, zz);
+        pyramid(stoneL, 1.2, 3.8, sx * 27.4, 33.9, zz);
+      }
+    }
+
+    // ---- Apse (octagonal chevet with conical tiled roof, buttresses & windows) ----
+    const apse = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 31, 8), cathStone);
+    apse.position.set(0, 16.9, 38);
+    apse.castShadow = true;
+    apse.receiveShadow = true;
+    cathGroup.add(apse);
+    const apseRoof = new THREE.Mesh(new THREE.ConeGeometry(17.2, 9, 8), cathRoof);
+    apseRoof.position.set(0, 37.5, 38);
+    apseRoof.castShadow = true;
+    cathGroup.add(apseRoof);
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI * 0.42 + (k / 4) * Math.PI * 0.84;
+      const bx = Math.sin(a) * 16.6, bz = 38 + Math.cos(a) * 16.6;
+      pushBox(stoneD, 1.8, 26, 1.8, bx, 14.4, bz, -a);
+      pyramid(stoneL, 1.1, 3.4, bx, 29.2, bz);
+      if (k < 4) {
+        const a2 = a + Math.PI * 0.105;
+        pushBox(glassBoxes, 2.2, 8.5, 0.5, Math.sin(a2) * 15.5, 22, 38 + Math.cos(a2) * 15.5, -a2);
+      }
+    }
+
+    // ---- Main facade (front wall + pediment + portal + rose window) ----
+    pushBox(stoneL, 34, 42, 2.8, 0, 22.4, FZ + 1.4);
+    pushBox(stoneD, 35.4, 1.4, 3.4, 0, 43.6, FZ + 1.4);
+    // pilasters + string courses on the facade
+    for (const px of [-16.2, -12.4, 12.4, 16.2]) {
+      pushBox(stoneD, 1.3, 41, 0.7, px, 21.8, FZ + 0.05);
+    }
+    for (const y of [13.5, 23.5, 38.5]) {
+      pushBox(stoneD, 34.4, 0.8, 0.6, 0, y, FZ + 0.05);
+    }
+    // balustrade along the facade top
+    for (let bx = -15.5; bx <= 15.5; bx += 2.2) {
+      pushBox(stoneD, 0.55, 1.3, 0.55, bx, 44.9, FZ + 0.2);
+    }
+    pushBox(stoneD, 34, 0.45, 0.7, 0, 45.7, FZ + 0.2);
+    {
+      const tri = new THREE.Shape();
+      tri.moveTo(-17, 0);
+      tri.lineTo(17, 0);
+      tri.lineTo(0, 8.4);
+      tri.closePath();
+      const pedGeo = new THREE.ExtrudeGeometry(tri, { depth: 2.6, bevelEnabled: false });
+      pedGeo.translate(0, 44.4, FZ + 0.1);
+      const pedMesh = new THREE.Mesh(pedGeo, cathStoneMid);
+      pedMesh.castShadow = true;
+      pedMesh.receiveShadow = true;
+      cathGroup.add(pedMesh);
+      pushBox(goldBoxes, 0.5, 4.2, 0.5, 0, 54.2, FZ + 1.4);
+      pushBox(goldBoxes, 2.2, 0.5, 0.5, 0, 55.0, FZ + 1.4);
+    }
+
+    // Portal: pointed doorway, stone archivolts, engaged columns, gable, niches
+    {
+      const portalZ = FZ + 0.05;
+      pushBox(doorBoxes, 7.4, 11.5, 0.5, 0, 7.2, portalZ);
+      const tri2 = new THREE.Shape();
+      tri2.moveTo(-3.7, 0);
+      tri2.lineTo(3.7, 0);
+      tri2.lineTo(0, 3.8);
+      tri2.closePath();
+      const g = new THREE.ExtrudeGeometry(tri2, { depth: 0.5, bevelEnabled: false });
+      g.translate(0, 12.95, portalZ - 0.25);
+      cathGroup.add(new THREE.Mesh(g, openingMat));
+      pushBox(stoneD, 10.6, 1.2, 1.0, 0, 13.4, portalZ);
+      for (const s of [-1, 1]) {
+        pushBox(stoneD, 1.3, 13.2, 1.0, s * 4.7, 7.0, portalZ);
+        pushBox(stoneD, 0.8, 13.2, 1.0, s * 5.7, 7.0, portalZ);
+        const col = new THREE.CylinderGeometry(0.5, 0.55, 12.4, 8);
+        col.translate(s * 6.8, 6.6, portalZ - 0.3);
+        stoneD.push(col);
+      }
+      const tg = new THREE.Shape();
+      tg.moveTo(-6.4, 0);
+      tg.lineTo(6.4, 0);
+      tg.lineTo(0, 3.6);
+      tg.closePath();
+      const tgGeo = new THREE.ExtrudeGeometry(tg, { depth: 0.9, bevelEnabled: false });
+      tgGeo.translate(0, 13.8, portalZ - 0.3);
+      cathGroup.add(new THREE.Mesh(tgGeo, cathStoneMid));
+      for (const sx of [-1, 1]) {
+        for (let k = 0; k < 3; k++) {
+          const nx = sx * (9.4 + k * 3.2);
+          pushBox(stoneD, 2.5, 5.4, 0.7, nx, 15.2, portalZ - 0.1);
+          pushBox(doorBoxes, 1.6, 4.0, 0.5, nx, 14.6, portalZ - 0.25);
+        }
+      }
+    }
+
+    // Rose window above the portal
+    {
+      const roseY = 30.5;
+      const rose = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.4, 0.5, 28), cathGlass);
+      rose.rotation.x = Math.PI / 2;
+      rose.position.set(0, roseY, FZ - 0.15);
+      cathGroup.add(rose);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(5.8, 0.7, 8, 32), cathStoneMid);
+      ring.position.set(0, roseY, FZ - 0.3);
+      cathGroup.add(ring);
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.32, 6, 24), cathStoneMid);
+      inner.position.set(0, roseY, FZ - 0.32);
+      cathGroup.add(inner);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const sp = new THREE.BoxGeometry(0.32, 10.6, 0.32);
+        sp.translate(0, 5.3, 0);
+        sp.rotateZ(a);
+        sp.translate(0, roseY, FZ - 0.35);
+        stoneL.push(sp);
+      }
+    }
+
+    // ---- Towers flanking the facade ----
+    const buildTower = (tx, tz, shaftH, variant) => {
+      const S = 13;
+      pushBox(stoneL, S, shaftH, S, tx, shaftH / 2 + 1.4, tz);
+      for (const px of [-1, 1]) {
+        for (const pz of [-1, 1]) {
+          pushBox(stoneD, 1.7, shaftH + 0.6, 1.7, tx + px * (S / 2 - 0.45), shaftH / 2 + 1.4, tz + pz * (S / 2 - 0.45));
+        }
+      }
+      for (let y = 20; y < shaftH; y += 17) {
+        pushBox(stoneD, S + 1.3, 1.15, S + 1.3, tx, y + 1.4, tz);
+      }
+      for (let y = 16; y < shaftH - 9; y += 17) {
+        for (const [ox, oz, w, d] of [[0, S / 2 + 0.06, 2.4, 0.35], [0, -S / 2 - 0.06, 2.4, 0.35], [S / 2 + 0.06, 0, 0.35, 2.4], [-S / 2 - 0.06, 0, 0.35, 2.4]]) {
+          pushBox(stoneD, w + 0.8, 6.4, d + 0.2, tx + ox, y + 3.2, tz + oz);
+          pushBox(glassBoxes, w, 5.6, d, tx + ox, y + 3.0, tz + oz);
+        }
+      }
+      // belfry stage with tall arched openings on all four faces
+      const B = S + 1.6;
+      const bH = 14;
+      const bY = shaftH + 2.0;
+      pushBox(stoneL, B, bH, B, tx, bY + bH / 2, tz);
+      pushBox(stoneD, B + 1.6, 1.4, B + 1.6, tx, bY + bH + 0.7, tz);
+      for (const [ox, oz, w, d] of [[0, B / 2 + 0.07, 3.0, 0.4], [0, -B / 2 - 0.07, 3.0, 0.4], [B / 2 + 0.07, 0, 0.4, 3.0], [-B / 2 - 0.07, 0, 0.4, 3.0]]) {
+        for (const off of [-2.6, 2.6]) {
+          const wx = tx + ox + (d < 1 ? off : 0);
+          const wz = tz + oz + (d > 1 ? off : 0);
+          pushBox(doorBoxes, w, 9.2, d, wx, bY + bH / 2 - 0.3, wz);
+          pyramid(stoneD, 1.4, 2.2, wx, bY + bH / 2 + 5.2, wz);
+        }
+      }
+      for (const px of [-1, 1]) {
+        for (const pz of [-1, 1]) {
+          pushBox(stoneD, 1.5, 2.6, 1.5, tx + px * (B / 2 - 0.3), bY + bH + 2.7, tz + pz * (B / 2 - 0.3));
+          pyramid(stoneL, 1.05, 3.0, tx + px * (B / 2 - 0.3), bY + bH + 5.2, tz + pz * (B / 2 - 0.3));
+        }
+      }
+      const top = bY + bH + 1.4;
+      if (variant === 'dome') {
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.0, 2.6, 12), cathStoneMid);
+        drum.position.set(tx, top + 1.3, tz);
+        cathGroup.add(drum);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(4.8, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), cathRoof);
+        dome.position.set(tx, top + 2.6, tz);
+        dome.castShadow = true;
+        cathGroup.add(dome);
+        const lantern = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 3.4, 8), cathStone);
+        lantern.position.set(tx, top + 9.1, tz);
+        cathGroup.add(lantern);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.2, 8), cathRoof);
+        cap.position.set(tx, top + 11.9, tz);
+        cathGroup.add(cap);
+        pushBox(goldBoxes, 0.35, 3.2, 0.35, tx, top + 15.0, tz);
+        pushBox(goldBoxes, 1.5, 0.35, 0.35, tx, top + 15.7, tz);
+      } else {
+        const capDrum = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.8, 2.2, 8), cathStoneMid);
+        capDrum.position.set(tx, top + 1.1, tz);
+        cathGroup.add(capDrum);
+        const capCone = new THREE.Mesh(new THREE.ConeGeometry(4.9, 4.2, 8), cathStoneDark);
+        capCone.position.set(tx, top + 4.3, tz);
+        capCone.castShadow = true;
+        cathGroup.add(capCone);
+        const lant = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 2.6, 8), cathStone);
+        lant.position.set(tx, top + 7.7, tz);
+        cathGroup.add(lant);
+        pushBox(goldBoxes, 0.35, 3.4, 0.35, tx, top + 10.9, tz);
+        pushBox(goldBoxes, 1.6, 0.35, 0.35, tx, top + 11.5, tz);
+      }
+    };
+    // South tower "La Manquita" (taller, unfinished) — right when facing the facade
+    buildTower(-23.5, FZ + 6.5, 70, 'flat');
+    // North tower (finished bell tower with dome + lantern)
+    buildTower(23.5, FZ + 6.5, 56, 'dome');
+
+    // Side portal on the west aisle (Puerta de las Cadenas)
+    pushBox(stoneD, 1.2, 1.0, 8.6, -23.6, 11.0, -6);
+    for (const s of [-1, 1]) pushBox(stoneD, 1.2, 10.6, 1.2, -23.6, 5.4, -6 + s * 3.7);
+    pushBox(doorBoxes, 0.6, 9.6, 5.6, -23.4, 5.2, -6);
+
+    // Ridge cap + balustrade rails along the nave cornice
+    pushBox(tileBoxes, 1.3, 0.45, NAVE_L + 2, 0, NAVE_H + 2.4 + 9.5 + 0.1, NAVE_Z);
+    for (const sx of [-1, 1]) {
+      pushBox(stoneD, 0.5, 0.5, NAVE_L, sx * 13.8, NAVE_H + 3.1, NAVE_Z);
+      for (let z = -36; z <= 34; z += 4.4) {
+        pushBox(stoneD, 0.45, 1.1, 0.45, sx * 13.8, NAVE_H + 2.6, z);
+      }
+    }
+    // Gold gable crosses (apse gable + transept gables)
+    pushBox(goldBoxes, 0.4, 3.4, 0.4, 0, NAVE_H + 2.4 + 9.5 + 2.6, 39.2);
+    pushBox(goldBoxes, 1.7, 0.4, 0.4, 0, NAVE_H + 2.4 + 9.5 + 3.3, 39.2);
+    for (const sx of [-1, 1]) {
+      pushBox(goldBoxes, 0.35, 2.8, 0.35, sx * 24, 38.6, 10);
+      pushBox(goldBoxes, 1.4, 0.35, 0.35, sx * 24, 39.2, 10);
+    }
+
+    addMerged(stoneL, cathStone);
+    addMerged(stoneD, cathStoneDark);
+    addMerged(glassBoxes, cathGlass, false);
+    addMerged(doorBoxes, openingMat, false);
+    addMerged(tileBoxes, cathRoof);
+    addMerged(goldBoxes, cathGold, false);
 
     landmarksGroup.add(cathGroup);
   }

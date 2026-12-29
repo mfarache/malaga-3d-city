@@ -67,36 +67,36 @@ export const MALAGA_TOURS = {
   gibralfaro: {
     name: 'Castillo de Gibralfaro & Mirador',
     description: 'El castillo nazarí con vistas espectaculares a la catedral y el mar',
-    pos: new THREE.Vector3(1350, 190, 350),
-    target: new THREE.Vector3(1150, 110, 180),
+    pos: new THREE.Vector3(1180, 230, 430),
+    target: new THREE.Vector3(862, 140, 182),
     duration: 2.5
   },
   alcazaba: {
     name: 'La Alcazaba y el Teatro Romano',
     description: 'La fortaleza morisca y las ruinas romanas al pie de la colina',
-    pos: new THREE.Vector3(-350, 90, 350),
-    target: new THREE.Vector3(-580, 40, 40),
+    pos: new THREE.Vector3(230, 100, 130),
+    target: new THREE.Vector3(488, 60, -76),
     duration: 2.5
   },
   malagueta: {
     name: 'Playa de la Malagueta y Paseo Marítimo',
     description: 'El paseo costero, las palmeras y el bullicio de la costa',
-    pos: new THREE.Vector3(200, 60, -500),
-    target: new THREE.Vector3(0, 10, -1100),
+    pos: new THREE.Vector3(1380, 60, -400),
+    target: new THREE.Vector3(1150, 8, -640),
     duration: 2.5
   },
   cathedral: {
     name: 'Catedral de Málaga (La Manquita)',
     description: 'La catedral gótica renacentista y sus torres gemelas',
-    pos: new THREE.Vector3(150, 60, -150),
-    target: new THREE.Vector3(-550, 25, 50),
+    pos: new THREE.Vector3(300, 78, -72),
+    target: new THREE.Vector3(160, 40, -181),
     duration: 2.5
   },
   port: {
     name: 'Puerto de Málaga & Muelle Uno',
     description: 'La dársena, el puerto deportivo y el muelle cultural',
-    pos: new THREE.Vector3(300, 80, -700),
-    target: new THREE.Vector3(-200, 5, -1300),
+    pos: new THREE.Vector3(260, 95, -520),
+    target: new THREE.Vector3(700, 8, -1000),
     duration: 2.5
   }
 };
