@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds } from './core/scene_setup.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
+import { createGull } from './core/gull.js';
 import { MalagaUI } from './ui/ui.js';
 import { projectToLocal, localToLonLat, getTerrainElevation, calculateRingArea, setTerrainGrid } from './geo/projection.js';
 
@@ -99,7 +100,7 @@ async function init() {
   // 1. Core Three.js scene, camera, renderer, lights (Sky + IBL + sun)
   const { renderer, scene, camera, controls, sunDirection, sunLight, setSun, sky } = createCoreScene(appContainer);
   const flyTo = new CameraFlyTo(camera, controls);
-  const { composer, sunRaysPass, cinematicPass, resize: resizePostprocessing } = createPostprocessing(renderer, scene, camera);
+  const { composer, ssrPass, heightFogPass, sunRaysPass, cinematicPass, resize: resizePostprocessing } = createPostprocessing(renderer, scene, camera);
 
   // Set initial camera to a beautiful establishing aerial shot
   camera.position.set(600, 700, 1400);
@@ -248,13 +249,140 @@ async function init() {
     setCinematicVisuals(false);
   }
 
+  // --- Gaviota fly mode: steer a seagull with a chase camera ---
+  let gullMode = false;
+  let gullRig = null;
+  let gullPrevFov = 55;
+  let gullDrag = null;
+  const gullKeys = new Set();
+  const gullState = {
+    pos: new THREE.Vector3(),
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    speed: 16,
+    flapPhase: 0
+  };
+  const GULL_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']);
+  const _gFwd = new THREE.Vector3();
+  const _gUp = new THREE.Vector3();
+  const _gDesired = new THREE.Vector3();
+  const _gLook = new THREE.Vector3();
+
+  function toggleGull(on) {
+    if (on === gullMode) return;
+    gullMode = on;
+    if (on) {
+      stopCinematic();
+      closeGuide();
+      if (!gullRig) {
+        gullRig = createGull();
+        scene.add(gullRig.group);
+      }
+      gullRig.group.visible = true;
+      controls.enabled = false;
+      camera.getWorldDirection(_camDir);
+      gullState.pos.copy(camera.position);
+      const minY = Math.max(getTerrainElevation(gullState.pos.x, gullState.pos.z), 0) + 22;
+      gullState.pos.y = Math.max(gullState.pos.y, minY);
+      gullState.yaw = Math.atan2(_camDir.x, _camDir.z);
+      gullState.pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(_camDir.y, -1, 1)), -0.5, 0.5);
+      gullState.roll = 0;
+      gullState.speed = 16;
+      gullPrevFov = camera.fov;
+      camera.fov = 64;
+      camera.updateProjectionMatrix();
+      ui.setGullMode(true);
+      if (renderer.domElement.requestPointerLock) {
+        try { renderer.domElement.requestPointerLock(); } catch (err) { /* ignore */ }
+      }
+    } else {
+      gullKeys.clear();
+      gullDrag = null;
+      if (document.pointerLockElement) document.exitPointerLock();
+      if (gullRig) gullRig.group.visible = false;
+      camera.fov = gullPrevFov;
+      camera.updateProjectionMatrix();
+      controls.enabled = true;
+      camera.getWorldDirection(_camDir);
+      controls.target.copy(camera.position).addScaledVector(_camDir, 60);
+      controls.update();
+      ui.setGullMode(false);
+    }
+  }
+
+  function updateGullMode(delta) {
+    const turn = (gullKeys.has('KeyA') || gullKeys.has('ArrowLeft') ? 1 : 0) - (gullKeys.has('KeyD') || gullKeys.has('ArrowRight') ? 1 : 0);
+    const climb = (gullKeys.has('KeyW') || gullKeys.has('ArrowUp') ? 1 : 0) - (gullKeys.has('KeyS') || gullKeys.has('ArrowDown') ? 1 : 0);
+    const boosting = gullKeys.has('ShiftLeft') || gullKeys.has('ShiftRight');
+    const flapping = gullKeys.has('Space');
+    gullState.yaw -= turn * 1.35 * delta;
+    gullState.pitch = THREE.MathUtils.clamp(gullState.pitch + climb * 1.1 * delta, -1.0, 1.0);
+    if (climb === 0) gullState.pitch *= Math.max(0, 1 - delta * 0.9);
+    const targetSpeed = (16 + (gullState.pitch < 0 ? -gullState.pitch * 10 : -gullState.pitch * 6)) * (boosting ? 1.9 : 1);
+    gullState.speed += (targetSpeed - gullState.speed) * Math.min(1, delta * 2.2);
+    const targetRoll = turn * 0.6;
+    gullState.roll += (targetRoll - gullState.roll) * Math.min(1, delta * 5);
+
+    const cp = Math.cos(gullState.pitch);
+    _gFwd.set(Math.sin(gullState.yaw) * cp, Math.sin(gullState.pitch), Math.cos(gullState.yaw) * cp);
+    gullState.pos.addScaledVector(_gFwd, gullState.speed * delta);
+    if (flapping) gullState.pos.y += 2.2 * delta;
+    gullState.pos.x = THREE.MathUtils.clamp(gullState.pos.x, -2300, 2300);
+    gullState.pos.z = THREE.MathUtils.clamp(gullState.pos.z, -2300, 2300);
+    const ground = Math.max(getTerrainElevation(gullState.pos.x, gullState.pos.z), 0.5);
+    const minY = ground + 3.2;
+    if (gullState.pos.y < minY) {
+      gullState.pos.y += (minY - gullState.pos.y) * Math.min(1, delta * 8);
+      gullState.pitch = Math.max(gullState.pitch, 0.06);
+    }
+    if (gullState.pos.y > 900) gullState.pos.y = 900;
+
+    const flappingNow = flapping || climb > 0 || gullState.pos.y < minY + 6;
+    gullState.flapPhase += delta * (flappingNow ? 9.5 : 3.0);
+    gullRig.group.position.copy(gullState.pos);
+    gullRig.group.rotation.set(-gullState.pitch, gullState.yaw, gullState.roll, 'YXZ');
+    gullRig.update(gullState.flapPhase, flappingNow ? 0.62 : 0.2, gullState.roll, gullState.pitch);
+
+    // chase camera behind & above the gull
+    _gUp.set(0, 1, 0);
+    _gDesired.copy(gullState.pos)
+      .addScaledVector(_gFwd, -8.5)
+      .addScaledVector(_gUp, 2.8);
+    const k = 1 - Math.exp(-delta * 5.5);
+    camera.position.lerp(_gDesired, k);
+    _gLook.copy(gullState.pos).addScaledVector(_gFwd, 6).addScaledVector(_gUp, 0.9);
+    camera.lookAt(_gLook);
+    controls.target.copy(gullState.pos).addScaledVector(_gFwd, 12);
+  }
+
+  document.addEventListener('mousemove', (e) => {
+    if (!gullMode) return;
+    if (document.pointerLockElement === renderer.domElement) {
+      gullState.yaw -= e.movementX * 0.0022;
+      gullState.pitch = THREE.MathUtils.clamp(gullState.pitch - e.movementY * 0.0022, -1.0, 1.0);
+    }
+  });
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (gullMode && !document.pointerLockElement) gullDrag = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!gullMode || !gullDrag) return;
+    gullState.yaw -= (e.clientX - gullDrag.x) * 0.004;
+    gullState.pitch = THREE.MathUtils.clamp(gullState.pitch - (e.clientY - gullDrag.y) * 0.004, -1.0, 1.0);
+    gullDrag.x = e.clientX;
+    gullDrag.y = e.clientY;
+  });
+  window.addEventListener('pointerup', () => { gullDrag = null; });
+  window.addEventListener('keyup', (e) => { gullKeys.delete(e.code); });
+
   // --- Day/night cycle: interpolates between sun states, with throttled IBL ---
   const CYCLE_FRAMES = [
     {
       preset: {
         elevation: 5, azimuth: 88, sunColor: 0xff9d5c, sunIntensity: 1.7, exposure: 1.0,
         fogColor: 0xe8b98f, fogDensity: 0.00012, rayleigh: 3.0, mieCoefficient: 0.008,
-        cloudCoverage: 0.2, envIntensity: 0.4, skyScale: 0.45, emissiveIntensity: 0.5
+        cloudCoverage: 0.3, envIntensity: 0.4, skyScale: 0.5, emissiveIntensity: 0.5, haze: 0.0014
       },
       duration: 10
     },
@@ -269,7 +397,7 @@ async function init() {
   let envRebuildTimer = 0;
   let lastSunKey = 'afternoon';
 
-  const NUMERIC_KEYS = ['elevation', 'azimuth', 'sunIntensity', 'exposure', 'fogDensity', 'rayleigh', 'mieCoefficient', 'cloudCoverage', 'envIntensity', 'skyScale', 'emissiveIntensity'];
+  const NUMERIC_KEYS = ['elevation', 'azimuth', 'sunIntensity', 'exposure', 'fogDensity', 'rayleigh', 'mieCoefficient', 'cloudCoverage', 'envIntensity', 'skyScale', 'emissiveIntensity', 'haze'];
   const _cA = new THREE.Color();
   const _cB = new THREE.Color();
   function lerpPreset(a, b, t) {
@@ -304,6 +432,12 @@ async function init() {
     const glassMats = landmarksGroup.userData?.glassMats;
     if (glassMats) {
       for (const gm of glassMats) gm.emissiveIntensity = Math.min(1, em * 1.2) * 0.9;
+    }
+    // Wet streets (SSR) at dusk/night + height fog (dawn/haze)
+    if (ssrPass) ssrPass.uniforms.uWet.value = THREE.MathUtils.clamp(em * 0.9, 0, 1);
+    if (heightFogPass) {
+      heightFogPass.uniforms.uFogColor.value.copy(scene.fog.color);
+      heightFogPass.uniforms.uFogDensity.value = preset.haze ?? 0.0003;
     }
     if (traffic) {
       const k = Math.min(1, em * 1.5);
@@ -353,6 +487,7 @@ async function init() {
     onToggleCinematic: (active) => {
       togglePhotoMode(active);
     },
+    onToggleGull: (active) => toggleGull(active),
     onToggleWireframe: (active) => {
       isWireframe = active;
       cityResult.wallsMeshes.forEach(m => { m.material.wireframe = active; });
@@ -694,10 +829,23 @@ async function init() {
   }
 
   window.addEventListener('keydown', (e) => {
+    if (gullMode) {
+      if (GULL_KEYS.has(e.code)) {
+        gullKeys.add(e.code);
+        e.preventDefault();
+        return;
+      }
+      if (e.key === 'Escape' || e.key === 'g' || e.key === 'G') {
+        toggleGull(false);
+        return;
+      }
+    }
     if (e.key === 't' || e.key === 'T') {
       startShowReel();
     } else if (e.key === 'p' || e.key === 'P') {
       togglePhotoMode(!photoMode);
+    } else if (e.key === 'g' || e.key === 'G') {
+      toggleGull(true);
     } else if (e.key === 'Escape') {
       if (guideIndex >= 0) closeGuide();
       else stopCinematic();
@@ -710,7 +858,7 @@ async function init() {
   });
 
   // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, sunRaysPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui };
+  window.__malaga = { scene, camera, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState };
 
   // Hide loading overlay
   setProgress(100, '¡Málaga 3D listo!');
@@ -767,8 +915,10 @@ async function init() {
     // 1. Camera flight tween
     const isFlying = flyTo.update(delta);
 
-    // 2. Show reel (hard cuts between eased shots) or free orbit / photo mode
-    if (showReel) {
+    // 2. Gaviota fly mode / show reel / free orbit or photo mode
+    if (gullMode) {
+      updateGullMode(delta);
+    } else if (showReel) {
       showReel.t += delta;
       const shot = showReel.shots[showReel.index];
       const k = Math.min(1, showReel.t / shot.duration);

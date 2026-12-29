@@ -175,31 +175,31 @@ export function createCoreScene(container) {
 export const SUN_PRESETS = {
   midday: {
     elevation: 58, azimuth: 195,
-    sunColor: 0xfff6e8, sunIntensity: 2.7, exposure: 0.68,
+    sunColor: 0xfff6e8, sunIntensity: 2.9, exposure: 0.72,
     fogColor: 0xbdd7e6, fogDensity: 0.00008,
-    rayleigh: 1.6, mieCoefficient: 0.0025, cloudCoverage: 0.12,
-    envIntensity: 0.3, skyScale: 0.15, emissiveIntensity: 0
+    rayleigh: 2.1, mieCoefficient: 0.0025, cloudCoverage: 0.2,
+    envIntensity: 0.34, skyScale: 0.19, emissiveIntensity: 0, haze: 0.00022
   },
   afternoon: {
     elevation: 38, azimuth: 252,
-    sunColor: 0xfff1dc, sunIntensity: 2.0, exposure: 0.8,
+    sunColor: 0xfff1dc, sunIntensity: 2.3, exposure: 0.82,
     fogColor: 0xbcd6e4, fogDensity: 0.00009,
-    rayleigh: 2.2, mieCoefficient: 0.002, cloudCoverage: 0.1,
-    envIntensity: 0.28, skyScale: 0.15, emissiveIntensity: 0
+    rayleigh: 2.8, mieCoefficient: 0.002, cloudCoverage: 0.22,
+    envIntensity: 0.32, skyScale: 0.19, emissiveIntensity: 0, haze: 0.00032
   },
   sunset: {
     elevation: 8, azimuth: 262,
-    sunColor: 0xffa25a, sunIntensity: 2.2, exposure: 1.15,
+    sunColor: 0xffa25a, sunIntensity: 2.4, exposure: 1.18,
     fogColor: 0xe8c2a0, fogDensity: 0.00011,
-    rayleigh: 3.0, mieCoefficient: 0.006, cloudCoverage: 0.28,
-    envIntensity: 0.45, skyScale: 0.5, emissiveIntensity: 0.45
+    rayleigh: 3.4, mieCoefficient: 0.006, cloudCoverage: 0.36,
+    envIntensity: 0.45, skyScale: 0.55, emissiveIntensity: 0.45, haze: 0.00095
   },
   night: {
     elevation: 14, azimuth: 240,
     sunColor: 0x9fb4ff, sunIntensity: 0.22, exposure: 1.15,
     fogColor: 0x0d1622, fogDensity: 0.00012,
-    rayleigh: 0.6, mieCoefficient: 0.001, cloudCoverage: 0.14,
-    envIntensity: 0.06, skyScale: 0.015, emissiveIntensity: 1.8
+    rayleigh: 0.6, mieCoefficient: 0.001, cloudCoverage: 0.22,
+    envIntensity: 0.06, skyScale: 0.018, emissiveIntensity: 1.8, haze: 0.0006
   }
 };
 
@@ -639,8 +639,262 @@ class CinematicPass extends ShaderPass {
 }
 
 /**
- * Post-processing pipeline: linear render -> SSAO + bilateral blur -> subtle bloom
- * -> god rays + lens flare -> (cinematic DOF/grade) -> tone mapping + sRGB -> SMAA
+ * Screen-space reflections for wet streets at night: reflects the scene on
+ * horizontal surfaces (roads, plazas, flat roofs) with a Fresnel-weighted mix.
+ */
+const SSRShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tDepth: { value: null },
+    uInverseProjectionMatrix: { value: new THREE.Matrix4() },
+    uProjectionMatrix: { value: new THREE.Matrix4() },
+    uUpView: { value: new THREE.Vector3(0, 1, 0) },
+    uResolution: { value: new THREE.Vector2(1, 1) },
+    uWet: { value: 0 }
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform mat4 uInverseProjectionMatrix;
+    uniform mat4 uProjectionMatrix;
+    uniform vec3 uUpView;
+    uniform vec2 uResolution;
+    uniform float uWet;
+    varying vec2 vUv;
+
+    vec3 getViewPos(vec2 uv) {
+      float d = texture2D(tDepth, uv).a;
+      vec4 clip = vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+      vec4 v = uInverseProjectionMatrix * clip;
+      return v.xyz / v.w;
+    }
+
+    vec3 getViewNormal(vec2 uv) {
+      vec2 px = vec2(1.0 / uResolution.x, 0.0);
+      vec2 py = vec2(0.0, 1.0 / uResolution.y);
+      vec3 p = getViewPos(uv);
+      vec3 pxp = getViewPos(min(uv + px, vec2(0.999)));
+      vec3 pyp = getViewPos(min(uv + py, vec2(0.999)));
+      return normalize(cross(pxp - p, pyp - p));
+    }
+
+    void main() {
+      vec4 color = texture2D(tDiffuse, vUv);
+      if (uWet <= 0.01) { gl_FragColor = color; return; }
+      float d = texture2D(tDepth, vUv).a;
+      if (d >= 0.9999) { gl_FragColor = color; return; }
+      vec3 P = getViewPos(vUv);
+      vec3 N = getViewNormal(vUv);
+      float flatness = smoothstep(0.76, 0.95, dot(N, uUpView));
+      if (flatness <= 0.01) { gl_FragColor = color; return; }
+
+      vec3 V = normalize(P);
+      vec3 R = reflect(V, N);
+      float t = 0.35;
+      vec3 hitColor = vec3(0.0);
+      float hitMask = 0.0;
+      for (int i = 0; i < 24; i++) {
+        t += 0.3 + t * 0.13;
+        vec3 pos = P + R * t;
+        vec4 clip = uProjectionMatrix * vec4(pos, 1.0);
+        if (clip.w <= 0.0) break;
+        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+        vec3 sp = getViewPos(uv);
+        float diff = sp.z - pos.z;
+        if (diff > 0.15 && diff < 4.0) {
+          hitColor = texture2D(tDiffuse, uv).rgb;
+          hitMask = 1.0 - float(i) / 24.0;
+          break;
+        }
+      }
+      float fres = pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 2.4);
+      float strength = clamp(uWet * flatness * (0.18 + 0.82 * fres) * hitMask, 0.0, 0.88);
+      color.rgb = mix(color.rgb, hitColor, strength);
+      color.rgb *= 1.0 - 0.16 * uWet * flatness;
+      gl_FragColor = color;
+    }
+  `
+};
+
+class SSRPass extends ShaderPass {
+  constructor(ssaoPass, camera, width, height) {
+    super(SSRShader);
+    this.ssaoPass = ssaoPass;
+    this.camera = camera;
+    this.uniforms.uResolution.value.set(width, height);
+  }
+
+  render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+    this.uniforms.tDepth.value = this.ssaoPass.aoTarget.texture;
+    this.uniforms.uInverseProjectionMatrix.value.copy(this.camera.projectionMatrixInverse);
+    this.uniforms.uProjectionMatrix.value.copy(this.camera.projectionMatrix);
+    this.uniforms.uUpView.value.set(0, 1, 0).transformDirection(this.camera.matrixWorldInverse);
+    this.uniforms.uResolution.value.set(readBuffer.width, readBuffer.height);
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+  }
+}
+
+/**
+ * Raymarched exponential height fog (dawn / haze): denser near the ground,
+ * thinning with altitude, composited with transmittance from scene depth.
+ */
+const HeightFogShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tDepth: { value: null },
+    uInverseProjectionMatrix: { value: new THREE.Matrix4() },
+    uCameraWorldMatrix: { value: new THREE.Matrix4() },
+    uFogColor: { value: new THREE.Color(0xbcd6e4) },
+    uFogDensity: { value: 0.0003 },
+    uFogFalloff: { value: 0.012 },
+    uFogBase: { value: 0.0 },
+    uMaxDist: { value: 2600.0 }
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform mat4 uInverseProjectionMatrix;
+    uniform mat4 uCameraWorldMatrix;
+    uniform vec3 uFogColor;
+    uniform float uFogDensity;
+    uniform float uFogFalloff;
+    uniform float uFogBase;
+    uniform float uMaxDist;
+    varying vec2 vUv;
+
+    void main() {
+      vec4 color = texture2D(tDiffuse, vUv);
+      if (uFogDensity <= 0.000001) { gl_FragColor = color; return; }
+      float d = texture2D(tDepth, vUv).a;
+      vec4 clip = vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+      vec4 v = uInverseProjectionMatrix * clip;
+      vec3 viewPos = v.xyz / v.w;
+      vec3 worldPos = (uCameraWorldMatrix * vec4(viewPos, 1.0)).xyz;
+      vec3 camPos = (uCameraWorldMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      vec3 ray = worldPos - camPos;
+      float dist = length(ray);
+      float maxDist = (d >= 0.9999) ? uMaxDist * 0.55 : min(dist, uMaxDist);
+      if (maxDist < 1.0) { gl_FragColor = color; return; }
+      vec3 dir = ray / max(dist, 0.0001);
+
+      const int STEPS = 14;
+      float stepLen = maxDist / float(STEPS);
+      float transmittance = 1.0;
+      vec3 scatter = vec3(0.0);
+      float t = 0.0;
+      for (int i = 0; i < STEPS; i++) {
+        vec3 p = camPos + dir * (t + stepLen * 0.5);
+        float h = max(p.y - uFogBase, 0.0);
+        float dens = uFogDensity * exp(-h * uFogFalloff);
+        float a = 1.0 - exp(-dens * stepLen);
+        scatter += transmittance * a * uFogColor;
+        transmittance *= 1.0 - a;
+        t += stepLen;
+      }
+      color.rgb = color.rgb * transmittance + scatter;
+      gl_FragColor = color;
+    }
+  `
+};
+
+class HeightFogPass extends ShaderPass {
+  constructor(ssaoPass, camera, width, height) {
+    super(HeightFogShader);
+    this.ssaoPass = ssaoPass;
+    this.camera = camera;
+  }
+
+  render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+    if (this.ssaoPass) this.uniforms.tDepth.value = this.ssaoPass.aoTarget.texture;
+    this.uniforms.uInverseProjectionMatrix.value.copy(this.camera.projectionMatrixInverse);
+    this.uniforms.uCameraWorldMatrix.value.copy(this.camera.matrixWorld);
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+  }
+}
+
+/**
+ * Filmic grade applied to every frame (in linear HDR, before tone mapping):
+ * gentle S-curve contrast, richer saturation, warm highlights / cool shadows,
+ * and a soft vignette — the "photographic" finish.
+ */
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uAspect: { value: 1 },
+    uContrast: { value: 1.07 },
+    uSaturation: { value: 1.14 },
+    uVignette: { value: 0.22 }
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform float uAspect;
+    uniform float uContrast;
+    uniform float uSaturation;
+    uniform float uVignette;
+    varying vec2 vUv;
+
+    void main() {
+      vec4 color = texture2D(tDiffuse, vUv);
+      vec3 c = max(color.rgb, vec3(0.0));
+      float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      // S-curve contrast around mid-grey (soft, HDR-safe)
+      vec3 curved = c / (c + vec3(0.42));
+      c = mix(c, curved * (0.42 + 0.5), clamp((uContrast - 1.0) * 2.2, 0.0, 0.35));
+      // Saturation
+      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSaturation);
+      // Split tone: warm highlights, cool shadows
+      float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c += vec3(0.018, 0.007, -0.012) * smoothstep(0.55, 1.6, l2);
+      c += vec3(-0.008, 0.002, 0.016) * (1.0 - smoothstep(0.02, 0.45, l2));
+      // Soft vignette
+      vec2 q = vUv - 0.5;
+      q.x *= uAspect;
+      float vig = 1.0 - uVignette * smoothstep(0.38, 0.95, length(q));
+      c *= vig;
+      gl_FragColor = vec4(max(c, vec3(0.0)), color.a);
+    }
+  `
+};
+
+class GradePass extends ShaderPass {
+  constructor(camera, width, height) {
+    super(GradeShader);
+    this.camera = camera;
+    this.uniforms.uAspect.value = width / Math.max(1, height);
+  }
+
+  render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+    this.uniforms.uAspect.value = readBuffer.width / Math.max(1, readBuffer.height);
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+  }
+}
+
+/**
+ * Post-processing pipeline: linear render -> SSAO + bilateral blur -> wet SSR
+ * -> height fog -> bloom -> god rays + lens flare -> filmic grade
+ * -> (cinematic DOF/grade) -> tone mapping + sRGB -> SMAA
  */
 export function createPostprocessing(renderer, scene, camera) {
   const size = renderer.getSize(new THREE.Vector2());
@@ -663,10 +917,16 @@ export function createPostprocessing(renderer, scene, camera) {
   composer.addPass(ssaoPass);
   const ssaoBlurPass = new SSAOBlurPass(ssaoPass, camera, w, h);
   composer.addPass(ssaoBlurPass);
+  const ssrPass = new SSRPass(ssaoPass, camera, w, h);
+  composer.addPass(ssrPass);
+  const heightFogPass = new HeightFogPass(ssaoPass, camera, w, h);
+  composer.addPass(heightFogPass);
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.16, 0.5, 0.92);
   composer.addPass(bloomPass);
   const sunRaysPass = new SunRaysFlarePass();
   composer.addPass(sunRaysPass);
+  const gradePass = new GradePass(camera, w, h);
+  composer.addPass(gradePass);
   const cinematicPass = new CinematicPass(ssaoPass, camera, w, h);
   cinematicPass.enabled = false;
   composer.addPass(cinematicPass);
@@ -691,7 +951,7 @@ export function createPostprocessing(renderer, scene, camera) {
     }
   }
 
-  return { composer, bloomPass, ssaoPass, ssaoBlurPass, sunRaysPass, cinematicPass, smaaPass, resize };
+  return { composer, bloomPass, ssaoPass, ssaoBlurPass, ssrPass, heightFogPass, sunRaysPass, gradePass, cinematicPass, smaaPass, resize };
 }
 
 /**

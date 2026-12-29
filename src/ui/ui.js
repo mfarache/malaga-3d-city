@@ -506,6 +506,10 @@ export class MalagaUI {
 
       /* Coordinate readout */
       .coord-readout { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbd5e1; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border); padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+
+      /* Gaviota fly mode hint */
+      .gull-hint { display: none; position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); font-size: 12px; color: rgba(255, 255, 255, 0.88); background: rgba(10, 25, 35, 0.78); border: 1px solid var(--glass-border); padding: 7px 14px; border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 40; pointer-events: none; letter-spacing: 0.3px; white-space: nowrap; }
+      .ui-root.gull .gull-hint { display: block; }
     `;
     document.head.appendChild(style);
   }
@@ -541,6 +545,10 @@ export class MalagaUI {
             <button class="malaga-btn" id="btn-cinematic" title="Modo cine (P)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               Cine
+            </button>
+            <button class="malaga-btn" id="btn-gull" title="Volar como una gaviota (G)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12c3-4.5 6.5-4.5 10 0 3.5-4.5 7-4.5 10 0"/><path d="M12 12v3.5l-2 2M12 15.5l2 2"/></svg>
+              Gaviota
             </button>
           </div>
         </header>
@@ -662,6 +670,9 @@ export class MalagaUI {
         <div class="cine-bar cine-bar-bottom"></div>
         <div class="cine-hint">Modo Cine · P o Esc para salir</div>
       </div>
+
+      <!-- Gaviota fly mode hint -->
+      <div class="gull-hint" id="gull-hint">Gaviota · W/S o ↑/↓: subir/bajar · A/D o ←/→: girar · Shift: acelerar · Espacio: aletear · Ratón: dirigir · G o Esc: salir</div>
     `;
     uiRoot.className = 'ui-root';
     this.container.appendChild(uiRoot);
@@ -707,6 +718,15 @@ export class MalagaUI {
       const active = !cinematicBtn.classList.contains('active');
       if (this.callbacks.onToggleCinematic) this.callbacks.onToggleCinematic(active);
     });
+
+    // Gaviota fly mode toggle
+    const gullBtn = this.container.querySelector('#btn-gull');
+    if (gullBtn) {
+      gullBtn.addEventListener('click', () => {
+        const active = !gullBtn.classList.contains('active');
+        if (this.callbacks.onToggleGull) this.callbacks.onToggleGull(active);
+      });
+    }
 
     // Guided tour
     const guidedBtn = this.container.querySelector('#btn-guided-tour');
@@ -888,6 +908,16 @@ export class MalagaUI {
     const root = this.container.querySelector('.ui-root');
     if (root) root.classList.toggle('cinematic', on);
     const btn = this.container.querySelector('#btn-cinematic');
+    if (btn) btn.classList.toggle('active', on);
+  }
+
+  /**
+   * Toggle Gaviota fly mode hint / button state
+   */
+  setGullMode(on) {
+    const root = this.container.querySelector('.ui-root');
+    if (root) root.classList.toggle('gull', on);
+    const btn = this.container.querySelector('#btn-gull');
     if (btn) btn.classList.toggle('active', on);
   }
 
