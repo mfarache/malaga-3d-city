@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds } from './core/scene_setup.js';
-import { CameraFlyTo, MALAGA_TOURS, createCinematicTourPath } from './core/camera_rig.js';
+import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { MalagaUI } from './ui/ui.js';
 import { projectToLocal, setTerrainGrid } from './geo/projection.js';
 
@@ -36,7 +36,7 @@ async function init() {
   // 1. Core Three.js scene, camera, renderer, lights (Sky + IBL + sun)
   const { renderer, scene, camera, controls, sunDirection, sunLight, setSun, sky } = createCoreScene(appContainer);
   const flyTo = new CameraFlyTo(camera, controls);
-  const { composer, resize: resizePostprocessing } = createPostprocessing(renderer, scene, camera);
+  const { composer, sunRaysPass, cinematicPass, resize: resizePostprocessing } = createPostprocessing(renderer, scene, camera);
 
   // Set initial camera to a beautiful establishing aerial shot
   camera.position.set(600, 700, 1400);
@@ -135,9 +135,35 @@ async function init() {
   setProgress(98, 'Activando interfaz de usuario y controles de vuelo...');
 
   let isWireframe = false;
-  let cinematicCurve = null;
-  let cinematicT = 0;
-  let isCinematicPlaying = false;
+  let photoMode = false;
+  let showReel = null; // { shots, index, t }
+
+  function setCinematicVisuals(on) {
+    cinematicPass.enabled = on;
+    ui.setCinematicMode(on);
+  }
+
+  function togglePhotoMode(on) {
+    photoMode = on;
+    if (on) showReel = null;
+    controls.autoRotate = on;
+    controls.autoRotateSpeed = 0.45;
+    setCinematicVisuals(on || !!showReel);
+  }
+
+  function startShowReel() {
+    showReel = { shots: createShowReel(), index: 0, t: 0 };
+    photoMode = false;
+    controls.autoRotate = false;
+    setCinematicVisuals(true);
+  }
+
+  function stopCinematic() {
+    photoMode = false;
+    showReel = null;
+    controls.autoRotate = false;
+    setCinematicVisuals(false);
+  }
 
   // --- Day/night cycle: interpolates between sun states, with throttled IBL ---
   const CYCLE_FRAMES = [
@@ -173,8 +199,10 @@ async function init() {
     return out;
   }
 
+  let currentEmissive = 0;
   function applyAuxLighting(preset) {
     const em = preset.emissiveIntensity ?? 0;
+    currentEmissive = em;
     if (cityResult.wallMats) {
       for (const m of cityResult.wallMats) m.emissiveIntensity = em;
     }
@@ -214,9 +242,12 @@ async function init() {
 
   const ui = new MalagaUI(appContainer, {
     onResetView: () => {
-      isCinematicPlaying = false;
+      stopCinematic();
       flyTo.flyTo(MALAGA_TOURS.overview.pos, MALAGA_TOURS.overview.target, 2.0);
       ui.setActiveTour('overview');
+    },
+    onToggleCinematic: (active) => {
+      togglePhotoMode(active);
     },
     onToggleWireframe: (active) => {
       isWireframe = active;
@@ -225,7 +256,7 @@ async function init() {
       cityResult.flatRoofMeshes.forEach(m => { m.material.wireframe = active; });
     },
     onSelectTour: (tourKey) => {
-      isCinematicPlaying = false;
+      stopCinematic();
       const tour = MALAGA_TOURS[tourKey];
       if (tour) {
         flyTo.flyTo(tour.pos, tour.target, tour.duration || 2.5);
@@ -291,28 +322,23 @@ async function init() {
     flyTo.flyTo(camPos, targetPos, 2.2);
   });
 
-  // Cinematic Flythrough trigger (press 'T' or double-click empty space)
-  function startCinematicTour() {
-    cinematicCurve = createCinematicTourPath();
-    cinematicT = 0;
-    isCinematicPlaying = true;
-  }
-
   window.addEventListener('keydown', (e) => {
     if (e.key === 't' || e.key === 'T') {
-      startCinematicTour();
+      startShowReel();
+    } else if (e.key === 'p' || e.key === 'P') {
+      togglePhotoMode(!photoMode);
     } else if (e.key === 'Escape') {
-      isCinematicPlaying = false;
+      stopCinematic();
     }
   });
 
-  // Double click on canvas to start tour
+  // Double click on canvas starts the show reel
   renderer.domElement.addEventListener('dblclick', () => {
-    startCinematicTour();
+    startShowReel();
   });
 
   // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, renderer, cityResult, composer, traffic, harborLife, birds, streetLife };
+  window.__malaga = { scene, camera, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, sunRaysPass, cinematicPass };
 
   // Hide loading overlay
   setProgress(100, '¡Málaga 3D listo!');
@@ -335,6 +361,26 @@ async function init() {
   );
   const waterTime = seaMesh.material.uniforms?.time;
 
+  // Sun screen position for god rays / lens flare
+  const _sunWorld = new THREE.Vector3();
+  const _camFwd = new THREE.Vector3();
+  const _sunNdc = new THREE.Vector3();
+  function updateSunRays() {
+    if (!sunRaysPass) return;
+    camera.getWorldDirection(_camFwd);
+    _sunWorld.copy(camera.position).addScaledVector(sunDirection, 8000);
+    _sunNdc.copy(_sunWorld).project(camera);
+    const u = _sunNdc.x * 0.5 + 0.5;
+    const v = _sunNdc.y * 0.5 + 0.5;
+    const horizon = THREE.MathUtils.smoothstep(sunDirection.y, 0.0, 0.08);
+    const inFront = _camFwd.dot(sunDirection) > 0.08;
+    const onScreen = u > -0.4 && u < 1.4 && v > -0.4 && v < 1.4;
+    const day = THREE.MathUtils.clamp(1 - currentEmissive * 1.4, 0, 1);
+    sunRaysPass.uniforms.uSunUv.value.set(u, v);
+    sunRaysPass.uniforms.uSunVisible.value = (inFront && onScreen) ? horizon * day : 0;
+    sunRaysPass.uniforms.uAspect.value = camera.aspect;
+  }
+
   // Animation Loop
   const clock = new THREE.Clock();
   let frameCount = 0;
@@ -349,15 +395,19 @@ async function init() {
     // 1. Camera flight tween
     const isFlying = flyTo.update(delta);
 
-    // 2. Cinematic Flythrough along Catmull-Rom curve
-    if (isCinematicPlaying && cinematicCurve) {
-      cinematicT = (cinematicT + delta * 0.035) % 1.0;
-      const pos = cinematicCurve.getPointAt(cinematicT);
-      const lookAhead = cinematicCurve.getPointAt((cinematicT + 0.03) % 1.0);
-
-      camera.position.lerp(pos, 0.08);
-      controls.target.lerp(lookAhead, 0.12);
+    // 2. Show reel (hard cuts between eased shots) or free orbit / photo mode
+    if (showReel) {
+      showReel.t += delta;
+      const shot = showReel.shots[showReel.index];
+      const k = Math.min(1, showReel.t / shot.duration);
+      const e = k * k * (3 - 2 * k);
+      camera.position.lerpVectors(shot.fromPos, shot.toPos, e);
+      controls.target.lerpVectors(shot.fromTarget, shot.toTarget, e);
       controls.update();
+      if (showReel.t >= shot.duration) {
+        showReel.index = (showReel.index + 1) % showReel.shots.length;
+        showReel.t = 0;
+      }
     } else if (!isFlying) {
       controls.update();
     }
@@ -384,6 +434,15 @@ async function init() {
     if (birds) birds.update(elapsed);
     if (harborLife.foamMat?.map) harborLife.foamMat.map.offset.x -= delta * 0.035;
     if (sky?.material?.uniforms?.time) sky.material.uniforms.time.value += delta * 30;
+
+    // 3g. God rays / lens flare toward the sun
+    updateSunRays();
+
+    // 3h. Cinematic pass (DOF focus on the look-at target, grain time)
+    if (cinematicPass.enabled) {
+      cinematicPass.uniforms.uFocus.value = camera.position.distanceTo(controls.target);
+      cinematicPass.uniforms.uTime.value = elapsed;
+    }
 
     composer.render();
 

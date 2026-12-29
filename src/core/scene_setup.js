@@ -84,11 +84,16 @@ export function createCoreScene(container) {
   skyUniforms.mieDirectionalG.value = 0.8;
   skyUniforms.cloudDensity.value = 0.3;
   // Scale the HDR sky radiance via a uniform so presets can tune it instead
-  // of clipping to white near the horizon.
+  // of clipping to white near the horizon. uCityGlow adds a warm light
+  // pollution band above the horizon at night/dusk.
   sky.material.fragmentShader = sky.material.fragmentShader
-    .replace('void main() {', 'uniform float uSkyScale;\nvoid main() {')
-    .replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( texColor * uSkyScale, 1.0 );');
+    .replace('void main() {', 'uniform float uSkyScale;\nuniform float uCityGlow;\nvoid main() {')
+    .replace(
+      'gl_FragColor = vec4( texColor, 1.0 );',
+      'gl_FragColor = vec4( texColor * uSkyScale + uCityGlow * vec3(1.0, 0.52, 0.22) * 0.045 * smoothstep(0.3, 0.0, max(direction.y, 0.0)), 1.0 );'
+    );
   skyUniforms.uSkyScale = { value: 0.22 };
+  skyUniforms.uCityGlow = { value: 0 };
   sky.material.needsUpdate = true;
   scene.add(sky);
 
@@ -138,6 +143,7 @@ export function createCoreScene(container) {
       if (preset.cloudCoverage !== undefined) u.cloudCoverage.value = preset.cloudCoverage;
     }
     skyUniforms.uSkyScale.value = preset.skyScale ?? 0.22;
+    skyUniforms.uCityGlow.value = Math.min(1, (preset.emissiveIntensity ?? 0) * 0.6);
 
     // Rebuild the image-based lighting from the updated sky (skippable while
     // the day-cycle interpolates every frame; it rebuilds on a throttle)
@@ -170,28 +176,28 @@ export const SUN_PRESETS = {
     elevation: 58, azimuth: 195,
     sunColor: 0xfff6e8, sunIntensity: 2.7, exposure: 0.68,
     fogColor: 0xbdd7e6, fogDensity: 0.00008,
-    rayleigh: 1.6, mieCoefficient: 0.0025, cloudCoverage: 0.08,
+    rayleigh: 1.6, mieCoefficient: 0.0025, cloudCoverage: 0.12,
     envIntensity: 0.3, skyScale: 0.15, emissiveIntensity: 0
   },
   afternoon: {
     elevation: 38, azimuth: 252,
     sunColor: 0xfff1dc, sunIntensity: 2.0, exposure: 0.8,
     fogColor: 0xbcd6e4, fogDensity: 0.00009,
-    rayleigh: 2.2, mieCoefficient: 0.002, cloudCoverage: 0.0,
+    rayleigh: 2.2, mieCoefficient: 0.002, cloudCoverage: 0.1,
     envIntensity: 0.28, skyScale: 0.15, emissiveIntensity: 0
   },
   sunset: {
     elevation: 8, azimuth: 262,
     sunColor: 0xffa25a, sunIntensity: 2.2, exposure: 1.15,
     fogColor: 0xe8c2a0, fogDensity: 0.00011,
-    rayleigh: 3.0, mieCoefficient: 0.006, cloudCoverage: 0.25,
+    rayleigh: 3.0, mieCoefficient: 0.006, cloudCoverage: 0.28,
     envIntensity: 0.45, skyScale: 0.5, emissiveIntensity: 0.45
   },
   night: {
     elevation: 14, azimuth: 240,
     sunColor: 0x9fb4ff, sunIntensity: 0.22, exposure: 1.15,
     fogColor: 0x0d1622, fogDensity: 0.00012,
-    rayleigh: 0.6, mieCoefficient: 0.001, cloudCoverage: 0.1,
+    rayleigh: 0.6, mieCoefficient: 0.001, cloudCoverage: 0.14,
     envIntensity: 0.06, skyScale: 0.015, emissiveIntensity: 1.8
   }
 };
@@ -424,8 +430,216 @@ class SSAOBlurPass extends ShaderPass {
 }
 
 /**
+ * Screen-space god rays (radial bright-pixel blur toward the sun) plus a
+ * procedural lens flare (core glow, anamorphic streak, halo, ghosts).
+ */
+const SunRaysFlareShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uSunUv: { value: new THREE.Vector2(0.5, 0.5) },
+    uSunVisible: { value: 0 },
+    uAspect: { value: 1 },
+    uRaysIntensity: { value: 0.55 },
+    uFlareIntensity: { value: 0.85 },
+    uThreshold: { value: 0.85 }
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform vec2 uSunUv;
+    uniform float uSunVisible;
+    uniform float uAspect;
+    uniform float uRaysIntensity;
+    uniform float uFlareIntensity;
+    uniform float uThreshold;
+    varying vec2 vUv;
+
+    float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+    void main() {
+      vec4 color = texture2D(tDiffuse, vUv);
+      if (uSunVisible <= 0.001) {
+        gl_FragColor = color;
+        return;
+      }
+
+      // --- God rays: march from the pixel toward the sun ---
+      const int STEPS = 24;
+      vec2 dir = (uSunUv - vUv) * 0.55;
+      vec2 coord = vUv;
+      float illum = 0.0;
+      float weight = 1.0;
+      for (int i = 0; i < STEPS; i++) {
+        coord += dir / float(STEPS);
+        vec2 c = clamp(coord, 0.0, 1.0);
+        float l = luma(texture2D(tDiffuse, c).rgb);
+        illum += max(0.0, min(l, 8.0) - uThreshold) * weight;
+        weight *= 0.94;
+      }
+      illum /= float(STEPS);
+      vec3 rays = vec3(1.0, 0.82, 0.58) * illum * uRaysIntensity;
+
+      // --- Procedural lens flare ---
+      // Occlusion test: is the sun pixel actually bright (not behind a building)?
+      float sunLum = luma(texture2D(tDiffuse, clamp(uSunUv, 0.0, 1.0)).rgb);
+      float occ = smoothstep(0.35, 0.9, sunLum);
+
+      vec2 d = vUv - uSunUv;
+      d.x *= uAspect;
+      float r = length(d);
+
+      float glow = exp(-r * 8.0) * 0.5 + exp(-r * 26.0) * 1.0;
+      float streak = exp(-abs(d.y) * 110.0) * exp(-abs(d.x) * 2.2) * 0.5;
+      float ring = smoothstep(0.018, 0.0, abs(r - 0.24)) * 0.12;
+
+      // Ghosts along the sun -> screen-center axis
+      vec2 axis = vec2(0.5) - uSunUv;
+      vec3 ghosts = vec3(0.0);
+      for (int i = 0; i < 4; i++) {
+        float t = 1.25 + float(i) * 0.55;
+        vec2 gp = uSunUv + axis * t;
+        vec2 gd = vUv - gp;
+        gd.x *= uAspect;
+        float gr = length(gd);
+        float gsize = 0.055 + float(i) * 0.025;
+        float g = smoothstep(gsize, 0.0, gr) * (0.16 - float(i) * 0.025);
+        vec3 tint = mix(vec3(1.0, 0.6, 0.35), vec3(0.45, 0.7, 1.0), float(i) / 4.0);
+        ghosts += tint * g;
+      }
+
+      vec3 flare = vec3(1.0, 0.85, 0.62) * (glow + streak + ring) + ghosts;
+      color.rgb += (rays + flare * uFlareIntensity * occ) * uSunVisible;
+      gl_FragColor = color;
+    }
+  `
+};
+
+class SunRaysFlarePass extends ShaderPass {
+  constructor() {
+    super(SunRaysFlareShader);
+  }
+}
+
+/**
+ * Cinematic pass: depth-of-field (circle-of-confusion blur using the scene
+ * depth packed in the SSAO target), warm color grade, vignette and film grain.
+ * Disabled unless cinematic/photo mode is active.
+ */
+const CinematicShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tDepth: { value: null },
+    uResolution: { value: new THREE.Vector2(1, 1) },
+    uNear: { value: 0.5 },
+    uFar: { value: 30000 },
+    uFocus: { value: 500 },
+    uDofStrength: { value: 2.2 },
+    uVignette: { value: 0.6 },
+    uGrain: { value: 0.035 },
+    uWarmth: { value: 0.12 },
+    uTime: { value: 0 }
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform vec2 uResolution;
+    uniform float uNear;
+    uniform float uFar;
+    uniform float uFocus;
+    uniform float uDofStrength;
+    uniform float uVignette;
+    uniform float uGrain;
+    uniform float uWarmth;
+    uniform float uTime;
+    varying vec2 vUv;
+
+    float linearDepth(float d) {
+      float z = d * 2.0 - 1.0;
+      return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
+    }
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+    }
+
+    void main() {
+      vec4 color = texture2D(tDiffuse, vUv);
+      vec3 rgb = color.rgb;
+
+      // --- Depth of field ---
+      float raw = texture2D(tDepth, vUv).a;
+      if (raw < 0.9999) {
+        float lin = linearDepth(raw);
+        float coc = clamp(abs(lin - uFocus) / max(lin, 1.0) * uDofStrength, 0.0, 1.0);
+        float radius = coc * 13.0 * (uResolution.y / 800.0);
+        if (radius > 0.6) {
+          vec3 sum = rgb;
+          float wsum = 1.0;
+          for (int i = 0; i < 16; i++) {
+            float fi = float(i);
+            float ang = fi * 2.39996323;
+            float rad = sqrt((fi + 0.5) / 16.0) * radius;
+            vec2 off = vec2(cos(ang), sin(ang)) * rad / uResolution;
+            sum += texture2D(tDiffuse, clamp(vUv + off, 0.0, 1.0)).rgb;
+            wsum += 1.0;
+          }
+          rgb = sum / wsum;
+        }
+      }
+
+      // --- Warm cinematic grade ---
+      rgb *= vec3(1.0 + uWarmth * 0.5, 1.0 + uWarmth * 0.12, 1.0 - uWarmth * 0.55);
+
+      // --- Vignette ---
+      vec2 q = vUv - 0.5;
+      float aspect = uResolution.x / uResolution.y;
+      q.x *= aspect;
+      float vig = smoothstep(0.95, 0.28, length(q));
+      rgb *= mix(1.0, vig, uVignette);
+
+      // --- Film grain ---
+      float n = hash(vUv * uResolution + fract(uTime) * 97.0);
+      rgb += (n - 0.5) * uGrain;
+
+      gl_FragColor = vec4(rgb, color.a);
+    }
+  `
+};
+
+class CinematicPass extends ShaderPass {
+  constructor(ssaoPass, camera, width, height) {
+    super(CinematicShader);
+    this.ssaoPass = ssaoPass;
+    this.camera = camera;
+    this.uniforms.uResolution.value.set(width, height);
+    this.needsSwap = true;
+  }
+
+  render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+    this.uniforms.tDepth.value = this.ssaoPass.aoTarget.texture;
+    this.uniforms.uResolution.value.set(readBuffer.width, readBuffer.height);
+    this.uniforms.uNear.value = this.camera.near;
+    this.uniforms.uFar.value = this.camera.far;
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+  }
+}
+
+/**
  * Post-processing pipeline: linear render -> SSAO + bilateral blur -> subtle bloom
- * -> tone mapping + sRGB -> SMAA
+ * -> god rays + lens flare -> (cinematic DOF/grade) -> tone mapping + sRGB -> SMAA
  */
 export function createPostprocessing(renderer, scene, camera) {
   const size = renderer.getSize(new THREE.Vector2());
@@ -450,6 +664,11 @@ export function createPostprocessing(renderer, scene, camera) {
   composer.addPass(ssaoBlurPass);
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.16, 0.5, 0.92);
   composer.addPass(bloomPass);
+  const sunRaysPass = new SunRaysFlarePass();
+  composer.addPass(sunRaysPass);
+  const cinematicPass = new CinematicPass(ssaoPass, camera, w, h);
+  cinematicPass.enabled = false;
+  composer.addPass(cinematicPass);
   composer.addPass(new OutputPass());
   const smaaPass = new SMAAPass();
   smaaPass.setSize(w, h);
@@ -471,7 +690,7 @@ export function createPostprocessing(renderer, scene, camera) {
     }
   }
 
-  return { composer, bloomPass, ssaoPass, ssaoBlurPass, smaaPass, resize };
+  return { composer, bloomPass, ssaoPass, ssaoBlurPass, sunRaysPass, cinematicPass, smaaPass, resize };
 }
 
 /**

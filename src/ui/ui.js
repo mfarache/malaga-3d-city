@@ -373,6 +373,38 @@ export class MalagaUI {
       .sidebar-toggle-btn:hover {
         background: rgba(255, 255, 255, 0.2);
       }
+
+      /* Cinematic mode */
+      .cinematic-bars {
+        display: none;
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 60;
+      }
+      .ui-root.cinematic .cinematic-bars { display: block; }
+      .ui-root.cinematic .malaga-ui,
+      .ui-root.cinematic .sidebar-toggle-btn { display: none; }
+      .cine-bar {
+        position: absolute;
+        left: 0;
+        width: 100%;
+        height: 9%;
+        background: #000;
+      }
+      .cine-bar-top { top: 0; }
+      .cine-bar-bottom { bottom: 0; }
+      .cine-hint {
+        position: absolute;
+        bottom: calc(9% + 8px);
+        left: 50%;
+        transform: translateX(-50%);
+        color: rgba(255, 255, 255, 0.55);
+        font-size: 11px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -404,6 +436,10 @@ export class MalagaUI {
             <button class="malaga-btn" id="btn-wireframe" title="Alternar alambre">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
               Mallas
+            </button>
+            <button class="malaga-btn" id="btn-cinematic" title="Modo cine (P)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+              Cine
             </button>
           </div>
         </header>
@@ -476,7 +512,15 @@ export class MalagaUI {
       <button class="sidebar-toggle-btn" id="btn-toggle-sidebar" title="Mostrar/Ocultar panel">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
       </button>
+
+      <!-- Cinematic letterbox overlay -->
+      <div class="cinematic-bars" id="cinematic-bars">
+        <div class="cine-bar cine-bar-top"></div>
+        <div class="cine-bar cine-bar-bottom"></div>
+        <div class="cine-hint">Modo Cine · P o Esc para salir</div>
+      </div>
     `;
+    uiRoot.className = 'ui-root';
     this.container.appendChild(uiRoot);
 
     this.attachEventListeners();
@@ -512,6 +556,13 @@ export class MalagaUI {
       if (this.callbacks.onToggleWireframe) {
         this.callbacks.onToggleWireframe(wireframeBtn.classList.contains('active'));
       }
+    });
+
+    // Cinematic mode toggle
+    const cinematicBtn = this.container.querySelector('#btn-cinematic');
+    cinematicBtn.addEventListener('click', () => {
+      const active = !cinematicBtn.classList.contains('active');
+      if (this.callbacks.onToggleCinematic) this.callbacks.onToggleCinematic(active);
     });
 
     // Tour chips
@@ -639,6 +690,16 @@ export class MalagaUI {
         c.classList.remove('active');
       }
     });
+  }
+
+  /**
+   * Toggle cinematic presentation: hide UI, show letterbox bars
+   */
+  setCinematicMode(on) {
+    const root = this.container.querySelector('.ui-root');
+    if (root) root.classList.toggle('cinematic', on);
+    const btn = this.container.querySelector('#btn-cinematic');
+    if (btn) btn.classList.toggle('active', on);
   }
 
   updateStats(text) {

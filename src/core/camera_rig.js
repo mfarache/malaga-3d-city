@@ -102,6 +102,51 @@ export const MALAGA_TOURS = {
 };
 
 /**
+ * Show-reel shots: hard cuts between eased camera moves over the landmarks.
+ * Each shot interpolates camera position and look-at target.
+ */
+export function createShowReel() {
+  const v = (x, y, z) => new THREE.Vector3(x, y, z);
+  return [
+    { // 1. Aerial establishing shot over the bay
+      fromPos: v(950, 950, 1950), fromTarget: v(0, 40, -300),
+      toPos: v(480, 640, 1300), toTarget: v(0, 30, -250),
+      duration: 8
+    },
+    { // 2. Gibralfaro castle orbit
+      fromPos: v(1250, 270, 560), fromTarget: v(862, 150, 182),
+      toPos: v(560, 175, 320), toTarget: v(862, 140, 182),
+      duration: 7
+    },
+    { // 3. Alcazaba walls
+      fromPos: v(120, 115, 170), fromTarget: v(488, 68, -76),
+      toPos: v(790, 95, 70), toTarget: v(488, 68, -76),
+      duration: 7
+    },
+    { // 4. Cathedral tilt-up
+      fromPos: v(265, 40, -55), fromTarget: v(160, 38, -181),
+      toPos: v(120, 100, -35), toTarget: v(160, 62, -181),
+      duration: 7
+    },
+    { // 5. Malagueta beach skim
+      fromPos: v(1380, 48, -400), fromTarget: v(1120, 8, -650),
+      toPos: v(720, 42, -730), toTarget: v(1080, 8, -600),
+      duration: 7
+    },
+    { // 6. Port, cranes and the cruise ship
+      fromPos: v(680, 75, -820), fromTarget: v(1250, 12, -1300),
+      toPos: v(280, 62, -1220), toTarget: v(1150, 16, -1400),
+      duration: 7
+    },
+    { // 7. Sunset wide over the city
+      fromPos: v(420, 230, 720), fromTarget: v(0, 40, -400),
+      toPos: v(-220, 310, 1120), toTarget: v(0, 40, -300),
+      duration: 8
+    }
+  ];
+}
+
+/**
  * Generate a cinematic flythrough spline through key Málaga landmarks
  */
 export function createCinematicTourPath() {
