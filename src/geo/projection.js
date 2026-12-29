@@ -211,6 +211,22 @@ const FACADE_VARIANTS = [
     glass: ['#9fc2d6', '#4a6d86', '#22384a'],
     ground: '#9a9a94', groundRough: 150, stoneLines: false,
     balcony: false, modern: true, litChance: 0.42
+  },
+  {
+    // Modern glass curtain-wall tower (office / hotel)
+    wall: '#3d586c', wallNoise: [90, 120, 140], wallRough: 40, curtain: true,
+    shutter: null, frame: '#aab2b8', mullion: '#8d979e',
+    glass: ['#a9cbdf', '#5a819c', '#2c465c'],
+    ground: '#4a5560', groundRough: 60, stoneLines: false,
+    balcony: false, modern: true, litChance: 0.4
+  },
+  {
+    // Industrial / warehouse brick with wide multi-pane windows
+    wall: '#9c6a52', wallNoise: [130, 90, 70], wallRough: 235, brick: true, industrial: true,
+    shutter: null, frame: '#c9c4b8', mullion: '#b8b3a6',
+    glass: ['#8fa9b8', '#4a5e6e', '#26343e'],
+    ground: '#857868', groundRough: 200, stoneLines: false,
+    balcony: false, modern: false, litChance: 0.25
   }
 ];
 
@@ -281,15 +297,19 @@ function makeRepeatTexture(canvas, srgb = false) {
  *  - emissiveMap  randomly lit windows for night/dusk
  */
 export function createFacadeTextureSet(variantId = 0) {
+  // Layout coordinates are authored in a 256-unit space; canvases are 512 px
+  // (2×) so fine details (sills, grime, grain, mullions) stay crisp up close.
   const size = 256;
+  const PX = 512;
+  const SCALE = 2;
   const floorHeight = 85;
   const v = FACADE_VARIANTS[variantId] || FACADE_VARIANTS[0];
   const rand = seededRandom(1000 + variantId * 77);
 
   const mk = () => {
     const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
+    c.width = PX;
+    c.height = PX;
     return c;
   };
   const cColor = mk(), cHeight = mk(), cRough = mk(), cEmissive = mk(), cMetal = mk();
@@ -298,6 +318,7 @@ export function createFacadeTextureSet(variantId = 0) {
   const rctx = cRough.getContext('2d');
   const ectx = cEmissive.getContext('2d');
   const mctx = cMetal.getContext('2d');
+  for (const c of [ctx, hctx, rctx, ectx, mctx]) c.scale(SCALE, SCALE);
 
   // --- Base fills ---
   ctx.fillStyle = v.wall;
@@ -343,14 +364,84 @@ export function createFacadeTextureSet(variantId = 0) {
     }
   }
 
+  // --- Curtain-wall variant: full-height glass grid with spandrel bands ---
+  if (v.curtain) {
+    ctx.fillStyle = v.wall;
+    ctx.fillRect(0, 0, size, size);
+    hctx.fillStyle = '#3a3a3a';
+    hctx.fillRect(0, 0, size, size);
+    rctx.fillStyle = 'rgb(28,28,28)';
+    rctx.fillRect(0, 0, size, size);
+    mctx.fillStyle = 'rgb(205,205,205)';
+    mctx.fillRect(0, 0, size, size);
+    const cols = 8, rowsPerFloor = 4;
+    const cw = size / cols, ch = floorHeight / rowsPerFloor;
+    for (let fy = 0; fy < 2; fy++) {
+      const yBase = size - (fy + 1) * floorHeight;
+      for (let r = 0; r < rowsPerFloor; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = c * cw, y = yBase + r * ch;
+          const bright = 0.55 + rand() * 0.35;
+          ctx.globalAlpha = bright;
+          const g = ctx.createLinearGradient(x, y, x, y + ch);
+          g.addColorStop(0, v.glass[0]);
+          g.addColorStop(1, v.glass[2]);
+          ctx.fillStyle = g;
+          ctx.fillRect(x + 1.5, y + 1.5, cw - 3, ch - 3);
+          ctx.globalAlpha = 1;
+          if (r === 0) {
+            ctx.fillStyle = v.wall;
+            ctx.fillRect(x, y, cw, ch * 0.45);
+            hctx.fillStyle = '#7a7a7a';
+            hctx.fillRect(x, y, cw, ch * 0.45);
+            rctx.fillStyle = 'rgb(170,170,170)';
+            rctx.fillRect(x, y, cw, ch * 0.45);
+            mctx.fillStyle = 'rgb(20,20,20)';
+            mctx.fillRect(x, y, cw, ch * 0.45);
+          } else if (rand() < v.litChance * 0.5) {
+            const lb = 0.55 + rand() * 0.45;
+            ectx.fillStyle = `rgb(${Math.round(255 * lb)},${Math.round(205 * lb)},${Math.round(120 * lb)})`;
+            ectx.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+          }
+        }
+      }
+    }
+    // Mullion grid
+    ctx.strokeStyle = v.mullion;
+    ctx.lineWidth = 1.6;
+    hctx.fillStyle = '#a8a8a8';
+    rctx.fillStyle = 'rgb(120,120,120)';
+    mctx.fillStyle = 'rgb(50,50,50)';
+    for (let c = 0; c <= cols; c++) {
+      const x = c * cw;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size - floorHeight); ctx.stroke();
+      hctx.fillRect(x - 0.8, 0, 1.6, size - floorHeight);
+      rctx.fillRect(x - 0.8, 0, 1.6, size - floorHeight);
+      mctx.fillRect(x - 0.8, 0, 1.6, size - floorHeight);
+    }
+    for (let fy = 0; fy < 2; fy++) {
+      for (let r = 0; r <= rowsPerFloor; r++) {
+        const y = size - (fy + 1) * floorHeight + r * ch;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+        hctx.fillRect(0, y - 0.8, size, 1.6);
+        rctx.fillRect(0, y - 0.8, size, 1.6);
+        mctx.fillRect(0, y - 0.8, size, 1.6);
+      }
+    }
+  }
+
   // --- Window layout ---
   const windows = [];
-  for (let f = 1; f <= 2; f++) {
-    const yBase = size - f * floorHeight;
-    if (v.modern) {
-      for (const wx of [10, 136]) windows.push({ f, x: wx, y: yBase + 16, w: 110, h: 52 });
-    } else {
-      for (let wx = 16; wx < 240; wx += 56) windows.push({ f, x: wx, y: yBase + 18, w: 28, h: 44 });
+  if (!v.curtain) {
+    for (let f = 1; f <= 2; f++) {
+      const yBase = size - f * floorHeight;
+      if (v.modern) {
+        for (const wx of [10, 136]) windows.push({ f, x: wx, y: yBase + 16, w: 110, h: 52 });
+      } else if (v.industrial) {
+        for (let wx = 14; wx < 230; wx += 76) windows.push({ f, x: wx, y: yBase + 26, w: 60, h: 32 });
+      } else {
+        for (let wx = 16; wx < 240; wx += 56) windows.push({ f, x: wx, y: yBase + 18, w: 28, h: 44 });
+      }
     }
   }
 
@@ -370,6 +461,9 @@ export function createFacadeTextureSet(variantId = 0) {
     if (v.modern) {
       ctx.fillRect(x + ww / 2 - 1, y, 2, wh);
       if (ww > 80) ctx.fillRect(x + ww / 4 - 1, y, 2, wh), ctx.fillRect(x + (3 * ww) / 4 - 1, y, 2, wh);
+    } else if (v.industrial) {
+      for (let mx = x + ww / 4; mx < x + ww - 2; mx += ww / 4) ctx.fillRect(mx - 1, y, 2, wh);
+      ctx.fillRect(x, y + wh / 2 - 1, ww, 2);
     } else {
       ctx.fillRect(x + ww / 2 - 1, y, 2, wh);
       ctx.fillRect(x, y + wh / 2 - 1, ww, 2);
@@ -513,6 +607,30 @@ export function createFacadeTextureSet(variantId = 0) {
       ectx.fillStyle = '#000000';
       for (let mx = 12; mx < size - 12; mx += 58) ectx.fillRect(mx, groundY + 24, 3, floorHeight - 34);
     }
+  } else if (v.industrial) {
+    // Industrial loading door + small office window
+    ctx.fillStyle = '#3b3a36';
+    ctx.fillRect(40, groundY + 14, 120, floorHeight - 14);
+    ctx.fillStyle = '#5a5852';
+    for (let dy = groundY + 22; dy < size - 6; dy += 10) ctx.fillRect(44, dy, 112, 2);
+    hctx.fillStyle = '#2e2e2e';
+    hctx.fillRect(40, groundY + 14, 120, floorHeight - 14);
+    rctx.fillStyle = 'rgb(190,190,190)';
+    rctx.fillRect(40, groundY + 14, 120, floorHeight - 14);
+    ctx.fillStyle = v.frame;
+    ctx.fillRect(186, groundY + 26, 46, 36);
+    ctx.fillStyle = '#3b4c58';
+    ctx.fillRect(189, groundY + 29, 40, 30);
+    hctx.fillStyle = '#303030';
+    hctx.fillRect(189, groundY + 29, 40, 30);
+    rctx.fillStyle = 'rgb(35,35,35)';
+    rctx.fillRect(189, groundY + 29, 40, 30);
+    mctx.fillStyle = 'rgb(190,190,190)';
+    mctx.fillRect(189, groundY + 29, 40, 30);
+    if (rand() < 0.4) {
+      ectx.fillStyle = 'rgb(200,170,110)';
+      ectx.fillRect(189, groundY + 29, 40, 30);
+    }
   } else {
     // Arched doorway / shopfront
     ctx.fillStyle = '#2a2622';
@@ -545,7 +663,42 @@ export function createFacadeTextureSet(variantId = 0) {
     }
   }
 
-  const normalTex = heightCanvasToNormalTexture(cHeight, 2.4);
+  // --- Weathering & fine articulation (drawn at 512 px) ---
+  // Floor-slab cornice line between the two tiled floors
+  ctx.fillStyle = 'rgba(90, 80, 70, 0.28)';
+  ctx.fillRect(0, floorHeight - 2, size, 2.4);
+  hctx.fillStyle = '#a2a2a2';
+  hctx.fillRect(0, floorHeight - 2, size, 2.4);
+  // Window sills + grime streaks running down from each window
+  for (const w of windows) {
+    const { x, y, w: ww, h: wh } = w;
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(x - 3, y + wh + 2, ww + 6, 2.2);
+    ctx.fillStyle = 'rgba(50,45,40,0.35)';
+    ctx.fillRect(x - 3, y + wh + 4.2, ww + 6, 1.6);
+    const gr = ctx.createLinearGradient(0, y + wh + 5, 0, y + wh + 34);
+    gr.addColorStop(0, 'rgba(55,48,40,0.22)');
+    gr.addColorStop(1, 'rgba(55,48,40,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(x + 2, y + wh + 5, ww - 4, 30);
+  }
+  // Faint vertical weather stains
+  for (let i = 0; i < 10; i++) {
+    const sx = rand() * size, sw = 1 + rand() * 3, sh = 30 + rand() * 90, sy = rand() * (size - sh);
+    const gr = ctx.createLinearGradient(0, sy, 0, sy + sh);
+    gr.addColorStop(0, 'rgba(60,52,44,0.14)');
+    gr.addColorStop(1, 'rgba(60,52,44,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(sx, sy, sw, sh);
+  }
+  // Fine plaster grain
+  for (let i = 0; i < 1400; i++) {
+    const x = rand() * size, y = rand() * size;
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+    ctx.fillRect(x, y, 0.5 + rand() * 0.8, 0.5 + rand() * 0.8);
+  }
+
+  const normalTex = heightCanvasToNormalTexture(cHeight, 4.6);
   return {
     map: makeRepeatTexture(cColor, true),
     normalMap: normalTex,

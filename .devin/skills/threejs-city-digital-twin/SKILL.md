@@ -219,30 +219,50 @@ before moving on. Commit after each milestone (one commit per phase works well).
 - **Plain words:** shadows are razor-sharp up close (0.25 m per shadow texel)
   and still cover the whole city from above — instead of blurry everywhere.
 
-### 2.5 Facade UV mapping: ground floor once, upper floors tiled
-- **Do:** extrude walls keep only bottom+top vertices, so you can't cut a band
-  in geometry — patch the shader (`material.onBeforeCompile`): pass a
-  per-vertex `aGroundElev` attribute, compute `h = position.y − aGroundElev`,
-  map `h < 3.2 m` to the bottom third of the texture (shopfronts/arches) and
-  tile the upper two floors above (`0.332 + fract((h−3.2)/6.4)*0.668`).
-  Use this `facadeUv` for every map (map, normal, roughness, emissive).
-- **Plain words:** the ground-floor shopfront band appears once at street
-  level instead of repeating every 9 metres up the building.
+### 2.5 Facade UV mapping: arc-length U, ground floor once, upper floors tiled
+- **Do:** give every wall vertex a **U = arc-length along the footprint
+  perimeter / 12 m** (walk the footprint edges, project each vertex onto the
+  nearest edge, add the edge's cumulative length + a per-building offset from
+  `hash01(id)` so bays differ between neighbours). V comes from the shader:
+  patch the material (`onBeforeCompile`): pass a per-vertex `aGroundElev`
+  attribute, compute `h = position.y − aGroundElev`, map `h < 3.2 m` to the
+  bottom third of the texture (shopfronts/arches) and tile the upper two
+  floors above (`0.332 + fract((h−3.2)/6.4)*0.668`). Use this `facadeUv` for
+  every map (map, normal, roughness, metalness, emissive).
+- **Plain words:** windows repeat properly along every wall (no stretching),
+  and the ground-floor shopfront band appears once at street level instead of
+  repeating every 9 metres up the building.
+- **Gotcha:** never map U from world X (`u = x/12`): walls facing east/west
+  have constant X → they show a single stretched texture column. Arc-length
+  U fixes this; corners tie-break to the earlier edge's end, giving a
+  seamless wrap.
 - **Gotcha:** customProgramCacheKey must differ when shader source differs;
   per-variant materials need their own uniform (heightMap) injected in
   `onBeforeCompile`.
 
-### 2.6 Facade texture sets: 4 variants with full PBR maps
+### 2.6 Facade texture sets: 6 variants at 512 px with full PBR maps
 - **Do:** one canvas generator per variant → `{ map, normalMap, roughnessMap,
-  emissiveMap, heightMap }`. Variants: whitewashed stucco, ochre plaster,
-  brick, modern concrete/glass. Normal map from a grayscale height canvas
-  (Sobel); roughness: matte stucco ~215, glass ~30, frames ~140; emissive:
-  randomly lit windows (litChance ~0.34–0.42, warm colour, mullions black).
-  Pick variant per building by height/zone/hash (historic core → whitewash/
-  ochre, towers ≥ 24 m → modern glass). Merge walls per (variant, tile).
-- **Plain words:** not every house looks the same — whitewashed old town,
-  ochre, brick, and glass offices — and at night random windows light up.
-- **Verify:** 4 wall materials, ~112 tiles, shader compiled with `hAbove`.
+  emissiveMap, heightMap, metalnessMap }`. Variants: whitewashed stucco, ochre
+  plaster, brick, modern concrete, **glass curtain-wall tower** (8×4 pane grid
+  per floor, spandrel bands, mullions, lit panes), **industrial brick
+  warehouse** (wide multi-pane windows, loading door + office window).
+  Author layout in a 256-unit space but draw into **512 px canvases**
+  (`ctx.scale(2,2)` on every canvas), then add a fine-detail pass: window
+  sills + shadow line, **grime streaks under windows**, vertical weather
+  stains, ~1,400 plaster grain specks, floor-slab cornice line. Normal map
+  from the height canvas (Sobel) — **rescale the strength** when you double
+  resolution (~2.4 → ~4.6). Roughness: stucco ~215, glass ~30. **Metalness
+  map**: glass ~0.84, frames 0.2, stucco 0 — and set `material.metalness = 1`
+  + patch `#include <metalnessmap_fragment>` to sample with the POM UV so
+  windows actually mirror the IBL sky/sunset (dielectric glass alone only
+  reflects ~4 %).
+- Pick variant by height/zone/hash: historic core → whitewash/ochre/brick;
+  towers ≥ 34 m → 55 % curtain wall; ≥ 24 m → 25 % curtain / concrete;
+  outer low-rise → ~14 % industrial brick. Merge walls per (variant, tile).
+- **Plain words:** whitewashed old town, ochre, brick, glass offices and
+  warehouses — crisp up close, with dirty streaks under windows and glass
+  that reflects the sky.
+- **Verify:** 6 wall materials, 512² textures, shader compiled with `hAbove`.
 
 ### 2.7 Time-of-day presets + day cycle
 - **Do:** `SUN_PRESETS` objects with elevation, azimuth, sunColor/intensity,
@@ -279,28 +299,43 @@ before moving on. Commit after each milestone (one commit per phase works well).
 
 ## Phase 3 — Street-level detail (close-up wow)
 
-### 3.1 Roofs: flat + parapet + clutter, gabled for low-rise
-- **Do:** buildings ≥ 15.5 m (outside historic core) get a 0.9 m parapet slab
-  (extrude footprint +0.9 m above roofline, roof colour) and deterministic
-  clutter from `hash01(id)`: AC/HVAC boxes, stair cores, masts, TV antennas
-  (pole + crossbars), solar panels (tilted blue boxes), water tanks
-  (cylinders), satellite dishes, chimneys (on gabled roofs), roof gardens
-  (planters + small tree). Merge all clutter per tile into one mesh.
-- **Plain words:** roofs stop being bare slabs — air-conditioners, antennas,
-  solar panels, tanks and little gardens give the skyline real texture.
-- **Verify:** clutter count ~21k pieces; 30 clutter meshes.
+### 3.1 Roofs: PCA gables, recessed flat roofs, clutter & props
+- **Do — gabled roofs (low-rise):** find the ridge with **PCA** on the
+  footprint (principal axis = longest extent), ridge from `umin+inset` to
+  `umax−inset` (hip ends, `inset ≈ min(width·0.42, length·0.3)`), connect each
+  perimeter edge to the projected ridge points, ensure upward normals
+  (`ny < 0 → swap`). **Do not** pick the farthest vertex pair — for a
+  rectangle that's the diagonal and produces twisted roofs. Add eaves AO on
+  the wall below (darken wall vertex colours over the top ~1.6 m).
+- **Do — flat roofs (≥ 15.5 m, outside historic core):** recessed design:
+  roof **deck** = footprint extruded 0.55 m above roofline; **parapet ring** =
+  `ExtrudeGeometry` of the footprint shape with an inset hole (0.45 m miter
+  inset, 0.35 m tall, lighter coping colour) → total 0.9 m. Write an
+  `insetPolygon(ring, dist)` helper (bisector miter offset, reject results
+  with < 15 % of the original area). Clutter sits on the deck.
+- **Do — clutter & props** from `hash01(id)`: AC/HVAC boxes, stair cores,
+  masts, TV antennas (pole + crossbars), solar panels (tilted blue boxes),
+  water tanks (cylinders), satellite dishes, chimneys (gabled roofs), roof
+  gardens (planters + small tree), **pergolas** (4 posts + 5 slats),
+  **rooftop pools** (rim + water box), **skylights**. Merge clutter per tile.
+- **Plain words:** proper tiled gables along the building's long side,
+  flat roofs with a raised lip around a sunken deck, and a lively skyline of
+  antennas, panels, tanks, pergolas and little pools.
+- **Verify:** clutter count ~24k pieces; ~30 clutter meshes; flat-roof mesh
+  count doubles when you split deck + parapet ring (that's expected).
 
 ### 3.2 Parallax occlusion on facades (POM)
 - **Do:** in the facade shader, for fragments closer than 170 m (fade out
-  110–170 m): build tangent frame from world normal + world +x as U-tangent,
-  view vector in tangent space, ray-march the `uHeightMap` in 12 steps
-  (`deltaUv = (vTS.xy / max(vTS.z,0.3)) * 0.055 / 12`), then sample all maps
-  with the displaced UV.
+  110–170 m): build tangent frame from world normal (U tangent =
+  `normalize(cross(worldUp, worldNormal))`, V = `cross(N, T)` flipped so
+  `B.y > 0`), view vector in tangent space, ray-march the `uHeightMap` in 12
+  steps (`deltaUv = (vTS.xy / max(vTS.z,0.3)) * 0.055 / 12`), then sample all
+  maps with the displaced UV.
 - **Plain words:** windows and shopfronts look physically recessed when you
   look at a wall from the side — real depth without adding polygons.
 - **Gotcha:** distance-gate it (cost + shimmering far away); POM needs
-  `vWorldPos`/`vWorldNormal` varyings; walls facing east/west have degenerate
-  U-tangent (u = world x/12) — fall back to a valid axis.
+  `vWorldPos`/`vWorldNormal` varyings; with arc-length facade UVs the tangent
+  must be horizontal-perpendicular to the wall (`cross(up, N)`), not world +x.
 
 ### 3.3 Instanced street details (balconies, awnings, signs)
 - **Do:** one `InstancedMesh` of a unit `BoxGeometry(1,1,1)` scaled/rotated
@@ -313,38 +348,82 @@ before moving on. Commit after each milestone (one commit per phase works well).
 - **Plain words:** balconies, awnings and shop signs give the streets a
   lived-in silhouette — tens of thousands of props in one draw call.
 
-### 3.4 Vegetation with wind
-- **Do:** palms (tapered trunk + 11 drooping V-folded frond strips) and
-  broadleaf trees (trunk + 4 icosahedron blobs) with vertex colours; instanced.
-  Patch materials with a shared `uTime` uniform: sway = sin(t + instancePos)
-  × height × factor in the vertex shader (USE_INSTANCING block). OSM trees
-  (`pois.json.streetFurniture` type `tree`, e.g. 15.7k in Málaga) as a
-  low-poly instanced tree (84 verts) with instance colours.
-- **Plain words:** trees move gently in the breeze and are placed where the
-  real city has them, not scattered randomly.
+### 3.4 Vegetation: species mix, wind, contact blobs, billboard LOD
+- **Do — species mix:** build one vertex-coloured geometry per species and
+  assign species per tree deterministically by zone/hash: **orange tree**
+  (green canopy + 6 tiny orange tetrahedron fruits), **jacaranda** (violet
+  blobs), **ficus** (wide 3-blob dark canopy), **cypress** (cone column),
+  **pine** (tall trunk + flattened umbrella blobs, hills & parks), default
+  green. Group spots by species → one `InstancedMesh` per species inside a
+  `THREE.Group` (5–6 draw calls, ~150–220 verts each). Historic core →
+  orange/jacaranda; beach → cypress/jacaranda; parks → pine/ficus/jacaranda.
+  Palms: tapered trunk + 11 drooping V-folded frond strips.
+- **Do — wind:** shared `uTime` uniform, vertex shader sway
+  `sin(t + instancePos) × height` in the `USE_INSTANCING` block.
+- **Do — contact blobs:** instanced unit quad with a radial-alpha **black**
+  sprite (normal blending, depthWrite false) under every tree and car — one
+  cheap instanced mesh grounds hundreds of props (a few cm above sidewalk /
+  road / grass, size ≈ canopy or car footprint).
+- **Do — billboard LOD:** crossed-quad alpha billboards (2 quads, 4 tris,
+  painted 128 px canopy sprite: trunk + grey-shaded discs, `alphaTest 0.45`)
+  tinted per instance by species colour/size. Keep 15.7k street-tree
+  billboards + 4k park billboards; toggle **global** detail ↔ billboards at
+  focus distance ≈ 480 m (hides ~2–3M verts at overview, no per-instance
+  updates). Tree layer toggle sets a `treesVisible` flag and re-runs the LOD
+  function.
+- **Plain words:** orange trees in the old town, purple jacarandas, cypresses
+  at the beach, pines on the hills; soft shadows under every trunk; far away
+  the trees become cheap painted cards.
+- **Gotcha:** shared helpers (`hash01`, `pickStreetSpecies`, …) must live at
+  **module scope** — functions defined inside `buildCityBuildings` are not
+  visible to `buildStreetLife` / `buildParkGround`.
 
-### 3.5 Park ground cover
-- **Do:** OSM park polygons → `ShapeGeometry` draped on the terrain
+### 3.5 Park ground cover, paths, furniture, water
+- **Do — grass:** OSM park polygons → `ShapeGeometry` draped on the terrain
   (`y = elev + 0.14`, polygonOffset −1), per-park vertex tint, grass albedo
   canvas (blotches + wildflower speckles) + noise normal map, repeat ≈ 0.085
   (tile every ~12 m). Scatter extra trees inside each park (point-in-polygon
   sampling, cap 4,000).
-- **Plain words:** parks become grassy green patches with their own trees
-  instead of just photo pixels.
+- **Do — paths:** OSM footways/paths/pedestrian/track/steps whose midpoints
+  fall inside a park polygon → **sandy gravel ribbons** (2 m wide, elev
+  +0.17, vertex-coloured, polygonOffset −2) in one merged mesh.
+- **Do — furniture:** walk the path polylines with distance accumulators:
+  **benches** every ~24–40 m (instanced, wood seat + backrest + metal legs,
+  offset 1.8 m to one side, oriented along the path), **park lamps** every
+  ~30–50 m on the other side (instanced pole + emissive globe material whose
+  `emissiveIntensity` is driven by the night preset), **fountains** in large
+  parks (basin + water disc + pedestal + bowl, merged with vertex colours).
+  Put benches/lamps/fountains in a `parkFurniture` group toggled with the
+  trees layer.
+- **Do — water:** drape OSM water polygons on the terrain
+  (`y = max(0.8, terrainElevation(x,z) + 0.22)`) — a fixed y=0.8 puts inland
+  park ponds and the river underground.
+- **Plain words:** parks become walkable green places with gravel paths,
+  benches, glowing lamps and fountains — and their ponds are visible.
+- **Gotcha:** a park polygon at `elev+0.14` sits **below** road ribbons
+  (+0.15) — good, roads/paths stay on top.
 
-### 3.6 Street life: sidewalks, lamps, parked cars, moving traffic
-- **Do:** sidewalk ribbons (2 m wide, +0.12 m above road) along
-  residential/secondary/primary/tertiary/pedestrian roads, one merged mesh.
-  Lamps: instanced pole+arm + emissive head at OSM `lamp` positions + every
-  ~40–50 m along main roads; additive light pools at the same spots. Parked
-  cars: instanced low-poly car (body + dark cabin + wheel box) along roads
-  with `instanceColor` palette (~2.6k). Moving traffic: 420 instanced cars
-  walking road polylines by arc-length (`s += speed*dir*dt`, wrap), lane
-  offset 1.3 m to the right of travel direction, yaw from tangent; separate
-  instanced headlight/taillight boxes with emissive tied to night.
-- **Plain words:** sidewalks, streetlights, parked cars and actual moving
-  traffic — the city stops looking abandoned.
-- **Verify:** traffic moves ~11–13 m/s; night headlights emissive > 0.
+### 3.6 Street life: sidewalks, lamps, cars, moving traffic
+- **Do — sidewalks & lamps:** sidewalk ribbons (2 m wide, +0.12 m above road)
+  along residential/secondary/primary/tertiary/pedestrian roads, one merged
+  mesh. Lamps: instanced pole+arm + emissive head at OSM `lamp` positions +
+  every ~40–50 m along main roads; additive light pools at the same spots.
+- **Do — cars (two-part instancing):** body = a **side profile** (bumper,
+  hood, cowl, trunk) extruded across the width (~84 verts, `instanceColor`
+  metallic paint `metalness 0.55, roughness 0.3`); details = separate mesh
+  sharing the same matrices with a **glass cabin** (trapezoid extrusion) and
+  4 **open-ended octagonal cylinder wheels** (vertex-coloured, fixed dark
+  glass/rubber material). 2.6k parked + 420 moving cars. Contact blobs under
+  each car.
+- **Do — traffic:** cars walk road polylines by arc-length
+  (`s += speed*dir*dt`, wrap), lane offset 1.3 m to the right of travel
+  direction (negate tangent when `dir < 0`), yaw from tangent; separate
+  instanced headlight/taillight boxes with emissive tied to night; detail +
+  blob meshes updated with the same matrices.
+- **Plain words:** sidewalks, streetlights, real little cars (hood, roof,
+  glass, wheels) parked along the kerb and driving down the streets.
+- **Verify:** traffic moves ~11–13 m/s; night headlights emissive > 0; car
+  details count == body count.
 
 ### 3.7 Harbor, beach and sky life
 - **Do:** instanced sailboats (hull + mast + sail triangle), yachts, one
@@ -446,13 +525,15 @@ before moving on. Commit after each milestone (one commit per phase works well).
 - **Plain words:** the city is built from ~30 "lego blocks"; the GPU skips
   blocks outside the view instead of drawing everything every frame.
 
-### 6.2 Distance LOD1
+### 6.2 Distance LOD1 + prop LOD
 - **Do:** for every building also emit a cheap bbox box (walls tint sides,
   roof colour top, 30 verts) merged per tile → ~349k verts vs ~2M detail.
   Switch detail ↔ LOD1 at 1250/1450 m (hysteresis) per tile; hide street
-  detail beyond ~950 m focus distance.
-- **Plain words:** far away you see simple coloured boxes (invisible
-  difference from 1.5 km); up close you see full detail. Keeps 60 fps.
+  detail beyond ~950 m focus distance. Trees: detail species meshes ↔ crossed
+  alpha **billboards** at ~480 m focus distance (global toggle per frame).
+- **Plain words:** far away you see simple coloured boxes and painted tree
+  cards (invisible difference from 1.5 km); up close you see full detail.
+  Keeps 60 fps.
 
 ### 6.3 Instancing & budgets
 - **Do:** `InstancedMesh` for anything repeated (trees, lamps, cars, street
@@ -596,6 +677,16 @@ Rules of thumb:
 - [ ] High cameras + height fog: `maxDist` must reach the ground layer.
 - [ ] Traffic/boats: put lane offsets and right-hand side relative to travel direction (negate tangent when dir < 0).
 - [ ] 3DGS: verify alignment visually; Commons crowd photos only work for single photogenic buildings.
+- [ ] Facade U from world X stretches east/west walls → use perimeter arc-length U.
+- [ ] Glass without a metalness map only reflects ~4 % (dielectric) → metalnessMap + `metalness = 1`; patch `metalnessmap_fragment` to the POM UV.
+- [ ] Doubling texture resolution halves normal-map slope → rescale `heightCanvasToNormalTexture` strength (~2.4 → ~4.6).
+- [ ] Gable ridge: use PCA long axis (never farthest vertex pair = diagonal).
+- [ ] Recessed flat roofs: inset hole must be opposite winding / let ExtrudeGeometry normalise; reject inset areas < 15 % of the original.
+- [ ] Shared builder helpers (`hash01`, species pickers, geometry creators) must be module-scope, not nested in one builder.
+- [ ] Water polygons at fixed y=0.8 vanish underground inland → drape on `getTerrainElevation`.
+- [ ] Park grass at elev+0.14 sits below roads (+0.15) and paths (+0.17) — keep that ordering.
+- [ ] Tree billboard LOD: toggle per species group (global focus-distance switch), not per instance — avoids rewriting 15k matrices.
+- [ ] Contact-shadow blobs: black radial-alpha quads with normal blending (additive can't darken), a few cm above the surface, `depthWrite: false`.
 
 ---
 
@@ -605,10 +696,10 @@ Rules of thumb:
 | --- | --- | --- | --- |
 | 0 | Projection, merging, UI, layering, verify harness | S | makes everything else possible |
 | 1 | Orthophoto + LiDAR terrain/heights + roof colours | M | "that's actually the city" |
-| 2 | Sky/IBL/AgX/SMAA, SSAO+blur, dynamic shadows, facade UV fix, 4 variants + PBR maps, day cycle, night, water | L | photographic lighting |
-| 3 | Roof clutter, POM, balconies/awnings/signs, vegetation+wind, parks, street life, traffic, harbor/beach/birds | L | close-up richness + living city |
+| 2 | Sky/IBL/AgX/SMAA, SSAO+blur, dynamic shadows, facade UV fix, 6 variants + PBR/metalness maps at 512 px, day cycle, night, water | L | photographic lighting |
+| 3 | PCA gables + recessed flat roofs + roof props, POM, balconies/awnings/signs, species trees + billboards + contact blobs, parks (grass, paths, furniture, ponds), street life, two-part car mesh, traffic, harbor/beach/birds | L | close-up richness + living city |
 | 4 | God rays/flare, photo mode (DOF/grade/grain), show reel, sky glow | M | cinematic "wow" |
 | 5 | Click-to-inspect, pins + guided tour, minimap/compass/coords | M | digital-twin interactivity |
-| 6 | Tile chunking, LOD1, instancing | M | stays 60 fps |
+| 6 | Tile chunking, LOD1, tree billboard LOD, instancing | M | stays 60 fps |
 | 7 | SSR wet streets, height fog, walk mode | M | atmosphere / immersion |
 | 7.4 | 3DGS hero splats | L | photorealism — capture-dependent |

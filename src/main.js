@@ -151,6 +151,7 @@ async function init() {
   // Distance-based LOD: near tiles render full detail, far tiles render the
   // merged LOD1 boxes (with hysteresis to avoid flicker at the threshold)
   let buildingsVisible = true;
+  let treesVisible = true;
   const LOD_NEAR = 1250;
   const LOD_FAR = 1450;
   function updateBuildingLod() {
@@ -165,9 +166,19 @@ async function init() {
       for (const m of tile.detail) m.visible = buildingsVisible && showDetail;
       if (tile.lod) tile.lod.visible = buildingsVisible && !showDetail;
     }
+    const focusDist = camera.position.distanceTo(controls.target);
     if (cityResult.streetDetail) {
-      const focusDist = camera.position.distanceTo(controls.target);
       cityResult.streetDetail.visible = buildingsVisible && focusDist < 950;
+    }
+    // Tree LOD: detailed species meshes when close, crossed billboards far away
+    const farTrees = focusDist > 480;
+    if (streetLife) {
+      if (streetLife.streetTrees) streetLife.streetTrees.visible = treesVisible && !farTrees;
+      if (streetLife.treeBillboards) streetLife.treeBillboards.visible = treesVisible && farTrees;
+    }
+    if (parkGround) {
+      if (parkGround.parkTrees) parkGround.parkTrees.visible = treesVisible && !farTrees;
+      if (parkGround.parkTreeBillboards) parkGround.parkTreeBillboards.visible = treesVisible && farTrees;
     }
   }
 
@@ -179,8 +190,8 @@ async function init() {
   setProgress(80, 'Plantando palmeras y vegetación mediterránea...');
   const vegResult = buildVegetation(scene, naturalData, landmarks);
 
-  // 6a. Park ground cover (grass patches + extra trees from OSM parks)
-  const parkGround = buildParkGround(scene, naturalData, vegResult.windTime);
+  // 6a. Park ground cover (grass patches, paths, benches, lamps, fountains, trees)
+  const parkGround = buildParkGround(scene, naturalData, vegResult.windTime, roadsData);
 
   // 6b. Street life (sidewalks, OSM trees & lamps, parked cars)
   setProgress(84, 'Añadiendo aceras, farolas, árboles y tráfico aparcado...');
@@ -281,6 +292,9 @@ async function init() {
     }
     if (streetLife.lampPoolMat) {
       streetLife.lampPoolMat.opacity = Math.min(1, em * 1.25) * 0.55;
+    }
+    if (parkGround.parkLampMat) {
+      parkGround.parkLampMat.emissiveIntensity = Math.min(1, em * 1.3) * 2.0;
     }
     if (traffic) {
       const k = Math.min(1, em * 1.5);
@@ -383,12 +397,13 @@ async function init() {
           if (traffic.blobs) traffic.blobs.visible = visible;
         }
       } else if (layerName === 'trees') {
+        treesVisible = visible;
         if (vegResult.palmMesh) vegResult.palmMesh.visible = visible;
         if (vegResult.greenMesh) vegResult.greenMesh.visible = visible;
-        if (streetLife.streetTrees) streetLife.streetTrees.visible = visible;
         if (streetLife.treeBlobs) streetLife.treeBlobs.visible = visible;
-        if (parkGround.parkTrees) parkGround.parkTrees.visible = visible;
         if (parkGround.parkTreeBlobs) parkGround.parkTreeBlobs.visible = visible;
+        if (parkGround.parkFurniture) parkGround.parkFurniture.visible = visible;
+        updateBuildingLod();
       } else if (layerName === 'landmarks') {
         landmarksGroup.visible = visible;
       }
