@@ -571,6 +571,126 @@ ame: 'La Malagueta Beach',
         lon: -4.426562,
         elevation: 17,
         description: 'Málaga CF\'s 30,000-seat stadium in the north of the city, with blue-and-white stands and four corner floodlights.'
+      },
+      {
+        id: 'san_felipe_neri',
+        name: 'Iglesia de San Felipe Neri',
+        subtitle: 'Baroque Church & Octagonal Tower',
+        category: 'Baroque Church',
+        lat: 36.725857,
+        lon: -4.4218,
+        elevation: 16,
+        description: 'An 18th-century baroque church with a cream facade, statue niches and one of Málaga\'s most photographed octagonal tiled towers.'
+      },
+      {
+        id: 'san_juan',
+        name: 'Iglesia de San Juan',
+        subtitle: 'Oldest Parish in Málaga',
+        category: 'Mudéjar Church',
+        lat: 36.720517,
+        lon: -4.42339,
+        elevation: 6,
+        description: 'The oldest parish church in Málaga, with a tall tiered brick tower and an archway at its base in the heart of the old town.'
+      },
+      {
+        id: 'esperanza',
+        name: 'Basílica de la Esperanza',
+        subtitle: 'Basílica del Dulce Nombre de Jesús',
+        category: 'Neo-Gothic Basilica',
+        lat: 36.718123,
+        lon: -4.426848,
+        elevation: 4,
+        description: 'A 20th-century white basilica with a long nave, stained-glass arches, a bell-gable and a distinctive octagonal brick tower crowned by a green tiled dome.'
+      },
+      {
+        id: 'merced',
+        name: 'Plaza de la Merced',
+        subtitle: 'Obelisk Square & Picasso\'s Birthplace',
+        category: 'Historic Square',
+        lat: 36.72305,
+        lon: -4.4176,
+        elevation: 14,
+        description: 'One of Málaga\'s great squares, dominated by the white Torrijos obelisk and shaded by flowering trees, right beside Picasso\'s birthplace.'
+      },
+      {
+        id: 'casa_picasso',
+        name: 'Casa Natal de Picasso',
+        subtitle: 'Picasso\'s Birthplace Museum',
+        category: 'Historic House',
+        lat: 36.723669,
+        lon: -4.417918,
+        elevation: 13,
+        description: 'The 19th-century townhouse on Plaza de la Merced where Pablo Picasso was born in 1881, now a museum and foundation.'
+      },
+      {
+        id: 'thyssen',
+        name: 'Museo Carmen Thyssen',
+        subtitle: 'Palacio de Villalón',
+        category: 'Art Museum & Palace',
+        lat: 36.721438,
+        lon: -4.423155,
+        elevation: 6,
+        description: 'A 16th-century palace with a carved stone baroque portal and iron balconies, home to the Carmen Thyssen collection of Andalusian painting.'
+      },
+      {
+        id: 'cac',
+        name: 'CAC Málaga',
+        subtitle: 'Centro de Arte Contemporáneo',
+        category: 'Contemporary Art Centre',
+        lat: 36.714048,
+        lon: -4.425411,
+        elevation: 5,
+        description: 'Málaga\'s contemporary art centre: a white modernist cube with a glazed entrance, slatted pergola and roof lantern on the banks of the Guadalmedina.'
+      },
+      {
+        id: 'cementerio_ingles',
+        name: 'Cementerio Inglés',
+        subtitle: 'Historic English Cemetery',
+        category: 'Historic Cemetery',
+        lat: 36.721685,
+        lon: -4.406824,
+        elevation: 22,
+        description: 'Founded in 1831 as the first Protestant cemetery in Spain, a walled garden of cypresses, marble tombs and a small chapel near the seafront.'
+      },
+      {
+        id: 'fuerte_san_lorenzo',
+        name: 'Fuerte de San Lorenzo',
+        subtitle: 'Coastal Battery',
+        category: 'Coastal Fort',
+        lat: 36.71726,
+        lon: -4.424842,
+        elevation: 4,
+        description: 'An 18th-century coastal battery in the Soho district, with a low semicircular stone parapet facing the port.'
+      },
+      {
+        id: 'mirador_san_miguel',
+        name: 'Mirador de San Miguel',
+        subtitle: 'Panoramic Terrace over the Old Town',
+        category: 'Scenic Viewpoint',
+        lat: 36.733426,
+        lon: -4.41763,
+        elevation: 45,
+        description: 'A hillside viewpoint north of the old town with sweeping views over the cathedral, the port and the bay.'
+      },
+      {
+        id: 'parque_malaga',
+        name: 'Parque de Málaga',
+        subtitle: 'Paseo del Parque Gardens',
+        category: 'Botanical Park',
+        lat: 36.71931,
+        lon: -4.41722,
+        elevation: 5,
+        description: 'Málaga\'s palm-lined botanical park along the Paseo del Parque, laid out in 1897 with exotic trees, pergolas and fountains between the city and the port.'
+      },
+      {
+        id: 'plaza_constitucion',
+        name: 'Plaza de la Constitución',
+        subtitle: 'Civic Square at Calle Larios',
+        category: 'Historic Square',
+        lat: 36.72109,
+        lon: -4.42199,
+        elevation: 7,
+        description: 'Málaga\'s civic living room at the northern end of Calle Larios, with arcaded houses and the monument to the 1812 Constitution.'
       }
     ]
   };

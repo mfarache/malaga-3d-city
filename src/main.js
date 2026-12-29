@@ -340,6 +340,11 @@ async function init() {
       flyTo.flyTo(MALAGA_TOURS.overview.pos, MALAGA_TOURS.overview.target, 2.0);
       ui.setActiveTour('overview');
     },
+    onSelectLandmark: (lm) => {
+      stopCinematic();
+      closeGuide();
+      flyToLandmark(lm);
+    },
     onClearSelection: () => clearSelection(),
     onStartGuidedTour: () => startGuidedTour(),
     onGuideNext: () => nextGuide(),

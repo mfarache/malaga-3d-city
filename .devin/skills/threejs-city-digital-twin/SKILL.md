@@ -365,7 +365,22 @@ before moving on. Commit after each milestone (one commit per phase works well).
   tiered seating = open cylinders (risers) + `RingGeometry` (treads);
   stadium stands = stacked coloured boxes; glass market roofs = two tilted
   boxes + iron rib boxes + ridge lantern; balustrades = posts + rail boxes;
-  statues/posters = small coloured boxes or discs.
+  statues/posters = small coloured boxes or discs. Extra kit helpers worth
+  having: `pediment()` (indexed triangular prism with dummy UVs so it merges
+  with boxes), `halfDisc()` (half-cylinder pediment: `CylinderGeometry(r, r,
+  depth, 20, 1, false, π/2, π)` then `rotateX(π/2)`), `discFace()` (flat
+  disc facing ±z/±x for arches & oculi).
+- **Tour chips for every landmark:** the sidebar "Vistas Rápidas y Tours"
+  section should render the 6 curated tour chips **plus one quick-fly chip per
+  landmark** (dynamically from `pois.json`, in a scrollable
+  `#landmark-chips` container with its own `onSelectLandmark` callback that
+  calls the landmark fly-to). Clear the active state across both chip groups
+  when switching. Always fall back `lm.name || lm.subtitle || lm.id` — a
+  missing/typo'd `name` field in the POI data otherwise throws in the chip
+  renderer and shows "undefined" on the pin.
+- **Data hygiene:** after hand-editing `pois.json`, validate every landmark
+  has `id`, `name`, `lat`, `lon`, `elevation`, `description`; a key typo
+  (`"ame"` instead of `"name"`) silently breaks the pin label.
 
 ### 3.1 Roofs: PCA gables, recessed flat roofs, clutter & props
 - **Do — gabled roofs (low-rise):** find the ridge with **PCA** on the

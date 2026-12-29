@@ -214,6 +214,20 @@ export class MalagaUI {
         gap: 6px;
       }
 
+      .sidebar-section-sub {
+        font-size: 10.5px;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin: 8px 0 2px;
+      }
+
+      #landmark-chips {
+        max-height: 190px;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+
       .tour-chip {
         pointer-events: auto;
         background: rgba(255, 255, 255, 0.06);
@@ -551,6 +565,8 @@ export class MalagaUI {
                 <button class="tour-chip" data-tour="malagueta">Playa Malagueta</button>
                 <button class="tour-chip" data-tour="port">Puerto y Muelle Uno</button>
               </div>
+              <div class="sidebar-section-sub">Todos los monumentos</div>
+              <div class="tour-chips" id="landmark-chips"></div>
 
               <div class="sidebar-section-title" style="margin-top: 6px;">Hora del Día</div>
               <div class="tour-chips" id="sun-chips">
@@ -712,6 +728,7 @@ export class MalagaUI {
       chip.addEventListener('click', () => {
         tourChips.forEach(c => c.classList.remove('active'));
         chip.classList.add('active');
+        this.container.querySelectorAll('#landmark-chips .tour-chip').forEach(c => c.classList.remove('active'));
         const tourKey = chip.getAttribute('data-tour');
         if (this.callbacks.onSelectTour) {
           this.callbacks.onSelectTour(tourKey);
@@ -762,6 +779,36 @@ export class MalagaUI {
     this.landmarks = landmarks;
     this.onSelectPOI = onSelectPOI;
     this.renderPOIList();
+    this.renderLandmarkChips();
+  }
+
+  /**
+   * Populate the "Todos los monumentos" chips inside Vistas Rápidas y Tours —
+   * one quick-fly chip for every landmark.
+   */
+  renderLandmarkChips() {
+    const el = this.container.querySelector('#landmark-chips');
+    if (!el || !this.landmarks) return;
+    const shortName = (n) => (n || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+    el.innerHTML = this.landmarks.map(l =>
+      `<button class="tour-chip" data-landmark="${l.id}">${shortName(l.name || l.subtitle || l.id)}</button>`
+    ).join('');
+    el.querySelectorAll('.tour-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const lm = this.landmarks.find(x => x.id === chip.getAttribute('data-landmark'));
+        if (!lm) return;
+        this.container.querySelectorAll('#tour-chips .tour-chip').forEach(c => c.classList.remove('active'));
+        el.querySelectorAll('.tour-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        const listEl = this.container.querySelector('#poi-list');
+        if (listEl) {
+          listEl.querySelectorAll('.poi-card').forEach(c => c.classList.remove('active'));
+          const card = listEl.querySelector(`.poi-card[data-poi-id="${lm.id}"]`);
+          if (card) card.classList.add('active');
+        }
+        if (this.callbacks.onSelectLandmark) this.callbacks.onSelectLandmark(lm);
+      });
+    });
   }
 
   renderPOIList() {
@@ -817,6 +864,7 @@ export class MalagaUI {
         c.classList.remove('active');
       }
     });
+    this.container.querySelectorAll('#landmark-chips .tour-chip').forEach(c => c.classList.remove('active'));
   }
 
   /**
@@ -887,7 +935,7 @@ export class MalagaUI {
     this.pins = landmarks.map((lm) => {
       const el = document.createElement('button');
       el.className = 'poi-pin';
-      el.innerHTML = `<span class="poi-pin-dot"></span><span class="poi-pin-label">${lm.name}</span>`;
+      el.innerHTML = `<span class="poi-pin-dot"></span><span class="poi-pin-label">${lm.name || lm.subtitle || lm.id}</span>`;
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         if (onSelect) onSelect(lm);

@@ -1315,7 +1315,17 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
     concepcion: { r: 24, minArea: 350 },
     episcopal: { r: 26, minArea: 500 },
     pompidou: { r: 24, minArea: 250 },
-    rosaleda: { r: 70, minArea: 2000 }
+    rosaleda: { r: 70, minArea: 2000 },
+    san_felipe_neri: { r: 26, minArea: 450 },
+    san_juan: { r: 24, minArea: 400 },
+    esperanza: { r: 30, minArea: 450 },
+    merced: { r: 14, minArea: 1500 },
+    casa_picasso: { r: 14, minArea: 150 },
+    thyssen: { r: 24, minArea: 400 },
+    cac: { r: 26, minArea: 400 },
+    cementerio_ingles: { r: 32, minArea: 600 },
+    fuerte_san_lorenzo: { r: 18, minArea: 150 },
+    picasso_museum: { r: 24, minArea: 500 }
   };
   const suppressZones = [];
   for (const lm of landmarksList || []) {
