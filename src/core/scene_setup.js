@@ -3104,6 +3104,7 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
   let streetTrees = null;
   let treeBlobs = null;
   let treeBillboards = null;
+  let treePits = null;
   if (treeSpots.length > 0) {
     const treeMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -3164,6 +3165,24 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
     scene.add(streetTrees);
     treeBlobs = createContactBlobs(blobSpots, 'malaga_tree_blobs');
     if (treeBlobs) scene.add(treeBlobs);
+    // Dark soil tree pits on the sidewalk under each street tree
+    {
+      const pitGeo = new THREE.PlaneGeometry(1, 1);
+      pitGeo.rotateX(-Math.PI / 2);
+      const pitMat = new THREE.MeshStandardMaterial({ color: 0x2c2318, roughness: 0.95, metalness: 0 });
+      treePits = new THREE.InstancedMesh(pitGeo, pitMat, treeSpots.length);
+      const dummy = new THREE.Object3D();
+      treeSpots.forEach((s, i) => {
+        dummy.position.set(s.x, s.y + 0.285, s.z);
+        dummy.rotation.set(0, 0, 0);
+        const sc = 1.1 + Math.abs(Math.sin(s.x * 12.9 + s.z * 78.2)) * 0.45;
+        dummy.scale.set(sc, 1, sc);
+        dummy.updateMatrix();
+        treePits.setMatrixAt(i, dummy.matrix);
+      });
+      treePits.name = 'malaga_tree_pits';
+      scene.add(treePits);
+    }
     treeBillboards = createTreeBillboards(treeSpots, 'malaga_street_tree_billboards');
     if (treeBillboards) {
       treeBillboards.visible = false;
@@ -3171,14 +3190,13 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
     }
   }
 
-  // --- Parked cars: instanced two-part car (body tinted per instance + details) ---
+  // --- Parked cars: two-part instanced car/van groups (body tinted + details) ---
   const maxCars = 2600;
   let cars = null;
   let carDetails = null;
   let carBlobs = null;
+  let parkedCarCount = 0;
   if (carSpots.length > 0) {
-    const bodyGeo = createCarBodyGeometry();
-    const detailGeo = createCarDetailsGeometry();
     const bodyMat = new THREE.MeshStandardMaterial({
       roughness: 0.3,
       metalness: 0.55,
@@ -3192,32 +3210,50 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
     });
     const count = Math.min(carSpots.length, maxCars);
     const step = carSpots.length / count;
-    cars = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
-    carDetails = new THREE.InstancedMesh(detailGeo, detailMat, count);
-    const dummy = new THREE.Object3D();
+    const groups = { car: [], van: [] };
+    for (let i = 0; i < count; i++) {
+      const s = carSpots[Math.floor(i * step)];
+      groups[rand() < 0.15 ? 'van' : 'car'].push(s);
+    }
     const palette = [
       [0.95, 0.95, 0.95], [0.85, 0.85, 0.86], [0.55, 0.57, 0.6], [0.25, 0.26, 0.28],
       [0.12, 0.12, 0.13], [0.6, 0.12, 0.12], [0.13, 0.25, 0.5], [0.75, 0.74, 0.7], [0.2, 0.35, 0.25]
     ];
     const col = new THREE.Color();
     const blobSpots = [];
-    for (let i = 0; i < count; i++) {
-      const s = carSpots[Math.floor(i * step)];
-      dummy.position.set(s.x, s.y, s.z);
-      dummy.rotation.y = s.yaw;
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      cars.setMatrixAt(i, dummy.matrix);
-      carDetails.setMatrixAt(i, dummy.matrix);
-      const p = palette[Math.floor(rand() * palette.length)];
-      col.setRGB(p[0], p[1], p[2], THREE.SRGBColorSpace);
-      cars.setColorAt(i, col);
-      blobSpots.push({ x: s.x, y: s.y + 0.02, z: s.z, yaw: s.yaw, sx: 5.4, sz: 2.5 });
-    }
-    cars.castShadow = true;
-    cars.receiveShadow = true;
+    cars = new THREE.Group();
     cars.name = 'malaga_parked_cars';
+    carDetails = new THREE.Group();
     carDetails.name = 'malaga_parked_car_details';
+    for (const t of Object.keys(groups)) {
+      const list = groups[t];
+      if (!list.length) continue;
+      const bodyGeo = createCarBodyGeometry(t);
+      const detailGeo = createCarDetailsGeometry(t);
+      const bm = new THREE.InstancedMesh(bodyGeo, bodyMat, list.length);
+      const dm = new THREE.InstancedMesh(detailGeo, detailMat, list.length);
+      const dummy = new THREE.Object3D();
+      const info = CAR_TYPE_INFO[t];
+      list.forEach((s, i) => {
+        dummy.position.set(s.x, s.y, s.z);
+        dummy.rotation.y = s.yaw;
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        bm.setMatrixAt(i, dummy.matrix);
+        dm.setMatrixAt(i, dummy.matrix);
+        const p = palette[Math.floor(rand() * palette.length)];
+        col.setRGB(p[0], p[1], p[2], THREE.SRGBColorSpace);
+        bm.setColorAt(i, col);
+        blobSpots.push({ x: s.x, y: s.y + 0.02, z: s.z, yaw: s.yaw, sx: info.len * 1.28, sz: info.width * 1.45 });
+        parkedCarCount++;
+      });
+      bm.castShadow = true;
+      bm.receiveShadow = true;
+      bm.name = `malaga_parked_cars_${t}`;
+      dm.name = `malaga_parked_car_details_${t}`;
+      cars.add(bm);
+      carDetails.add(dm);
+    }
     scene.add(cars);
     scene.add(carDetails);
     carBlobs = createContactBlobs(blobSpots, 'malaga_car_blobs');
@@ -3253,9 +3289,9 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
     scene.add(lampPools);
   }
 
-  console.log(`Street life: ${svIndices.length / 3} sidewalk tris, ${lampSpots.length} lamps, ${treeSpots.length} OSM trees, ${cars ? cars.count : 0} cars.`);
+  console.log(`Street life: ${svIndices.length / 3} sidewalk tris, ${lampSpots.length} lamps, ${treeSpots.length} OSM trees, ${parkedCarCount} cars.`);
 
-  return { sidewalksMesh, lampPoles, lampHeads, lampHeadMat, lampPools, lampPoolMat, streetTrees, treeBlobs, treeBillboards, cars, carDetails, carBlobs };
+  return { sidewalksMesh, lampPoles, lampHeads, lampHeadMat, lampPools, lampPoolMat, streetTrees, treeBlobs, treeBillboards, treePits, cars, carDetails, carBlobs };
 }
 
 /**
@@ -3285,6 +3321,8 @@ function createGlowTexture() {
 export function buildTraffic(scene, roadsData) {
   const roads = roadsData.roads || [];
   const carRoads = new Set(['primary', 'secondary', 'tertiary', 'residential']);
+  const LANE_WIDTHS = { primary: 8.0, secondary: 7.0, tertiary: 6.0, residential: 5.0 };
+  const BASE_SPEEDS = { primary: 11.0, secondary: 9.5, tertiary: 8.0, residential: 6.5 };
   const lanes = [];
   let totalLen = 0;
 
@@ -3298,7 +3336,13 @@ export function buildTraffic(scene, roadsData) {
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
     const len = cum[cum.length - 1];
     if (len < 30) continue;
-    lanes.push({ pts, cum, len });
+    const w = LANE_WIDTHS[road.highway] || 5.5;
+    lanes.push({
+      pts, cum, len,
+      highway: road.highway,
+      off: w * 0.22,
+      baseSpeed: BASE_SPEEDS[road.highway] || 7
+    });
     totalLen += len;
   }
 
@@ -3316,17 +3360,23 @@ export function buildTraffic(scene, roadsData) {
       r -= l.len;
       if (r <= 0) { lane = l; break; }
     }
+    const tr = rand();
+    let type = 'car';
+    if (tr < 0.1 && (lane.highway === 'primary' || lane.highway === 'secondary')) type = 'bus';
+    else if (tr < 0.28) type = 'van';
+    const info = CAR_TYPE_INFO[type];
     cars.push({
       lane,
       s: rand() * lane.len,
-      speed: 7 + rand() * 7,
+      speed: lane.baseSpeed * (0.85 + rand() * 0.3) * (type === 'bus' ? 0.82 : type === 'van' ? 0.95 : 1),
       dir: rand() < 0.5 ? 1 : -1,
-      seg: 0
+      seg: 0,
+      type,
+      len: info.len,
+      nextS: 0
     });
   }
 
-  const bodyGeo = createCarBodyGeometry();
-  const detailGeo = createCarDetailsGeometry();
   const bodyMat = new THREE.MeshStandardMaterial({
     roughness: 0.3,
     metalness: 0.55,
@@ -3338,10 +3388,40 @@ export function buildTraffic(scene, roadsData) {
     metalness: 0.4,
     envMapIntensity: 1.0
   });
-  const mesh = new THREE.InstancedMesh(bodyGeo, bodyMat, cars.length);
+  const palette = [
+    [0.95, 0.95, 0.95], [0.85, 0.85, 0.86], [0.55, 0.57, 0.6], [0.25, 0.26, 0.28],
+    [0.12, 0.12, 0.13], [0.6, 0.12, 0.12], [0.13, 0.25, 0.5], [0.75, 0.74, 0.7], [0.2, 0.35, 0.25]
+  ];
+  const busPalette = [[0.16, 0.38, 0.68], [0.86, 0.88, 0.9], [0.75, 0.2, 0.16]];
+  const col = new THREE.Color();
+
+  const mesh = new THREE.Group();
   mesh.name = 'malaga_traffic';
-  const details = new THREE.InstancedMesh(detailGeo, detailMat, cars.length);
+  const details = new THREE.Group();
   details.name = 'malaga_traffic_details';
+  const groups = { car: [], van: [], bus: [] };
+  for (const car of cars) groups[car.type].push(car);
+  for (const t of Object.keys(groups)) {
+    const list = groups[t];
+    if (!list.length) continue;
+    const bm = new THREE.InstancedMesh(createCarBodyGeometry(t), bodyMat, list.length);
+    const dm = new THREE.InstancedMesh(createCarDetailsGeometry(t), detailMat, list.length);
+    bm.name = `malaga_traffic_${t}`;
+    dm.name = `malaga_traffic_details_${t}`;
+    list.forEach((car, gi) => {
+      car.mesh = bm;
+      car.detail = dm;
+      car.gi = gi;
+      const p = t === 'bus'
+        ? busPalette[Math.floor(rand() * busPalette.length)]
+        : palette[Math.floor(rand() * palette.length)];
+      col.setRGB(p[0], p[1], p[2], THREE.SRGBColorSpace);
+      bm.setColorAt(gi, col);
+    });
+    mesh.add(bm);
+    details.add(dm);
+  }
+
   const blobs = createContactBlobs(
     cars.map(() => ({ x: 0, y: -999, z: 0, sx: 5.4, sz: 2.5 })),
     'malaga_traffic_blobs'
@@ -3366,17 +3446,6 @@ export function buildTraffic(scene, roadsData) {
   heads.name = 'malaga_traffic_heads';
   tails.name = 'malaga_traffic_tails';
 
-  const palette = [
-    [0.95, 0.95, 0.95], [0.85, 0.85, 0.86], [0.55, 0.57, 0.6], [0.25, 0.26, 0.28],
-    [0.12, 0.12, 0.13], [0.6, 0.12, 0.12], [0.13, 0.25, 0.5], [0.75, 0.74, 0.7], [0.2, 0.35, 0.25]
-  ];
-  const col = new THREE.Color();
-  for (let i = 0; i < cars.length; i++) {
-    const p = palette[Math.floor(rand() * palette.length)];
-    col.setRGB(p[0], p[1], p[2], THREE.SRGBColorSpace);
-    mesh.setColorAt(i, col);
-  }
-
   const dummy = new THREE.Object3D();
   const _p = new THREE.Vector3();
   const _t = new THREE.Vector3();
@@ -3396,34 +3465,56 @@ export function buildTraffic(scene, roadsData) {
   }
 
   function update(delta) {
+    // 1) Candidate positions with wrap-around
     for (let i = 0; i < cars.length; i++) {
       const car = cars[i];
-      car.s += car.speed * delta * car.dir;
-      if (car.s > car.lane.len) { car.s -= car.lane.len; car.seg = 0; }
-      if (car.s < 0) { car.s += car.lane.len; car.seg = car.lane.cum.length - 2; }
+      let ns = car.s + car.speed * delta * car.dir;
+      if (ns > car.lane.len) ns -= car.lane.len;
+      if (ns < 0) ns += car.lane.len;
+      car.nextS = ns;
+    }
+    // 2) Simple car-following: hold if another vehicle is close ahead in the lane
+    for (let i = 0; i < cars.length; i++) {
+      const car = cars[i];
+      let blocked = false;
+      for (let j = 0; j < cars.length; j++) {
+        if (i === j) continue;
+        const o = cars[j];
+        if (o.lane !== car.lane || o.dir !== car.dir) continue;
+        const gap = (o.nextS - car.s) * car.dir;
+        if (gap > 0 && gap < 4.5 + car.len * 0.5) { blocked = true; break; }
+      }
+      if (!blocked) car.s = car.nextS;
+    }
+    // 3) Write matrices
+    for (let i = 0; i < cars.length; i++) {
+      const car = cars[i];
       sampleLane(car, _p, _t);
       if (car.dir < 0) _t.negate();
       const rx = -_t.z, rz = _t.x;
-      const off = 1.3;
+      const off = car.lane.off;
       dummy.position.set(_p.x + rx * off, _p.y, _p.z + rz * off);
       const yaw = Math.atan2(-_t.z, _t.x);
       dummy.rotation.set(0, yaw, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      details.setMatrixAt(i, dummy.matrix);
+      car.mesh.setMatrixAt(car.gi, dummy.matrix);
+      car.detail.setMatrixAt(car.gi, dummy.matrix);
+      const info = CAR_TYPE_INFO[car.type];
+      const ls = info.len / 4.24, ws = info.width / 1.74;
+      dummy.scale.set(ls, 1, ws);
+      dummy.updateMatrix();
       heads.setMatrixAt(i, dummy.matrix);
       tails.setMatrixAt(i, dummy.matrix);
       if (blobs) {
         dummy.position.y = _p.y - 0.02;
-        dummy.scale.set(5.4, 1, 2.5);
+        dummy.scale.set(5.4 * ls, 1, 2.5 * ws);
         dummy.updateMatrix();
         blobs.setMatrixAt(i, dummy.matrix);
-        dummy.scale.setScalar(1);
       }
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    details.instanceMatrix.needsUpdate = true;
+    mesh.children.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    details.children.forEach(m => { m.instanceMatrix.needsUpdate = true; });
     heads.instanceMatrix.needsUpdate = true;
     tails.instanceMatrix.needsUpdate = true;
     if (blobs) blobs.instanceMatrix.needsUpdate = true;
@@ -3436,7 +3527,8 @@ export function buildTraffic(scene, roadsData) {
   scene.add(tails);
   if (blobs) scene.add(blobs);
 
-  console.log(`Traffic: ${cars.length} moving cars on ${lanes.length} road lanes.`);
+  const typeCounts = Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, v.length]));
+  console.log(`Traffic: ${cars.length} moving vehicles (${JSON.stringify(typeCounts)}) on ${lanes.length} road lanes.`);
   return { mesh, details, heads, tails, blobs, headMat, tailMat, update };
 }
 
@@ -3461,32 +3553,67 @@ function createStreetTreeGeometry() {
 }
 
 /**
- * Car body: a side-profile (hood, windshield base, trunk) extruded across the
- * width. Tinted per-instance via instanceColor.
+ * Car type descriptors (length/width for lights, blobs and lane placement).
  */
-function createCarBodyGeometry() {
+const CAR_TYPE_INFO = {
+  car: { len: 4.24, width: 1.74 },
+  van: { len: 4.64, width: 1.92 },
+  bus: { len: 10.1, width: 2.5 }
+};
+
+/**
+ * Car body: a side-profile extruded across the width. `type` selects the
+ * silhouette: hatchback/sedan ('car'), tall van ('van') or city bus ('bus').
+ * Tinted per-instance via instanceColor.
+ */
+function createCarBodyGeometry(type = 'car') {
   const shape = new THREE.Shape();
-  shape.moveTo(2.05, 0.30);
-  shape.lineTo(2.12, 0.52);
-  shape.lineTo(2.06, 0.86);
-  shape.lineTo(0.92, 1.00);
-  shape.lineTo(-1.50, 1.02);
-  shape.lineTo(-2.05, 0.96);
-  shape.lineTo(-2.12, 0.55);
-  shape.lineTo(-2.05, 0.30);
+  let width;
+  if (type === 'van') {
+    width = 1.92;
+    shape.moveTo(2.25, 0.34);
+    shape.lineTo(2.34, 0.6);
+    shape.lineTo(2.28, 1.1);
+    shape.lineTo(1.9, 1.2);
+    shape.lineTo(1.35, 2.12);
+    shape.lineTo(-2.12, 2.18);
+    shape.lineTo(-2.24, 2.05);
+    shape.lineTo(-2.3, 0.6);
+    shape.lineTo(-2.2, 0.34);
+  } else if (type === 'bus') {
+    width = 2.5;
+    shape.moveTo(4.95, 0.42);
+    shape.lineTo(5.05, 0.72);
+    shape.lineTo(5.02, 2.78);
+    shape.lineTo(4.88, 3.02);
+    shape.lineTo(-4.88, 3.02);
+    shape.lineTo(-5.02, 2.78);
+    shape.lineTo(-5.05, 0.72);
+    shape.lineTo(-4.95, 0.42);
+  } else {
+    width = 1.74;
+    shape.moveTo(2.05, 0.30);
+    shape.lineTo(2.12, 0.52);
+    shape.lineTo(2.06, 0.86);
+    shape.lineTo(0.92, 1.00);
+    shape.lineTo(-1.50, 1.02);
+    shape.lineTo(-2.05, 0.96);
+    shape.lineTo(-2.12, 0.55);
+    shape.lineTo(-2.05, 0.30);
+  }
   shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 1.74, bevelEnabled: false, curveSegments: 1 });
-  geo.translate(0, 0, -0.87);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 1 });
+  geo.translate(0, 0, -width / 2);
   geo.deleteAttribute('uv');
   geo.computeVertexNormals();
   return geo;
 }
 
 /**
- * Car details: glass cabin + 4 wheels (fixed materials, vertex-coloured) —
+ * Car details: glass + 4 wheels (fixed materials, vertex-coloured) —
  * instanced with the same matrices as the body.
  */
-function createCarDetailsGeometry() {
+function createCarDetailsGeometry(type = 'car') {
   const geos = [];
   const glassCol = new THREE.Color().setRGB(0.09, 0.12, 0.16, THREE.SRGBColorSpace);
   const darkCol = new THREE.Color().setRGB(0.05, 0.05, 0.06, THREE.SRGBColorSpace);
@@ -3495,23 +3622,50 @@ function createCarDetailsGeometry() {
     paintGeometry(geo, color);
     geos.push(toNonIndexedSafe(geo));
   };
-  // Glass cabin (trapezoid profile, narrower than the body)
-  const cab = new THREE.Shape();
-  cab.moveTo(-1.58, 1.00);
-  cab.lineTo(0.86, 0.99);
-  cab.lineTo(0.36, 1.60);
-  cab.lineTo(-1.06, 1.62);
-  cab.closePath();
-  const cabGeo = new THREE.ExtrudeGeometry(cab, { depth: 1.5, bevelEnabled: false, curveSegments: 1 });
-  cabGeo.translate(0, 0, -0.75);
-  add(cabGeo, glassCol);
-  // Wheels: open-ended octagonal cylinders (outer rim visible)
-  for (const wx of [1.32, -1.32]) {
-    for (const wz of [0.82, -0.82]) {
-      const w = new THREE.CylinderGeometry(0.31, 0.31, 0.22, 8, 1, true);
-      w.rotateX(Math.PI / 2);
-      w.translate(wx, 0.31, wz);
-      add(w, darkCol);
+  const addWheel = (r, h, x, y, z) => {
+    const w = new THREE.CylinderGeometry(r, r, h, 8, 1, true);
+    w.rotateX(Math.PI / 2);
+    w.translate(x, y, z);
+    add(w, darkCol);
+  };
+  if (type === 'bus') {
+    // Continuous window band + front windshield
+    const band = new THREE.BoxGeometry(8.8, 0.95, 2.54);
+    band.translate(0.15, 2.05, 0);
+    add(band, glassCol);
+    const ws = new THREE.BoxGeometry(0.08, 1.5, 2.2);
+    ws.translate(5.0, 1.85, 0);
+    add(ws, glassCol);
+    for (const wx of [3.2, -3.2]) {
+      for (const wz of [1.12, -1.12]) addWheel(0.46, 0.28, wx, 0.46, wz);
+    }
+  } else if (type === 'van') {
+    // Cab windows (trapezoid) + wheels
+    const cab = new THREE.Shape();
+    cab.moveTo(1.9, 1.22);
+    cab.lineTo(1.36, 2.1);
+    cab.lineTo(0.72, 2.1);
+    cab.lineTo(1.18, 1.22);
+    cab.closePath();
+    const cabGeo = new THREE.ExtrudeGeometry(cab, { depth: 1.66, bevelEnabled: false, curveSegments: 1 });
+    cabGeo.translate(0, 0, -0.83);
+    add(cabGeo, glassCol);
+    for (const wx of [1.5, -1.5]) {
+      for (const wz of [0.92, -0.92]) addWheel(0.34, 0.24, wx, 0.34, wz);
+    }
+  } else {
+    // Glass cabin (trapezoid profile, narrower than the body)
+    const cab = new THREE.Shape();
+    cab.moveTo(-1.58, 1.00);
+    cab.lineTo(0.86, 0.99);
+    cab.lineTo(0.36, 1.60);
+    cab.lineTo(-1.06, 1.62);
+    cab.closePath();
+    const cabGeo = new THREE.ExtrudeGeometry(cab, { depth: 1.5, bevelEnabled: false, curveSegments: 1 });
+    cabGeo.translate(0, 0, -0.75);
+    add(cabGeo, glassCol);
+    for (const wx of [1.32, -1.32]) {
+      for (const wz of [0.82, -0.82]) addWheel(0.31, 0.22, wx, 0.31, wz);
     }
   }
   return mergeGeometries(geos, false);
@@ -4251,7 +4405,7 @@ export function buildBirds(scene) {
  * (subtle wildflower speckles in the albedo).
  */
 function createGrassTextures() {
-  const size = 128;
+  const size = 256;
   let s = 12345;
   const r = () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -4261,20 +4415,43 @@ function createGrassTextures() {
   const cColor = document.createElement('canvas');
   cColor.width = cColor.height = size;
   const cctx = cColor.getContext('2d');
-  cctx.fillStyle = '#5f7c40';
+  cctx.fillStyle = '#5c7a3f';
   cctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 900; i++) {
-    const x = r() * size, y = r() * size, w = 2 + r() * 5, h = 2 + r() * 5;
+
+  // Large soft patches: lush dark grass, sun-dried yellow-green, trampled dirt
+  for (let i = 0; i < 46; i++) {
+    const x = r() * size, y = r() * size, rad = 18 + r() * 42;
+    const kind = r();
+    const col = kind < 0.42 ? '60, 95, 45' : kind < 0.8 ? '120, 140, 70' : '150, 135, 85';
+    const g = cctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(${col}, ${0.18 + r() * 0.2})`);
+    g.addColorStop(1, `rgba(${col}, 0)`);
+    cctx.fillStyle = g;
+    cctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // Dirt patches (trampled ground)
+  for (let i = 0; i < 14; i++) {
+    const x = r() * size, y = r() * size, rad = 8 + r() * 18;
+    const g = cctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, 'rgba(105, 85, 60, 0.42)');
+    g.addColorStop(1, 'rgba(105, 85, 60, 0)');
+    cctx.fillStyle = g;
+    cctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // Fine grass blade blotches
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * size, y = r() * size, w = 1.5 + r() * 4, h = 1.5 + r() * 4;
     const g = 100 + Math.floor(r() * 60);
     const rr = 70 + Math.floor(r() * 40);
-    cctx.fillStyle = `rgba(${rr}, ${g}, ${50 + Math.floor(r() * 30)}, ${0.25 + r() * 0.35})`;
+    cctx.fillStyle = `rgba(${rr}, ${g}, ${50 + Math.floor(r() * 30)}, ${0.22 + r() * 0.3})`;
     cctx.fillRect(x, y, w, h);
   }
+  // Wildflower speckles
   const flowerCols = ['#e8e2c8', '#f0d05a', '#d8c0e0', '#f2f0e8'];
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 160; i++) {
     cctx.fillStyle = flowerCols[Math.floor(r() * flowerCols.length)];
-    cctx.globalAlpha = 0.45 + r() * 0.4;
-    cctx.fillRect(r() * size, r() * size, 1.5 + r() * 1.5, 1.5 + r() * 1.5);
+    cctx.globalAlpha = 0.4 + r() * 0.4;
+    cctx.fillRect(r() * size, r() * size, 1 + r() * 1.6, 1 + r() * 1.6);
   }
   cctx.globalAlpha = 1;
 
@@ -4283,10 +4460,20 @@ function createGrassTextures() {
   const hctx = cHeight.getContext('2d');
   hctx.fillStyle = '#808080';
   hctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 1500; i++) {
-    const g = 90 + Math.floor(r() * 76);
+  // Soft mounds + fine blade noise
+  for (let i = 0; i < 40; i++) {
+    const x = r() * size, y = r() * size, rad = 14 + r() * 30;
+    const g = hctx.createRadialGradient(x, y, 0, x, y, rad);
+    const v = r() < 0.5 ? 150 : 105;
+    g.addColorStop(0, `rgba(${v},${v},${v},0.5)`);
+    g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    hctx.fillStyle = g;
+    hctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < 3200; i++) {
+    const g = 85 + Math.floor(r() * 86);
     hctx.fillStyle = `rgb(${g},${g},${g})`;
-    hctx.fillRect(r() * size, r() * size, 1 + r() * 2, 1 + r() * 2);
+    hctx.fillRect(r() * size, r() * size, 0.8 + r() * 1.6, 0.8 + r() * 1.6);
   }
 
   const map = new THREE.CanvasTexture(cColor);
@@ -4294,7 +4481,7 @@ function createGrassTextures() {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(0.085, 0.085);
 
-  const normalMap = heightCanvasToNormalTexture(cHeight, 1.4);
+  const normalMap = heightCanvasToNormalTexture(cHeight, 2.8);
   normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
   normalMap.repeat.set(0.085, 0.085);
 
@@ -4343,7 +4530,7 @@ export function buildParkGround(scene, naturalData, windTime, roadsData) {
         if (p.y > maxZ) maxZ = p.y;
         sx += p.x; sz += p.y;
       }
-      parkPolys.push({ pts, minX, maxX, minZ, maxZ, area, cx: sx / pts.length, cz: sz / pts.length });
+      parkPolys.push({ pts, minX, maxX, minZ, maxZ, area, cx: sx / pts.length, cz: sz / pts.length, leisure: park.leisure || 'park' });
     }
 
     // ShapeGeometry + rotateX(-PI/2) maps shape-y to world -z; negate y.
@@ -4368,9 +4555,13 @@ export function buildParkGround(scene, naturalData, windTime, roadsData) {
     const tint = new THREE.Color().setRGB(0.82 + rand() * 0.2, 0.9 + rand() * 0.15, 0.8 + rand() * 0.15);
     const cols = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
-      cols[i * 3] = tint.r;
-      cols[i * 3 + 1] = tint.g;
-      cols[i * 3 + 2] = tint.b;
+      const vx = pos.getX(i), vz = pos.getZ(i);
+      const vn = 0.9
+        + 0.1 * Math.sin(vx * 0.09 + vz * 0.05) * Math.cos(vz * 0.11 - vx * 0.04)
+        + 0.05 * Math.sin(vx * 0.31) * Math.sin(vz * 0.27);
+      cols[i * 3] = tint.r * vn;
+      cols[i * 3 + 1] = tint.g * vn;
+      cols[i * 3 + 2] = tint.b * vn;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     geos.push(toNonIndexedSafe(geo));
@@ -4641,6 +4832,65 @@ export function buildParkGround(scene, naturalData, windTime, roadsData) {
         fMesh.name = 'malaga_park_fountains';
         parkFurniture.add(fMesh);
       }
+    }
+  }
+
+  // Low hedges along the boundary of parks and gardens
+  {
+    const hVerts = [];
+    const hCols = [];
+    const dark = new THREE.Color().setRGB(0.17, 0.33, 0.14, THREE.SRGBColorSpace);
+    const light = new THREE.Color().setRGB(0.23, 0.41, 0.18, THREE.SRGBColorSpace);
+    const H = 0.55, W = 0.45;
+    const pushQuad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, col) => {
+      hVerts.push(ax, ay, az, bx, by, bz, cx, cy, cz, ax, ay, az, cx, cy, cz, dx, dy, dz);
+      for (let k = 0; k < 6; k++) hCols.push(col.r, col.g, col.b);
+    };
+    for (const pk of parkPolys) {
+      if (pk.area < 450 || pk.area > 45000) continue;
+      if (pk.leisure !== 'park' && pk.leisure !== 'garden') continue;
+      const pts = pk.pts;
+      const n = pts.length - 1;
+      for (let i = 0; i < n; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const dx = b.x - a.x, dz = b.y - a.y;
+        const len = Math.hypot(dx, dz);
+        if (len < 1 || len > 60) continue;
+        const ex = dx / len, ez = dz / len;
+        const nx = -ez * (W / 2), nz = ex * (W / 2);
+        const ya = getTerrainElevation(a.x, a.y) + 0.14;
+        const yb = getTerrainElevation(b.x, b.y) + 0.14;
+        const c = (i % 2 === 0) ? dark : light;
+        pushQuad(
+          a.x + nx, ya, a.y + nz, b.x + nx, yb, b.y + nz,
+          b.x + nx, yb + H, b.y + nz, a.x + nx, ya + H, a.y + nz, c
+        );
+        pushQuad(
+          a.x - nx, ya, a.y - nz, b.x - nx, yb, b.y - nz,
+          b.x - nx, yb + H, b.y - nz, a.x - nx, ya + H, a.y - nz, c
+        );
+        pushQuad(
+          a.x - nx, ya + H, a.y - nz, b.x - nx, yb + H, b.y - nz,
+          b.x + nx, yb + H, b.y + nz, a.x + nx, ya + H, a.y + nz, c
+        );
+      }
+    }
+    if (hVerts.length > 0) {
+      const hg = new THREE.BufferGeometry();
+      hg.setAttribute('position', new THREE.Float32BufferAttribute(hVerts, 3));
+      hg.setAttribute('color', new THREE.Float32BufferAttribute(hCols, 3));
+      hg.computeVertexNormals();
+      const hm = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.9,
+        metalness: 0,
+        side: THREE.DoubleSide
+      });
+      const hedgeMesh = new THREE.Mesh(hg, hm);
+      hedgeMesh.castShadow = true;
+      hedgeMesh.receiveShadow = true;
+      hedgeMesh.name = 'malaga_park_hedges';
+      parkFurniture.add(hedgeMesh);
     }
   }
 

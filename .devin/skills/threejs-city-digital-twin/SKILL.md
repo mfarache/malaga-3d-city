@@ -360,10 +360,13 @@ before moving on. Commit after each milestone (one commit per phase works well).
   Palms: tapered trunk + 11 drooping V-folded frond strips.
 - **Do — wind:** shared `uTime` uniform, vertex shader sway
   `sin(t + instancePos) × height` in the `USE_INSTANCING` block.
-- **Do — contact blobs:** instanced unit quad with a radial-alpha **black**
-  sprite (normal blending, depthWrite false) under every tree and car — one
-  cheap instanced mesh grounds hundreds of props (a few cm above sidewalk /
-  road / grass, size ≈ canopy or car footprint).
+- **Do — contact blobs & tree pits:** instanced unit quad with a radial-alpha
+  **black** sprite (normal blending, depthWrite false) under every tree and
+  car — one cheap instanced mesh grounds hundreds of props (a few cm above
+  sidewalk / road / grass, size ≈ canopy or car footprint). Street trees also
+  get a dark soil **tree-pit** quad (~1.2–1.5 m, `MeshStandardMaterial`
+  dark brown, at `elev + 0.285`, just above the sidewalk) with slight
+  per-tree scale variation.
 - **Do — billboard LOD:** crossed-quad alpha billboards (2 quads, 4 tris,
   painted 128 px canopy sprite: trunk + grey-shaded discs, `alphaTest 0.45`)
   tinted per instance by species colour/size. Keep 15.7k street-tree
@@ -378,12 +381,15 @@ before moving on. Commit after each milestone (one commit per phase works well).
   **module scope** — functions defined inside `buildCityBuildings` are not
   visible to `buildStreetLife` / `buildParkGround`.
 
-### 3.5 Park ground cover, paths, furniture, water
+### 3.5 Park ground cover, paths, furniture, hedges, water
 - **Do — grass:** OSM park polygons → `ShapeGeometry` draped on the terrain
-  (`y = elev + 0.14`, polygonOffset −1), per-park vertex tint, grass albedo
-  canvas (blotches + wildflower speckles) + noise normal map, repeat ≈ 0.085
-  (tile every ~12 m). Scatter extra trees inside each park (point-in-polygon
-  sampling, cap 4,000).
+  (`y = elev + 0.14`, polygonOffset −1), per-park vertex tint **modulated per
+  vertex** with a smooth sin/cos noise (`0.9 ± 0.1`) so big lawns vary in
+  tone; **256 px** grass albedo canvas (large soft patches: lush / sun-dried /
+  trampled, 14 dirt patches, 2,600 blade blotches, 160 wildflower speckles) +
+  height canvas with soft mounds + blade noise → normal map (strength ~2.8),
+  repeat ≈ 0.085 (tile every ~12 m). Scatter extra trees inside each park
+  (point-in-polygon sampling, cap 4,000).
 - **Do — paths:** OSM footways/paths/pedestrian/track/steps whose midpoints
   fall inside a park polygon → **sandy gravel ribbons** (2 m wide, elev
   +0.17, vertex-coloured, polygonOffset −2) in one merged mesh.
@@ -395,6 +401,10 @@ before moving on. Commit after each milestone (one commit per phase works well).
   parks (basin + water disc + pedestal + bowl, merged with vertex colours).
   Put benches/lamps/fountains in a `parkFurniture` group toggled with the
   trees layer.
+- **Do — boundary hedges:** for parks/gardens with 450 < area < 45,000 m²
+  build a low hedge wall (H 0.55 m, W 0.45 m) along the polygon ring: two
+  side quads + a top quad per edge, alternating two greens, one merged mesh
+  (`DoubleSide`, vertex colours, ~195k verts total).
 - **Do — water:** drape OSM water polygons on the terrain
   (`y = max(0.8, terrainElevation(x,z) + 0.22)`) — a fixed y=0.8 puts inland
   park ponds and the river underground.
@@ -408,22 +418,33 @@ before moving on. Commit after each milestone (one commit per phase works well).
   along residential/secondary/primary/tertiary/pedestrian roads, one merged
   mesh. Lamps: instanced pole+arm + emissive head at OSM `lamp` positions +
   every ~40–50 m along main roads; additive light pools at the same spots.
-- **Do — cars (two-part instancing):** body = a **side profile** (bumper,
-  hood, cowl, trunk) extruded across the width (~84 verts, `instanceColor`
-  metallic paint `metalness 0.55, roughness 0.3`); details = separate mesh
-  sharing the same matrices with a **glass cabin** (trapezoid extrusion) and
-  4 **open-ended octagonal cylinder wheels** (vertex-coloured, fixed dark
-  glass/rubber material). 2.6k parked + 420 moving cars. Contact blobs under
-  each car.
-- **Do — traffic:** cars walk road polylines by arc-length
-  (`s += speed*dir*dt`, wrap), lane offset 1.3 m to the right of travel
-  direction (negate tangent when `dir < 0`), yaw from tangent; separate
-  instanced headlight/taillight boxes with emissive tied to night; detail +
-  blob meshes updated with the same matrices.
+- **Do — cars (two-part instancing + 3 types):** body = a **side profile**
+  (bumper, hood, cowl, trunk) extruded across the width (~84 verts,
+  `instanceColor` metallic paint `metalness 0.55, roughness 0.3`); details =
+  separate mesh sharing the same matrices with a **glass cabin** (trapezoid
+  extrusion) and 4 **open-ended octagonal cylinder wheels** (vertex-coloured,
+  fixed dark glass/rubber material). Three silhouettes in `CAR_TYPE_INFO`:
+  `car` (4.24×1.74), `van` (4.64×1.92, tall boxy profile + cab glass),
+  `bus` (10.1×2.5, window band + windshield + bigger wheels). Group spots by
+  type → one `InstancedMesh` per (type, body/details) inside a `THREE.Group`
+  (toggle the group's `.visible`). Parked: 85 % car / 15 % van; traffic:
+  ~73 % car / 24 % van / 10 % bus (buses only on primary/secondary roads,
+  blue/white palette). Contact blobs scaled per type (len×1.28 × width×1.45).
+- **Do — traffic behaviour:** lanes store `off = roadWidth × 0.22` (width by
+  road class 5–8 m) and `baseSpeed` by class (primary 11, secondary 9.5,
+  tertiary 8, residential 6.5 m/s, ×0.85–1.15 jitter, buses ×0.82). Cars walk
+  polylines by arc-length (`s += speed*dir*dt`, wrap), lane offset to the
+  right of travel direction (negate tangent when `dir < 0`), yaw from tangent.
+  **Simple car-following**: compute each car's candidate `nextS`, then hold a
+  car if another vehicle on the same lane & direction is within
+  `4.5 + len/2` ahead (O(N²) is fine for ~420 vehicles). Headlight/taillight
+  boxes and blobs are single instanced meshes; scale their X/Z per instance by
+  `len/4.24` and `width/1.74` so bus lights sit at the bus's nose.
 - **Plain words:** sidewalks, streetlights, real little cars (hood, roof,
-  glass, wheels) parked along the kerb and driving down the streets.
-- **Verify:** traffic moves ~11–13 m/s; night headlights emissive > 0; car
-  details count == body count.
+  glass, wheels), vans and buses parked along the kerb and driving down the
+  streets at believable speeds without driving through each other.
+- **Verify:** traffic moves ~9–12 m/s; night headlights emissive > 0; per-type
+  detail count == body count; `Traffic: 420 moving vehicles ({car,van,bus})`.
 
 ### 3.7 Harbor, beach and sky life
 - **Do:** instanced sailboats (hull + mast + sail triangle), yachts, one
@@ -687,6 +708,10 @@ Rules of thumb:
 - [ ] Park grass at elev+0.14 sits below roads (+0.15) and paths (+0.17) — keep that ordering.
 - [ ] Tree billboard LOD: toggle per species group (global focus-distance switch), not per instance — avoids rewriting 15k matrices.
 - [ ] Contact-shadow blobs: black radial-alpha quads with normal blending (additive can't darken), a few cm above the surface, `depthWrite: false`.
+- [ ] Multi-type instancing (car/van/bus): keep one `InstancedMesh` per (type, part) inside a `Group`; per-instance matrices live in the type's mesh — store `car.mesh / car.detail / car.gi` on each vehicle.
+- [ ] Headlights/taillights/blobs on mixed vehicle lengths: scale the instanced geometry's X/Z by `len/4.24` and `width/1.74` so they sit at the bumper.
+- [ ] Park hedges: `DoubleSide` + per-quad vertex colours (winding varies with polygon orientation).
+- [ ] Grass vertex tint noise: only polygon corner vertices exist on big `ShapeGeometry` parks → smooth sin/cos noise (not random per vertex) so it interpolates into gradients.
 
 ---
 

@@ -401,6 +401,7 @@ async function init() {
         if (vegResult.palmMesh) vegResult.palmMesh.visible = visible;
         if (vegResult.greenMesh) vegResult.greenMesh.visible = visible;
         if (streetLife.treeBlobs) streetLife.treeBlobs.visible = visible;
+        if (streetLife.treePits) streetLife.treePits.visible = visible;
         if (parkGround.parkTreeBlobs) parkGround.parkTreeBlobs.visible = visible;
         if (parkGround.parkFurniture) parkGround.parkFurniture.visible = visible;
         updateBuildingLod();
