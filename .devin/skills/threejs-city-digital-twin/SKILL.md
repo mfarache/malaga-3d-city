@@ -657,11 +657,13 @@ before moving on. Commit after each milestone (one commit per phase works well).
 
 **Paseo walk mode (dog on the ground — mirror of gull mode):**
 
-- `src/core/dog.js` loads Gobkit's `Corgi.glb` (CC0, clips `idle`,
-  `attack`, `dead`, `walk`) + a procedural corgi fallback.
-  `DOG_SCALE = 0.004` (same skeleton-scale trap; bone span ~1.3 m).
-  Crossfade `idle`↔`walk` by `speedNorm`; `walkAction.timeScale`
-  scales with speed.
+- `src/core/dog.js` loads vinish.dev's `border-collie.glb` (CC BY 4.0,
+  4.4 MB, real-meter scale, faces +Z, feet at origin — no scale trap)
+  + a procedural fallback. `DOG_SCALE = 1.7` (~1.1 m rendered, reads in
+  chase cam). Clips `Idle/Walk/Trot/Run/Sit/Bark`; pick the gait by
+  speed band (Idle <0.15, Walk <2.5, Trot <4.0, Run ≥4.0 m/s),
+  `crossFadeTo(next, 0.22)` on band change, `timeScale =
+  speed/nominal` per band.
 - `main.js` mirrors the gull block: `walkState {pos, yaw, speed, phase}`,
   `WALK_KEYS` (WASD/arrows/Shift), `toggleWalk`, `updateWalkMode`
   (yaw turn, speed lerp walk 1.8 / run 4.4 / reverse −0.9 m/s,

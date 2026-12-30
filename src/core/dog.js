@@ -1,9 +1,10 @@
 /**
  * Dog (perro) for the ground walk mode.
  *
- * Primary: an external rigged GLB (Gobkit "Corgi", CC0 — see
- * public/models/README.md) with skeletal `idle` and `walk` clips that we
- * crossfade with actual speed.
+ * Primary: "Border Collie" GLB by vinish.dev (CC BY 4.0 — see
+ * public/models/README.md), authored at real-meter scale (+Y up, facing +Z,
+ * feet at origin) with looping clips: Idle, Walk, Trot, Run, Sit, Bark.
+ * We pick the gait by speed and crossfade between clips.
  * Fallback: a small procedural dog shown instantly while the GLB streams in,
  * and kept if the fetch fails.
  */
@@ -11,8 +12,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-const DOG_MODEL_URL = '/models/corgi.glb';
-const DOG_SCALE = 0.004; // GLB is authored ~400 units tall; rendered height ends up ~1.1 m
+const DOG_MODEL_URL = '/models/border-collie.glb';
+const DOG_SCALE = 1.7; // 0.67 m shoulder → ~1.1 m rendered: readable in chase cam
+
+// gait bands (m/s) and the clip's nominal speed for timeScale
+const GAIT_BANDS = [
+  { name: 'Idle', max: 0.15, nominal: 1.0 },
+  { name: 'Walk', max: 2.5, nominal: 1.5 },
+  { name: 'Trot', max: 4.0, nominal: 3.5 },
+  { name: 'Run',  max: Infinity, nominal: 6.0 }
+];
 
 function createProceduralDog() {
   const group = new THREE.Group();
@@ -75,9 +84,9 @@ export function createDog() {
   group.add(fallback.group);
 
   let mixer = null;
-  let idleAction = null;
-  let walkAction = null;
-  let walkWeight = 0;
+  const actions = {}; // 'Idle' | 'Walk' | 'Trot' | 'Run' | 'Sit' | 'Bark' -> AnimationAction
+  let current = null;
+  let currentBand = 'Idle';
   let modelLoaded = false;
 
   new GLTFLoader().load(DOG_MODEL_URL, (gltf) => {
@@ -99,33 +108,44 @@ export function createDog() {
     modelLoaded = true;
 
     mixer = new THREE.AnimationMixer(model);
-    const pick = (name) => gltf.animations.find((a) => a.name.toLowerCase().includes(name));
-    idleAction = pick('idle') ? mixer.clipAction(pick('idle')) : null;
-    walkAction = pick('walk') ? mixer.clipAction(pick('walk')) : null;
-    if (idleAction) { idleAction.play(); idleAction.setEffectiveWeight(1); }
-    if (walkAction) { walkAction.play(); walkAction.setEffectiveWeight(0); }
+    for (const clip of gltf.animations) {
+      actions[clip.name] = mixer.clipAction(clip);
+    }
+    if (actions.Idle) {
+      actions.Idle.play();
+      current = actions.Idle;
+    }
   }, undefined, () => {
     // fetch failed: keep the procedural dog
   });
 
+  function gaitFor(speed) {
+    const s = Math.abs(speed);
+    for (const band of GAIT_BANDS) if (s <= band.max) return band;
+    return GAIT_BANDS[GAIT_BANDS.length - 1];
+  }
+
   /**
    * @param delta      frame dt (s)
    * @param phase      gait cycle phase (procedural fallback only)
-   * @param speedNorm  0 = standing still, 1 = full run
+   * @param speedNorm  |speed| / 4.4 — 0 = standing still, 1 = full run
+   * @param speedMs    actual |speed| in m/s (gait band selection)
    */
-  function update(delta, phase, speedNorm) {
+  function update(delta, phase, speedNorm, speedMs = speedNorm * 4.4) {
     if (!modelLoaded) {
       fallback.updateProcedural(phase, Math.min(0.7, speedNorm));
       return;
     }
-    const target = Math.min(1, speedNorm);
-    walkWeight += (target - walkWeight) * Math.min(1, delta * 5);
-    if (walkAction && idleAction) {
-      walkAction.setEffectiveWeight(walkWeight);
-      idleAction.setEffectiveWeight(1 - walkWeight);
-      walkAction.timeScale = 0.7 + speedNorm * 1.1;
-    } else if (walkAction) {
-      walkAction.setEffectiveWeight(Math.max(0.1, walkWeight));
+    const band = gaitFor(speedMs);
+    const next = actions[band.name] || actions.Idle;
+    if (next && next !== current) {
+      next.reset().play();
+      if (current) current.crossFadeTo(next, 0.22, false);
+      current = next;
+      currentBand = band.name;
+    }
+    if (current && currentBand !== 'Idle' && band.nominal > 0) {
+      current.timeScale = THREE.MathUtils.clamp(speedMs / band.nominal, 0.5, 1.8);
     }
     mixer.update(delta);
   }

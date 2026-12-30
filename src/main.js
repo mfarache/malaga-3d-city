@@ -466,7 +466,7 @@ async function init() {
     walkState.phase += delta * Math.abs(walkState.speed) * 7;
     walkRig.group.position.copy(walkState.pos);
     walkRig.group.rotation.set(-slopePitch * 0.6, walkState.yaw, 0, 'YXZ');
-    walkRig.update(delta, walkState.phase, Math.abs(walkState.speed) / 4.4);
+    walkRig.update(delta, walkState.phase, Math.abs(walkState.speed) / 4.4, Math.abs(walkState.speed));
 
     // chase camera behind & slightly above the dog
     _wFwd.set(Math.sin(walkState.yaw), 0, Math.cos(walkState.yaw));
@@ -510,7 +510,9 @@ async function init() {
     gullDrag.y = e.clientY;
   });
   window.addEventListener('pointerup', () => { gullDrag = null; walkDrag = null; });
-  window.addEventListener('keyup', (e) => { gullKeys.delete(e.code); });
+  window.addEventListener('keyup', (e) => { gullKeys.delete(e.code); walkKeys.delete(e.code); });
+  // Don't leave keys latched when the window loses focus mid-mode
+  window.addEventListener('blur', () => { gullKeys.clear(); walkKeys.clear(); });
 
   // --- Day/night cycle: interpolates between sun states, with throttled IBL ---
   const CYCLE_FRAMES = [
