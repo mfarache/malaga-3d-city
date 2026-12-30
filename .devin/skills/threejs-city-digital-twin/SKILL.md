@@ -630,6 +630,31 @@ before moving on. Commit after each milestone (one commit per phase works well).
   blocks outside the view instead of drawing everything every frame.
 
 ### 6.2 Distance LOD1 + prop LOD
+
+**External GLB models (e.g. the gaviota fly-mode bird):**
+
+- Sources that worked: GitHub-hosted `.glb` via `raw.githubusercontent.com`
+  (the gull is `flying_seagull.glb` from `bob6664569/open-water`,
+  rigged, clips `flap` + `planer`/`planer 2`, CC BY-SA → credit in
+  `public/models/README.md`). Gobkit (`gobkit.com/freebies`, CC0) and
+  three.js example models (Stork/Flamingo/Parrot morph clips) are easy
+  fallbacks; Sketchfab downloads need OAuth — skip; poly.pizza hosts
+  low-poly Google Poly models (CC-BY).
+- Loader: `GLTFLoader` from `three/examples/jsm/loaders/`; **clear
+  `node_modules/.vite` and restart vite** after adding the import or
+  you get `504 Outdated Optimize Dep` and a dead page.
+- **Scale trap:** accessor/bind-pose bboxes are not the rendered size —
+  the gull's skeleton bakes ~0.1 scale so scale 1.9 → ~1.8 m wingspan.
+  Measure real size via `bone.matrixWorld` extents or just screenshot;
+  we settled on `GULL_SCALE = 4.0` (~3.8 m, reads in chase cam).
+- Skinned meshes: set `frustumCulled = false` (bind-pose bounds lie),
+  `castShadow = true` on each mesh.
+- Animation: `AnimationMixer`, play `flap` + `planer` simultaneously and
+  crossfade with `setEffectiveWeight` (flap when climbing/Space, glide
+  otherwise) — far better than procedural wing rotation.
+- Keep a procedural fallback added instantly; swap it out in the
+  loader callback so fly mode never waits on the fetch.
+
 - **Do:** for every building also emit a cheap bbox box (walls tint sides,
   roof colour top, 30 verts) merged per tile → ~349k verts vs ~2M detail.
   Switch detail ↔ LOD1 at 1250/1450 m (hysteresis) per tile; hide street

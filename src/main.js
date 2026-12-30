@@ -346,16 +346,16 @@ async function init() {
     gullState.flapPhase += delta * (flappingNow ? 9.5 : 3.0);
     gullRig.group.position.copy(gullState.pos);
     gullRig.group.rotation.set(-gullState.pitch, gullState.yaw, gullState.roll, 'YXZ');
-    gullRig.update(gullState.flapPhase, flappingNow ? 0.62 : 0.2, gullState.roll, gullState.pitch);
+    gullRig.update(delta, gullState.flapPhase, flappingNow);
 
     // chase camera behind & above the gull
     _gUp.set(0, 1, 0);
     _gDesired.copy(gullState.pos)
-      .addScaledVector(_gFwd, -8.5)
-      .addScaledVector(_gUp, 2.8);
+      .addScaledVector(_gFwd, -6.5)
+      .addScaledVector(_gUp, 2.1);
     const k = 1 - Math.exp(-delta * 5.5);
     camera.position.lerp(_gDesired, k);
-    _gLook.copy(gullState.pos).addScaledVector(_gFwd, 6).addScaledVector(_gUp, 0.9);
+    _gLook.copy(gullState.pos).addScaledVector(_gFwd, 6).addScaledVector(_gUp, 0.6);
     camera.lookAt(_gLook);
     controls.target.copy(gullState.pos).addScaledVector(_gFwd, 12);
   }
