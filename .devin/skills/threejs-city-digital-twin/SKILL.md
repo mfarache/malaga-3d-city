@@ -689,6 +689,36 @@ before moving on. Commit after each milestone (one commit per phase works well).
   cards (invisible difference from 1.5 km); up close you see full detail.
   Keeps 60 fps.
 
+### 6.2b Runtime perf tricks (measured on the Málaga app)
+
+- **Frozen shadow map is the biggest win** (~20-30% of frame cost):
+  `renderer.shadowMap.autoUpdate = false`, `needsUpdate = true` only when
+  the sun moves, the focus crosses a 16 m snap grid, the radius changes
+  (|Δ|>16 m), or a layer toggles casters (`_shadowForce`). Throttle to
+  ~12 Hz while changing. Without this the 4096² map re-renders the whole
+  city every frame — ~2× the scene's triangles and draw calls.
+- **Half-res SSAO:** `aoTarget` at `w>>1` — 4x cheaper, bilateral blur
+  (kernel in `aoTarget` texels, not readBuffer texels) smooths it back.
+  Decouple depth consumers first: SSR/fog/DOF must sample the composer's
+  real `depthTexture` with `.x` (AO alpha packs depth only for its own
+  blur). A `DepthTexture` returns depth in `.x`/`.r`, **`.a` = 1**.
+- **`WebGLRenderTarget samples:4` + `HalfFloatType` + `depthTexture` is a
+  disaster** (multisampled HDR + depth resolve bandwidth): 130→25 FPS
+  measured. Keep `samples:0`, use SMAA after OutputPass, and set renderer
+  `antialias:false` (dead cost behind a composer).
+- **Adaptive post resolution:** give the composer its own pixel ratio
+  (`POST_RATIOS=[1.0..2.0]`, step −1 when fps<47, +1 when >57, cap at
+  renderer dpr); on step change re-set composer pixel ratio, all pass
+  sizes AND both renderTargets' depthTexture dims — one knob scales
+  AO/SSR/fog/bloom/SMAA cost together.
+- **Benchmarking pitfalls:** `renderer.info` resets per render — set
+  `info.autoReset=false`, `reset()`, wait 2 rAF, divide by 2.
+  `--disable-frame-rate-limit` unlocks headless FPS (use
+  `waitUntil:'domcontentloaded'`, `networkidle2` never settles). Kill
+  crashed browsers: a zombie headless Chrome still rendering eats the
+  shared GPU and halves every subsequent measurement. A live user
+  preview tab does the same — calls/tris are the only stable metric.
+
 ### 6.3 Instancing & budgets
 - **Do:** `InstancedMesh` for anything repeated (trees, lamps, cars, street
   detail, boats, parasols, birds, containers) with `instanceColor`; canvas

@@ -101,7 +101,7 @@ async function init() {
   // 1. Core Three.js scene, camera, renderer, lights (Sky + IBL + sun)
   const { renderer, scene, camera, controls, sunDirection, sunLight, setSun, sky } = createCoreScene(appContainer);
   const flyTo = new CameraFlyTo(camera, controls);
-  const { composer, ssrPass, heightFogPass, sunRaysPass, cinematicPass, resize: resizePostprocessing } = createPostprocessing(renderer, scene, camera);
+  const { composer, ssrPass, heightFogPass, sunRaysPass, cinematicPass, resize: resizePostprocessing, setPostRatio } = createPostprocessing(renderer, scene, camera);
 
   // Set initial camera to a beautiful establishing aerial shot
   camera.position.set(600, 700, 1400);
@@ -666,7 +666,7 @@ async function init() {
     },
     onToggleLayer: (layerName, visible) => {
       if (layerName === 'buildings') {
-        buildingsVisible = visible;
+        buildingsVisible = visible; _shadowForce = true;
         updateBuildingLod();
       } else if (layerName === 'roads') {
         if (roadResult.roadsMesh) roadResult.roadsMesh.visible = visible;
@@ -685,7 +685,7 @@ async function init() {
           if (traffic.blobs) traffic.blobs.visible = visible;
         }
       } else if (layerName === 'trees') {
-        treesVisible = visible;
+        treesVisible = visible; _shadowForce = true;
         if (vegResult.palmMesh) vegResult.palmMesh.visible = visible;
         if (vegResult.greenMesh) vegResult.greenMesh.visible = visible;
         if (streetLife.treeBlobs) streetLife.treeBlobs.visible = visible;
@@ -915,6 +915,12 @@ async function init() {
   const compassRose = document.getElementById('compass-rose');
   const coordEl = document.getElementById('coord-readout');
   const _camDir = new THREE.Vector3();
+  const _shadowFocus = new THREE.Vector3();
+  const _shadowFocusApplied = new THREE.Vector3(NaN, NaN, NaN);
+  const _shadowSunDir = new THREE.Vector3(NaN, NaN, NaN);
+  let _shadowRadiusApplied = -1;
+  let _shadowLastT = -1;
+  let _shadowForce = true;
 
   function mmPoint(x, z) {
     return [
@@ -1088,6 +1094,10 @@ async function init() {
   const clock = new THREE.Clock();
   let frameCount = 0;
   let fpsTime = 0;
+  const POST_RATIOS = [1.0, 1.25, 1.5, 1.75, 2.0];
+  const prIdx = POST_RATIOS.findIndex(r => r >= renderer.getPixelRatio());
+  const maxQualityIdx = prIdx < 0 ? POST_RATIOS.length - 1 : prIdx;
+  let postQualityIdx = maxQualityIdx;
 
   function animate() {
     requestAnimationFrame(animate);
@@ -1122,10 +1132,29 @@ async function init() {
     // 3. Ocean wave animation (Water shader time uniform)
     if (waterTime) waterTime.value += delta * 0.55;
 
-    // 3b. Keep the shadow frustum centred on the focus, tighter when zoomed in
+    // 3b. Shadow frustum follows the focus — but the 4096^2 shadow map is
+    // only re-rendered when the sun moves, the snapped focus (16 m grid)
+    // changes, the radius shifts, or a layer toggled its geometry
     const focusDist = camera.position.distanceTo(controls.target);
     const shadowRadius = THREE.MathUtils.clamp(focusDist * 0.85, 420, 2600);
-    updateSunShadow(sunLight, sunDirection, controls.target, shadowRadius);
+    _shadowFocus.set(
+      Math.round(controls.target.x / 16) * 16,
+      Math.round(controls.target.y / 16) * 16,
+      Math.round(controls.target.z / 16) * 16
+    );
+    const shadowDirty = _shadowForce ||
+      _shadowSunDir.distanceToSquared(sunDirection) > 1e-6 ||
+      !_shadowFocus.equals(_shadowFocusApplied) ||
+      Math.abs(shadowRadius - _shadowRadiusApplied) > 16;
+    if (shadowDirty && elapsed - _shadowLastT > 0.08) {
+      updateSunShadow(sunLight, sunDirection, _shadowFocus, shadowRadius);
+      renderer.shadowMap.needsUpdate = true;
+      _shadowForce = false;
+      _shadowFocusApplied.copy(_shadowFocus);
+      _shadowSunDir.copy(sunDirection);
+      _shadowRadiusApplied = shadowRadius;
+      _shadowLastT = elapsed;
+    }
 
     // 3c. Vegetation wind sway
     if (vegResult.windTime) vegResult.windTime.value = elapsed;
@@ -1162,12 +1191,19 @@ async function init() {
 
     composer.render();
 
-    // 4. FPS counter
+    // 4. FPS counter + adaptive post-processing resolution
     frameCount++;
     fpsTime += delta;
     if (fpsTime >= 1.0) {
-      const fps = Math.round(frameCount / fpsTime);
-      ui.updateStats(`WebGL • ${fps} FPS • Málaga, España (${totalVertices} vértices)`);
+      const fps = frameCount / fpsTime;
+      ui.updateStats(`WebGL • ${Math.round(fps)} FPS • Málaga, España (${totalVertices} vértices)`);
+      // Dynamic resolution for the post chain: drop a step when struggling,
+      // recover when there is headroom (hysteresis avoids oscillation)
+      if (fps < 47 && postQualityIdx > 0) {
+        setPostRatio(POST_RATIOS[--postQualityIdx]);
+      } else if (fps > 57 && postQualityIdx < maxQualityIdx) {
+        setPostRatio(POST_RATIOS[++postQualityIdx]);
+      }
       frameCount = 0;
       fpsTime = 0;
     }

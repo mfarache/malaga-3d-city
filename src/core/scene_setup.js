@@ -49,12 +49,14 @@ export function createCoreScene(container) {
   const height = container.clientHeight || window.innerHeight;
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias: false, // AA is handled by the composer (MSAA on the render target)
     powerPreference: 'high-performance'
   });
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false; // shadow map re-rendered only on demand
+  renderer.shadowMap.needsUpdate = true; // draw it once for the first frame
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 0.8;
@@ -313,7 +315,9 @@ class SSAOPass extends ShaderPass {
     super(SSAOShader);
     this.camera = camera;
     this.needsSwap = false; // renders AO into its own target, not the composer chain
-    this.aoTarget = new THREE.WebGLRenderTarget(width, height, {
+    // Half-resolution AO: 16 samples is pure fragment cost; the bilateral blur
+    // pass smooths it back to full res with depth-aware weights
+    this.aoTarget = new THREE.WebGLRenderTarget(Math.max(1, width >> 1), Math.max(1, height >> 1), {
       type: THREE.HalfFloatType,
       depthBuffer: false
     });
@@ -337,7 +341,7 @@ class SSAOPass extends ShaderPass {
   }
 
   setSize(width, height) {
-    this.aoTarget.setSize(width, height);
+    this.aoTarget.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
   }
 
   render(renderer, writeBuffer, readBuffer) {
@@ -423,7 +427,7 @@ class SSAOBlurPass extends ShaderPass {
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
     this.uniforms.tAO.value = this.ssaoPass.aoTarget.texture;
-    this.uniforms.uResolution.value.set(readBuffer.width, readBuffer.height);
+    this.uniforms.uResolution.value.set(this.ssaoPass.aoTarget.width, this.ssaoPass.aoTarget.height);
     this.uniforms.uNear.value = this.camera.near;
     this.uniforms.uFar.value = this.camera.far;
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
@@ -581,7 +585,7 @@ const CinematicShader = {
       vec3 rgb = color.rgb;
 
       // --- Depth of field ---
-      float raw = texture2D(tDepth, vUv).a;
+      float raw = texture2D(tDepth, vUv).x;
       if (raw < 0.9999) {
         float lin = linearDepth(raw);
         float coc = clamp(abs(lin - uFocus) / max(lin, 1.0) * uDofStrength, 0.0, 1.0);
@@ -630,7 +634,7 @@ class CinematicPass extends ShaderPass {
   }
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
-    this.uniforms.tDepth.value = this.ssaoPass.aoTarget.texture;
+    this.uniforms.tDepth.value = readBuffer.depthTexture;
     this.uniforms.uResolution.value.set(readBuffer.width, readBuffer.height);
     this.uniforms.uNear.value = this.camera.near;
     this.uniforms.uFar.value = this.camera.far;
@@ -670,7 +674,7 @@ const SSRShader = {
     varying vec2 vUv;
 
     vec3 getViewPos(vec2 uv) {
-      float d = texture2D(tDepth, uv).a;
+      float d = texture2D(tDepth, uv).x;
       vec4 clip = vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
       vec4 v = uInverseProjectionMatrix * clip;
       return v.xyz / v.w;
@@ -688,7 +692,7 @@ const SSRShader = {
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
       if (uWet <= 0.01) { gl_FragColor = color; return; }
-      float d = texture2D(tDepth, vUv).a;
+      float d = texture2D(tDepth, vUv).x;
       if (d >= 0.9999) { gl_FragColor = color; return; }
       vec3 P = getViewPos(vUv);
       vec3 N = getViewNormal(vUv);
@@ -733,7 +737,7 @@ class SSRPass extends ShaderPass {
   }
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
-    this.uniforms.tDepth.value = this.ssaoPass.aoTarget.texture;
+    this.uniforms.tDepth.value = readBuffer.depthTexture;
     this.uniforms.uInverseProjectionMatrix.value.copy(this.camera.projectionMatrixInverse);
     this.uniforms.uProjectionMatrix.value.copy(this.camera.projectionMatrix);
     this.uniforms.uUpView.value.set(0, 1, 0).transformDirection(this.camera.matrixWorldInverse);
@@ -780,7 +784,7 @@ const HeightFogShader = {
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
       if (uFogDensity <= 0.000001) { gl_FragColor = color; return; }
-      float d = texture2D(tDepth, vUv).a;
+      float d = texture2D(tDepth, vUv).x;
       vec4 clip = vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
       vec4 v = uInverseProjectionMatrix * clip;
       vec3 viewPos = v.xyz / v.w;
@@ -820,7 +824,7 @@ class HeightFogPass extends ShaderPass {
   }
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
-    if (this.ssaoPass) this.uniforms.tDepth.value = this.ssaoPass.aoTarget.texture;
+    this.uniforms.tDepth.value = readBuffer.depthTexture;
     this.uniforms.uInverseProjectionMatrix.value.copy(this.camera.projectionMatrixInverse);
     this.uniforms.uCameraWorldMatrix.value.copy(this.camera.matrixWorld);
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
@@ -935,11 +939,16 @@ export function createPostprocessing(renderer, scene, camera) {
   smaaPass.setSize(w, h);
   composer.addPass(smaaPass);
 
-  function resize(width, height) {
-    const ratio = renderer.getPixelRatio();
-    const pw = Math.max(1, Math.floor(width * ratio));
-    const ph = Math.max(1, Math.floor(height * ratio));
-    composer.setSize(width, height);
+  // Adaptive post-processing resolution: the whole post chain renders at
+  // postRatio x CSS size; main.js steps it down under load and back up when
+  // there is headroom (covers AO/SSR/fog/bloom/SMAA in one knob)
+  let postRatio = pr;
+  function applyPostSize() {
+    const css = renderer.getSize(new THREE.Vector2());
+    const pw = Math.max(1, Math.floor(css.x * postRatio));
+    const ph = Math.max(1, Math.floor(css.y * postRatio));
+    composer.setPixelRatio(postRatio);
+    composer.setSize(css.x, css.y);
     ssaoPass.setSize(pw, ph);
     smaaPass.setSize(pw, ph);
     for (const target of [composer.renderTarget1, composer.renderTarget2]) {
@@ -950,8 +959,14 @@ export function createPostprocessing(renderer, scene, camera) {
       }
     }
   }
+  function resize(width, height) { applyPostSize(); }
+  function setPostRatio(r) {
+    if (r === postRatio) return;
+    postRatio = r;
+    applyPostSize();
+  }
 
-  return { composer, bloomPass, ssaoPass, ssaoBlurPass, ssrPass, heightFogPass, sunRaysPass, gradePass, cinematicPass, smaaPass, resize };
+  return { composer, bloomPass, ssaoPass, ssaoBlurPass, ssrPass, heightFogPass, sunRaysPass, gradePass, cinematicPass, smaaPass, resize, setPostRatio };
 }
 
 /**
