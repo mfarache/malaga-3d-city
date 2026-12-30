@@ -2303,7 +2303,134 @@ function insetPolygon(ring, dist) {
 }
 
 /**
- * Mediterranean Road Network Renderer with lane markings and curbs
+ * Procedural road-surface texture sets (albedo + normal).
+ * Maps are near-white luminance patterns — the real surface colour comes
+ * from per-vertex tints so asphalt, stone paving and dirt share one shader path.
+ */
+function createRoadTextureSets() {
+  const size = 256;
+  let s = 777001;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const mk = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    return [c, c.getContext('2d')];
+  };
+  const finish = (colorC, heightC, strength) => {
+    const map = new THREE.CanvasTexture(colorC);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const normalMap = heightCanvasToNormalTexture(heightC, strength);
+    normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+    return { map, normalMap };
+  };
+
+  // ---------- Asphalt: dark aggregate, tar seams, repair patches ----------
+  const [aC, a] = mk();
+  a.fillStyle = '#e6e6e8';
+  a.fillRect(0, 0, size, size);
+  for (let i = 0; i < 30; i++) { // soft tonal patches (wear / repairs)
+    const x = r() * size, y = r() * size, rad = 14 + r() * 42;
+    const v = 205 + Math.floor(r() * 45);
+    const g = a.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(${v},${v},${v + 4},${0.25 + r() * 0.3})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    a.fillStyle = g;
+    a.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < 12; i++) { // tar seams / cracks
+    a.strokeStyle = `rgba(120,120,124,${0.3 + r() * 0.25})`;
+    a.lineWidth = 0.7 + r() * 0.9;
+    a.beginPath();
+    let x = r() * size, y = r() * size;
+    a.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 70; y += (r() - 0.5) * 70; a.lineTo(x, y); }
+    a.stroke();
+  }
+  const [aH, ah] = mk();
+  ah.fillStyle = '#808080';
+  ah.fillRect(0, 0, size, size);
+  for (let i = 0; i < 5600; i++) { // aggregate speckle (albedo + height)
+    const x = r() * size, y = r() * size;
+    const dark = r() < 0.55;
+    const v = dark ? 165 + Math.floor(r() * 50) : 235;
+    a.fillStyle = `rgba(${v},${v},${v + 3},${0.3 + r() * 0.45})`;
+    a.fillRect(x, y, 0.8 + r() * 1.5, 0.8 + r() * 1.5);
+    const hv = dark ? 60 + Math.floor(r() * 60) : 150 + Math.floor(r() * 60);
+    ah.fillStyle = `rgb(${hv},${hv},${hv})`;
+    ah.fillRect(x, y, 0.8 + r() * 1.4, 0.8 + r() * 1.4);
+  }
+  const asphalt = finish(aC, aH, 1.15);
+
+  // ---------- Stone paving: large slabs, warm joints (Calle Larios marble) ----------
+  const [pC, p] = mk();
+  p.fillStyle = '#efede8';
+  p.fillRect(0, 0, size, size);
+  const slabW = size / 4, slabH = size / 6; // ~1.5 x 1.0 m slabs at a 6 m tile
+  for (let row = 0; row < 7; row++) {
+    const off = (row % 2) * slabW * 0.5;
+    for (let col = -1; col < 5; col++) {
+      const x = col * slabW + off, y = row * slabH;
+      const v = 222 + Math.floor(r() * 26);
+      p.fillStyle = `rgb(${v},${v - 2},${v - 8})`;
+      p.fillRect(x + 1.2, y + 1.2, slabW - 2.4, slabH - 2.4);
+    }
+  }
+  for (let i = 0; i < 26; i++) { // faint veining
+    p.strokeStyle = `rgba(150,148,140,${0.12 + r() * 0.15})`;
+    p.lineWidth = 0.6 + r() * 0.7;
+    p.beginPath();
+    let x = r() * size, y = r() * size;
+    p.moveTo(x, y);
+    p.bezierCurveTo(x + (r() - 0.5) * 80, y + (r() - 0.5) * 40, x + (r() - 0.5) * 80, y + (r() - 0.5) * 40, x + (r() - 0.5) * 120, y + (r() - 0.5) * 60);
+    p.stroke();
+  }
+  const [pH, ph] = mk();
+  ph.fillStyle = '#9a9a9a';
+  ph.fillRect(0, 0, size, size);
+  ph.strokeStyle = '#4a4a4a';
+  ph.lineWidth = 2.2;
+  for (let row = 0; row <= 7; row++) { ph.beginPath(); ph.moveTo(0, row * slabH); ph.lineTo(size, row * slabH); ph.stroke(); }
+  for (let row = 0; row < 7; row++) {
+    const off = (row % 2) * slabW * 0.5;
+    for (let col = -1; col < 5; col++) { const x = col * slabW + off; ph.beginPath(); ph.moveTo(x, row * slabH); ph.lineTo(x, (row + 1) * slabH); ph.stroke(); }
+  }
+  const paving = finish(pC, pH, 1.6);
+
+  // ---------- Compacted dirt / gravel: warm earth, stones ----------
+  const [dC, d] = mk();
+  d.fillStyle = '#e2dcd0';
+  d.fillRect(0, 0, size, size);
+  for (let i = 0; i < 40; i++) {
+    const x = r() * size, y = r() * size, rad = 10 + r() * 30;
+    const v = 200 + Math.floor(r() * 40);
+    const g = d.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(${v},${v - 6},${v - 14},${0.25 + r() * 0.3})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    d.fillStyle = g;
+    d.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  const [dH, dh] = mk();
+  dh.fillStyle = '#8a8a8a';
+  dh.fillRect(0, 0, size, size);
+  for (let i = 0; i < 4200; i++) {
+    const x = r() * size, y = r() * size;
+    const v = 190 + Math.floor(r() * 60);
+    d.fillStyle = `rgba(${v},${v - 8},${v - 18},${0.35 + r() * 0.4})`;
+    d.fillRect(x, y, 0.7 + r() * 1.6, 0.7 + r() * 1.6);
+    const hv = 70 + Math.floor(r() * 120);
+    dh.fillStyle = `rgb(${hv},${hv},${hv})`;
+    dh.fillRect(x, y, 0.7 + r() * 1.5, 0.7 + r() * 1.5);
+  }
+  const dirt = finish(dC, dH, 1.4);
+
+  return { asphalt, paving, dirt };
+}
+
+/**
+ * Mediterranean Road Network Renderer.
+ * Classed decks (asphalt / stone paving / dirt) with world-mapped procedural
+ * textures, metric lane markings, edge lines and zebra crossings at junctions.
  */
 // Guadalmedina bridge clamp: inside the river corridor, anything that drapes
 // terrain (roads, traffic lanes, sidewalks, parked cars) is lifted to bank
@@ -2327,128 +2454,630 @@ function makeRiverElev(riverGuide) {
   };
 }
 
+/**
+ * Bilinear sampler over the *rendered* ground meshes (ortho inner first, then
+ * the outer skirt). Draped layers must hug the drawn surface: the render grids
+ * deviate up to ~1 m from raw getTerrainElevation, so a fixed +0.15 lift
+ * leaves half the city buried under the orthophoto.
+ */
+function makeGroundSampler(scene) {
+  const samplers = [];
+  for (const name of ['malaga_ortho_ground', 'malaga_terrain_outer']) {
+    const mesh = scene.getObjectByName(name);
+    const pos = mesh && mesh.geometry && mesh.geometry.attributes.position;
+    if (!pos || pos.count < 4) continue;
+    const count = pos.count;
+    let cols = 1; // rows are x-major: find the first wrap in x
+    while (cols < count && pos.getX(cols) > pos.getX(cols - 1)) cols++;
+    const rows = count / cols;
+    if (cols < 2 || !Number.isInteger(rows)) continue;
+    const ys = new Float32Array(count);
+    for (let i = 0; i < count; i++) ys[i] = pos.getY(i);
+    samplers.push({
+      xMin: pos.getX(0), xMax: pos.getX(cols - 1),
+      zMin: pos.getZ(0), zMax: pos.getZ(count - 1),
+      cols, rows, ys
+    });
+  }
+  return (x, z) => {
+    for (const s of samplers) {
+      if (x < s.xMin || x > s.xMax || z < s.zMin || z > s.zMax) continue;
+      const gx = (x - s.xMin) / (s.xMax - s.xMin) * (s.cols - 1);
+      const gz = (z - s.zMin) / (s.zMax - s.zMin) * (s.rows - 1);
+      const i0 = Math.min(s.cols - 2, Math.max(0, Math.floor(gx)));
+      const j0 = Math.min(s.rows - 2, Math.max(0, Math.floor(gz)));
+      const fx = gx - i0, fz = gz - j0;
+      const a = j0 * s.cols + i0;
+      const y0 = s.ys[a] * (1 - fx) + s.ys[a + 1] * fx;
+      const y1 = s.ys[a + s.cols] * (1 - fx) + s.ys[a + s.cols + 1] * fx;
+      return y0 * (1 - fz) + y1 * fz;
+    }
+    return null;
+  };
+}
+
 export function buildRoadNetwork(scene, roadsData, riverGuide = null) {
-  const roadGeometries = [];
-  const lineGeometries = [];
   const roads = roadsData.roads || [];
   const bridgeElev = makeRiverElev(riverGuide) || ((x, z, f) => f);
+  const groundY = makeGroundSampler(scene);
+  const baseElev = (x, z) => {
+    const g = groundY(x, z);
+    return g === null ? getTerrainElevation(x, z) : g;
+  };
+  const UV_TILE = 1 / 6; // world-mapped UVs: one texture tile every 6 m
 
-  const asphaltMat = new THREE.MeshStandardMaterial({
-    color: 0x3b3e44,
-    roughness: 0.9,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.68
-  });
+  // Road class table: deck width, paint style, surface family and layer rank
+  // (higher-rank decks overlap lower ones at junctions instead of z-fighting).
+  const CLASS = {
+    motorway:      { w: 13.5, rank: 6, surf: 'asphalt', tint: 0x2e3136, marks: 'full' },
+    trunk:         { w: 12.0, rank: 6, surf: 'asphalt', tint: 0x2e3136, marks: 'full' },
+    primary:       { w: 10.6, rank: 5, surf: 'asphalt', tint: 0x34383e, marks: 'full' },
+    secondary:     { w: 8.6,  rank: 4, surf: 'asphalt', tint: 0x383c42, marks: 'full' },
+    tertiary:      { w: 7.6,  rank: 3, surf: 'asphalt', tint: 0x3d4147, marks: 'dashed' },
+    residential:   { w: 6.6,  rank: 2, surf: 'asphalt', tint: 0x42464c, marks: 'none' },
+    unclassified:  { w: 6.0,  rank: 2, surf: 'asphalt', tint: 0x42464c, marks: 'none' },
+    service:       { w: 4.8,  rank: 2, surf: 'asphalt', tint: 0x4a4d52, marks: 'none' },
+    living_street: { w: 7.0,  rank: 1, surf: 'paving',  tint: 0xbdb5a2, marks: 'none' },
+    pedestrian:    { w: 7.4,  rank: 1, surf: 'paving',  tint: 0xc4bcaa, marks: 'none' },
+    steps:         { w: 2.4,  rank: 1, surf: 'paving',  tint: 0xb3ab9a, marks: 'none' },
+    cycleway:      { w: 2.8,  rank: 1, surf: 'asphalt', tint: 0x51403c, marks: 'none' }, // reddish bike lane
+    footway:       { w: 2.2,  rank: 0, surf: 'dirt',    tint: 0x9c8e76, marks: 'none' },
+    path:          { w: 2.0,  rank: 0, surf: 'dirt',    tint: 0x9c8e76, marks: 'none' },
+    track:         { w: 3.4,  rank: 0, surf: 'dirt',    tint: 0x94866e, marks: 'none' },
+    construction:  { w: 5.0,  rank: 0, surf: 'dirt',    tint: 0x94866e, marks: 'none' }
+  };
+  const DEFAULT = { w: 5.5, rank: 2, surf: 'asphalt', tint: 0x42464c, marks: 'none' };
 
-  const lineMat = new THREE.MeshBasicMaterial({
-    color: 0xf5f2e8
-  });
+  const surfVerts = { asphalt: [], paving: [], dirt: [] };
+  const surfCols = { asphalt: [], paving: [], dirt: [] };
+  const surfUVs = { asphalt: [], paving: [], dirt: [] };
+  const markVerts = [], markCols = [];
+
+  const cTint = new THREE.Color();
+  const junctionCells = new Map(); // 2m-bucket -> Set<roadIdx> (asphalt roads w/ paint)
+
+  // Emit a flat quad (2 tris) between two points offset ±nOff across `hw`.
+  const pushMarkQuad = (ax, ay, az, bx, by, bz, tx, tz, half, col) => {
+    const nx = -tz, nz = tx;
+    markVerts.push(
+      ax + nx * half, ay, az + nz * half,
+      bx + nx * half, by, bz + nz * half,
+      ax - nx * half, ay, az - nz * half,
+      ax - nx * half, ay, az - nz * half,
+      bx + nx * half, by, bz + nz * half,
+      bx - nx * half, by, bz - nz * half
+    );
+    for (let k = 0; k < 6; k++) markCols.push(col[0], col[1], col[2]);
+  };
+  // A straight marking strip parallel to the road at lateral offset `nOff`.
+  const pushStrip = (ax, ay, az, bx, by, bz, nx, nz, nOff, halfLine, col) => {
+    const ox = nx * nOff, oz = nz * nOff;
+    markVerts.push(
+      ax + ox + nx * halfLine, ay, az + oz + nz * halfLine,
+      bx + ox + nx * halfLine, by, bz + oz + nz * halfLine,
+      ax + ox - nx * halfLine, ay, az + oz - nz * halfLine,
+      ax + ox - nx * halfLine, ay, az + oz - nz * halfLine,
+      bx + ox + nx * halfLine, by, bz + oz + nz * halfLine,
+      bx + ox - nx * halfLine, by, bz + oz - nz * halfLine
+    );
+    for (let k = 0; k < 6; k++) markCols.push(col[0], col[1], col[2]);
+  };
+
+  const PAINT = [0.82, 0.81, 0.75]; // aged white paint
+  const PAINT_EDGE = [0.78, 0.77, 0.71];
 
   console.log(`Compiling ${roads.length} road segments...`);
 
-  for (const road of roads) {
+  for (let ri = 0; ri < roads.length; ri++) {
+    const road = roads[ri];
     if (!road.geometry || road.geometry.length < 2) continue;
+    const cls = CLASS[road.highway] || DEFAULT;
+    const halfW = cls.w * 0.5;
 
-    const hw = road.highway;
-    // Width in meters based on road class
-    let width = 6;
-    if (hw === 'motorway' || hw === 'trunk') width = 14;
-    else if (hw === 'primary') width = 10;
-    else if (hw === 'secondary') width = 8;
-    else if (hw === 'tertiary') width = 7;
-    else if (hw === 'pedestrian' || hw === 'living_street') width = 7;
-    else if (hw === 'footway' || hw === 'cycleway' || hw === 'path') width = 2.5;
-
-    const halfW = width * 0.5;
+    // Deck height: rendered ground + base + rank step + per-road jitter
+    // (kills same-class z-fighting where two ribbons overlap at junctions).
+    const jitter = ((road.id % 89) / 89) * 0.005;
+    const deckBase = 0.055 + cls.rank * 0.006 + jitter;
     const points = road.geometry.map(([lon, lat]) => {
-      const [x, y] = projectToLocal(lon, lat);
-      const elev = bridgeElev(x, y, getTerrainElevation(x, y) + 0.15); // slightly above terrain
-      return new THREE.Vector3(x, elev, y);
+      const [x, z] = projectToLocal(lon, lat);
+      return new THREE.Vector3(x, bridgeElev(x, z, baseElev(x, z) + deckBase), z);
     });
 
-    // Build ribbon geometry along road path
-    const vertices = [];
-    const indices = [];
-    const uvs = [];
+    // Per-vertex tangents/normals (averaged chord → mitered corners)
+    const n = points.length;
+    const nxArr = new Float32Array(n), nzArr = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = points[Math.max(0, i - 1)], b = points[Math.min(n - 1, i + 1)];
+      let tx = b.x - a.x, tz = b.z - a.z;
+      const tl = Math.hypot(tx, tz) || 1;
+      nxArr[i] = -tz / tl; nzArr[i] = tx / tl;
+    }
 
-    for (let i = 0; i < points.length; i++) {
-      const curr = points[i];
-      const prev = points[Math.max(0, i - 1)];
-      const next = points[Math.min(points.length - 1, i + 1)];
-
-      // Tangent vector
-      const tangent = new THREE.Vector3().subVectors(next, prev).normalize();
-      // Normal vector (perpendicular on XZ plane)
-      const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
-
-      const left = new THREE.Vector3().copy(curr).addScaledVector(normal, halfW);
-      const right = new THREE.Vector3().copy(curr).addScaledVector(normal, -halfW);
-
-      vertices.push(left.x, left.y, left.z);
-      vertices.push(right.x, right.y, right.z);
-
-      uvs.push(0, i * 0.2, 1, i * 0.2);
-
-      if (i > 0) {
-        const idx = i * 2;
-        indices.push(idx, idx - 1, idx - 2, idx, idx + 1, idx - 1);
+    // Junction detection: bucket paint-worthy road nodes on a 2 m grid
+    if (cls.marks !== 'none' || cls.rank >= 2) {
+      for (let i = 0; i < n; i++) {
+        const key = `${Math.round(points[i].x / 2)},${Math.round(points[i].z / 2)}`;
+        let set = junctionCells.get(key);
+        if (!set) { set = new Set(); junctionCells.set(key, set); }
+        set.add(ri);
       }
     }
 
-    const roadGeo = new THREE.BufferGeometry();
-    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    roadGeo.setIndex(indices);
-    roadGeo.computeVertexNormals();
-    roadGeometries.push(roadGeo.toNonIndexed());
+    // --- Ribbon deck (non-indexed quads, world UVs, per-vertex tint) ---
+    const P = surfVerts[cls.surf], C = surfCols[cls.surf], U = surfUVs[cls.surf];
+    cTint.set(cls.tint);
+    for (let i = 1; i < n; i++) {
+      const a = points[i - 1], b = points[i];
+      const nax = nxArr[i - 1], naz = nzArr[i - 1], nbx = nxArr[i], nbz = nzArr[i];
+      const axL = a.x + nax * halfW, azL = a.z + naz * halfW;
+      const axR = a.x - nax * halfW, azR = a.z - naz * halfW;
+      const bxL = b.x + nbx * halfW, bzL = b.z + nbz * halfW;
+      const bxR = b.x - nbx * halfW, bzR = b.z - nbz * halfW;
+      P.push(
+        axL, a.y, azL, bxL, b.y, bzL, axR, a.y, azR,
+        axR, a.y, azR, bxL, b.y, bzL, bxR, b.y, bzR
+      );
+      // subtle per-vertex wear variation around the class tint
+      const w1 = 0.94 + ((road.id * 7 + i * 13) % 11) * 0.012;
+      const w2 = 0.94 + ((road.id * 5 + i * 17) % 11) * 0.012;
+      C.push(
+        cTint.r * w1, cTint.g * w1, cTint.b * w1,
+        cTint.r * w1, cTint.g * w1, cTint.b * w1,
+        cTint.r * w2, cTint.g * w2, cTint.b * w2,
+        cTint.r * w1, cTint.g * w1, cTint.b * w1,
+        cTint.r * w2, cTint.g * w2, cTint.b * w2,
+        cTint.r * w2, cTint.g * w2, cTint.b * w2
+      );
+      U.push(
+        axL * UV_TILE, azL * UV_TILE, axR * UV_TILE, azR * UV_TILE, bxL * UV_TILE, bzL * UV_TILE,
+        axR * UV_TILE, azR * UV_TILE, bxR * UV_TILE, bzR * UV_TILE, bxL * UV_TILE, bzL * UV_TILE
+      );
+    }
 
-    // Center dashed lane line for larger roads
-    if (width >= 7 && hw !== 'footway' && hw !== 'cycleway' && hw !== 'path') {
-      const lineVertices = [];
-      const lineIndices = [];
-      const lineHalf = 0.15;
+    // --- Lane paint ---
+    if (cls.marks === 'none') continue;
+    const markY = 0.055;
+    // Solid edge lines on major roads
+    if (cls.marks === 'full') {
+      const eOff = halfW - 0.4, hw2 = 0.075;
+      for (let i = 1; i < n; i++) {
+        const a = points[i - 1], b = points[i];
+        pushStrip(a.x, a.y + markY, a.z, b.x, b.y + markY, b.z, nxArr[i - 1], nzArr[i - 1], eOff, hw2, PAINT_EDGE);
+        pushStrip(a.x, a.y + markY, a.z, b.x, b.y + markY, b.z, nxArr[i - 1], nzArr[i - 1], -eOff, hw2, PAINT_EDGE);
+      }
+    }
+    // Dashed centreline (+ extra lane dashes on 3+ lane roads)
+    const dashOffsets = [0];
+    const lanes = parseInt(road.lanes, 10) || 0;
+    if (lanes >= 3 || (cls.marks === 'full' && halfW >= 4.5)) dashOffsets.push(-halfW * 0.5, halfW * 0.5);
+    const DASH = 3.0, GAP = 4.5;
+    for (const nOff of dashOffsets) {
+      let s = 0, nextDash = (road.id % 7) * 0.8; // de-phase dashes between segments
+      for (let i = 1; i < n; i++) {
+        const a = points[i - 1], b = points[i];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const L = Math.hypot(dx, dz);
+        if (L < 0.01) continue;
+        const tx = dx / L, tz = dz / L;
+        const nx = -tz, nz = tx;
+        while (nextDash < s + L) {
+          const t0 = Math.max(0, nextDash - s);
+          const t1 = Math.min(L, nextDash - s + DASH);
+          if (t1 - t0 > 0.05) {
+            const sx = a.x + dx * (t0 / L) + nx * nOff, sz = a.z + dz * (t0 / L) + nz * nOff;
+            const ex = a.x + dx * (t1 / L) + nx * nOff, ez = a.z + dz * (t1 / L) + nz * nOff;
+            const sy = a.y + (b.y - a.y) * (t0 / L) + markY;
+            const ey = a.y + (b.y - a.y) * (t1 / L) + markY;
+            pushMarkQuad(sx, sy, sz, ex, ey, ez, tx, tz, 0.085, PAINT);
+          }
+          nextDash += DASH + GAP;
+        }
+        s += L;
+      }
+    }
+  }
 
-      for (let i = 0; i < points.length; i += 2) { // every 2nd point for dashed effect
-        const curr = points[i];
-        const prev = points[Math.max(0, i - 1)];
-        const next = points[Math.min(points.length - 1, i + 1)];
-        const tangent = new THREE.Vector3().subVectors(next, prev).normalize();
-        const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
-
-        const l = new THREE.Vector3().copy(curr).addScaledVector(normal, lineHalf);
-        const r = new THREE.Vector3().copy(curr).addScaledVector(normal, -lineHalf);
-
-        lineVertices.push(l.x, l.y + 0.05, l.z, r.x, r.y + 0.05, r.z);
-
-        if (lineVertices.length >= 12) {
-          const idx = (lineVertices.length / 3 - 4);
-          lineIndices.push(idx + 2, idx + 1, idx, idx + 2, idx + 3, idx + 1);
+  // --- Zebra crossings at junctions (>= 3 roads sharing a node cluster) ---
+  {
+    const visited = new Set();
+    const keys = [...junctionCells.keys()];
+    const near = (kx, kz) => {
+      const out = [];
+      for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+        const k = `${kx + dx},${kz + dz}`;
+        if (junctionCells.has(k)) out.push(k);
+      }
+      return out;
+    };
+    let zebraCount = 0;
+    for (const key of keys) {
+      if (visited.has(key)) continue;
+      if (junctionCells.get(key).size < 3) continue;
+      // flood-fill the cluster
+      const queue = [key], cluster = [], incident = new Set();
+      visited.add(key);
+      while (queue.length) {
+        const cellKey = queue.pop();
+        const [kx, kz] = cellKey.split(',').map(Number);
+        cluster.push([kx * 2, kz * 2]);
+        for (const ri of junctionCells.get(cellKey)) incident.add(ri);
+        for (const nk of near(kx, kz)) {
+          if (!visited.has(nk) && junctionCells.get(nk).size >= 2) {
+            visited.add(nk);
+            queue.push(nk);
+          }
         }
       }
+      if (incident.size < 3 || cluster.length > 60) continue;
+      let jx = 0, jz = 0;
+      for (const [px, pz] of cluster) { jx += px; jz += pz; }
+      jx /= cluster.length; jz /= cluster.length;
 
-      if (lineVertices.length >= 6) {
-        const lineGeo = new THREE.BufferGeometry();
-        lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lineVertices, 3));
-        lineGeo.setIndex(lineIndices);
-        lineGeometries.push(lineGeo.toNonIndexed());
+      // Require a significant road in the junction
+      let maxW = 0;
+      for (const ri of incident) maxW = Math.max(maxW, (CLASS[roads[ri].highway] || DEFAULT).w);
+      if (maxW < 7) continue;
+
+      for (const ri of incident) {
+        if (zebraCount > 1400) break;
+        const road = roads[ri];
+        const cls = (CLASS[road.highway] || DEFAULT);
+        if (cls.surf !== 'asphalt' || cls.w < 5) continue;
+        // closest vertex of this arm to the junction centre
+        let bi = -1, bd = Infinity;
+        const pts = road.geometry.map(([lon, lat]) => projectToLocal(lon, lat));
+        for (let i = 0; i < pts.length; i++) {
+          const d = (pts[i][0] - jx) ** 2 + (pts[i][1] - jz) ** 2;
+          if (d < bd) { bd = d; bi = i; }
+        }
+        if (bi < 0 || bd > 20 * 20) continue;
+        const pa = pts[Math.max(0, bi - 1)], pb = pts[Math.min(pts.length - 1, bi + 1)];
+        let tx = pb[0] - pa[0], tz = pb[1] - pa[1];
+        const tl = Math.hypot(tx, tz) || 1;
+        tx /= tl; tz /= tl;
+        // arm direction away from the junction
+        let ox = pts[bi][0] - jx, oz = pts[bi][1] - jz;
+        const ol = Math.hypot(ox, oz) || 1;
+        ox /= ol; oz /= ol;
+        if (tx * ox + tz * oz < 0) { tx = -tx; tz = -tz; }
+        const nx = -tz, nz = tx;
+        // crossing centre ~4.2 m out along the arm
+        const cxp = pts[bi][0] + tx * 4.2, czp = pts[bi][1] + tx * 4.2;
+        const cy = bridgeElev(cxp, czp, getTerrainElevation(cxp, czp) + 0.15 + cls.rank * 0.008) + 0.062;
+        const stripes = Math.max(3, Math.floor((cls.w - 1.2) / 1.05));
+        for (let k = 0; k < stripes; k++) {
+          const o = (k - (stripes - 1) / 2) * 1.05;
+          const sx = cxp + nx * o, sz = czp + nz * o;
+          pushMarkQuad(
+            sx - tx * 1.3, cy, sz - tz * 1.3,
+            sx + tx * 1.3, cy, sz + tz * 1.3,
+            tx, tz, 0.24, PAINT
+          );
+        }
+        zebraCount++;
       }
     }
   }
 
-  const mergedRoads = safeMergeGeometries(roadGeometries, 'roads');
-  const roadsMesh = mergedRoads ? new THREE.Mesh(mergedRoads, asphaltMat) : null;
-  if (roadsMesh) {
-    roadsMesh.receiveShadow = true;
-    roadsMesh.name = 'malaga_roads';
-    scene.add(roadsMesh);
+  // --- Meshes ---
+  const tex = createRoadTextureSets();
+  const out = { roadsMesh: null, pavingMesh: null, dirtMesh: null, markingsMesh: null };
+  const mkSurf = (verts, cols, uvs, textures, rough, name) => {
+    if (!verts.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({
+      map: textures.map,
+      normalMap: textures.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      vertexColors: true,
+      roughness: rough,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1.5,
+      polygonOffsetUnits: -1.5
+    });
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.receiveShadow = true;
+    mesh.name = name;
+    scene.add(mesh);
+    return mesh;
+  };
+
+  out.roadsMesh = mkSurf(surfVerts.asphalt, surfCols.asphalt, surfUVs.asphalt, tex.asphalt, 0.93, 'malaga_roads');
+  out.pavingMesh = mkSurf(surfVerts.paving, surfCols.paving, surfUVs.paving, tex.paving, 0.85, 'malaga_roads_paving');
+  out.dirtMesh = mkSurf(surfVerts.dirt, surfCols.dirt, surfUVs.dirt, tex.dirt, 0.97, 'malaga_roads_dirt');
+
+  if (markVerts.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(markVerts, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(markCols, 3));
+    g.computeVertexNormals();
+    const markMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.75,
+      metalness: 0.0,
+      emissive: 0x2a2820,
+      emissiveIntensity: 0.35,
+      polygonOffset: true,
+      polygonOffsetFactor: -2.5,
+      polygonOffsetUnits: -2.5
+    });
+    out.markingsMesh = new THREE.Mesh(g, markMat);
+    out.markingsMesh.receiveShadow = true;
+    out.markingsMesh.name = 'malaga_road_markings';
+    scene.add(out.markingsMesh);
   }
 
-  const mergedLines = safeMergeGeometries(lineGeometries, 'road lines');
-  const linesMesh = mergedLines ? new THREE.Mesh(mergedLines, lineMat) : null;
-  if (linesMesh) scene.add(linesMesh);
+  return out;
+}
 
-  return { roadsMesh, linesMesh };
+/**
+ * Beach sand: OSM beach polygons (La Misericordia, San Andrés) draped on the
+ * terrain, plus a procedural shoreline band for beaches OSM doesn't model
+ * (La Malagueta, La Caleta). A cell counts as sand when it is low, close to
+ * open water and reaches it along a gentle slope — quay walls and port
+ * aprons drop vertically and are rejected.
+ */
+function createSandTextureSet() {
+  const size = 256;
+  let s = 90210;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const cC = document.createElement('canvas');
+  cC.width = cC.height = size;
+  const c = cC.getContext('2d');
+  c.fillStyle = '#efe7d4';
+  c.fillRect(0, 0, size, size);
+  // broad tonal swirls (damp patches, raked areas)
+  for (let i = 0; i < 42; i++) {
+    const x = r() * size, y = r() * size, rad = 16 + r() * 46;
+    const v = 215 + Math.floor(r() * 32);
+    const g = c.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(${v},${v - 8},${v - 26},${0.22 + r() * 0.25})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // height canvas: grain + faint wind ripples
+  const hC = document.createElement('canvas');
+  hC.width = hC.height = size;
+  const h = hC.getContext('2d');
+  h.fillStyle = '#808080';
+  h.fillRect(0, 0, size, size);
+  h.globalAlpha = 0.16;
+  for (let y = 0; y < size; y += 5) { // ripples running roughly E-W with wobble
+    const v = 110 + Math.floor(60 * Math.sin(y * 0.55));
+    h.fillStyle = `rgb(${v},${v},${v})`;
+    h.fillRect(0, y + Math.sin(y * 0.2) * 3, size, 2.2);
+  }
+  h.globalAlpha = 1;
+  // grain speckle + shell flecks
+  for (let i = 0; i < 5200; i++) {
+    const x = r() * size, y = r() * size;
+    const dark = r() < 0.6;
+    const v = dark ? 170 + Math.floor(r() * 45) : 245;
+    c.fillStyle = `rgba(${v},${v - 8},${v - 22},${0.3 + r() * 0.4})`;
+    c.fillRect(x, y, 0.6 + r() * 1.3, 0.6 + r() * 1.3);
+    const hv = dark ? 70 + Math.floor(r() * 50) : 150 + Math.floor(r() * 60);
+    h.fillStyle = `rgb(${hv},${hv},${hv})`;
+    h.fillRect(x, y, 0.6 + r() * 1.2, 0.6 + r() * 1.2);
+  }
+  // sparse shell / pebble flecks
+  for (let i = 0; i < 90; i++) {
+    c.fillStyle = `rgba(${235 + Math.floor(r() * 20)},${230 + Math.floor(r() * 18)},${215 + Math.floor(r() * 20)},${0.5 + r() * 0.4})`;
+    c.fillRect(r() * size, r() * size, 1 + r() * 2, 1 + r());
+  }
+  const map = new THREE.CanvasTexture(cC);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const normalMap = heightCanvasToNormalTexture(hC, 1.7);
+  normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+  return { map, normalMap };
+}
+
+export function buildBeachSand(scene, naturalData) {
+  const group = new THREE.Group();
+  group.name = 'malaga_beach_sand';
+  const SAND_LIFT = 0.07;
+  const UV_TILE = 1 / 5; // 5 m texture tile
+  const groundY = makeGroundSampler(scene);
+  const surfY = (x, z, raw) => { // rendered ground where known, raw elevation at sea
+    const g = groundY(x, z);
+    return g === null ? raw : g;
+  };
+
+  const verts = [], cols = [], uvs = [];
+  const dry = new THREE.Color(0xdccaa2);
+  const wet = new THREE.Color(0x9d8a6e);
+  const tmpC = new THREE.Color();
+  const sandColorAt = (elev, x, z) => {
+    // wet sand below ~1.1 m (shore-break zone), dry above
+    const t = THREE.MathUtils.clamp((elev - 0.7) / 0.9, 0, 1);
+    tmpC.lerpColors(wet, dry, t);
+    const j = 0.97 + 0.03 * Math.sin(x * 0.37 + z * 0.53) * Math.cos(x * 0.19 - z * 0.41);
+    return [tmpC.r * j, tmpC.g * j, tmpC.b * j];
+  };
+  const pushSandVert = (x, z, y) => {
+    if (!Number.isFinite(y)) y = -0.8; // off-grid polygon verts sink harmlessly under the sea
+    verts.push(x, y, z);
+    const [cr, cg, cb] = sandColorAt(y - SAND_LIFT, x, z);
+    cols.push(cr, cg, cb);
+    uvs.push(x * UV_TILE, z * UV_TILE);
+  };
+
+  // ---- 1) OSM beach polygons, draped ----
+  let osmBeaches = 0;
+  for (const f of (naturalData.waterAndCoast || [])) {
+    if ((f.tags || {}).natural !== 'beach' || !f.geometry || f.geometry.length < 4) continue;
+    const pts = projectRing(f.geometry);
+    const shape = new THREE.Shape();
+    shape.moveTo(pts[0].x, -pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) shape.lineTo(pts[i].x, -pts[i].y);
+    shape.closePath();
+    let geo;
+    try { geo = new THREE.ShapeGeometry(shape); } catch (e) { continue; }
+    if (!geo.attributes.position || geo.attributes.position.count < 3) continue;
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    // OSM ring winding is arbitrary — flip any downward-facing triangle
+    for (let t = 0; t + 2 < pos.count; t += 3) {
+      const ax = pos.getX(t), ay = pos.getY(t), az = pos.getZ(t);
+      const bx = pos.getX(t + 1), by = pos.getY(t + 1), bz = pos.getZ(t + 1);
+      const cx = pos.getX(t + 2), cy = pos.getY(t + 2), cz = pos.getZ(t + 2);
+      const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+      if (ny < 0) { pos.setXYZ(t + 1, cx, cy, cz); pos.setXYZ(t + 2, bx, by, bz); }
+    }
+    // Emit whole triangles; skip those fully below the waterline so the sand
+    // sheet never pokes through the sea as offshore banding.
+    for (let t = 0; t + 2 < pos.count; t += 3) {
+      let above = false;
+      const ys = [];
+      for (let k = 0; k < 3; k++) {
+        const x = pos.getX(t + k), z = pos.getZ(t + k);
+        const raw = getTerrainElevation(x, z);
+        const base = surfY(x, z, Number.isFinite(raw) ? raw : -0.6);
+        ys.push({ x, z, y: Math.max(base, -0.6) + SAND_LIFT });
+        if (base > 0.05) above = true;
+      }
+      if (!above) continue;
+      for (const v of ys) pushSandVert(v.x, v.z, v.y);
+    }
+    osmBeaches++;
+    geo.dispose();
+  }
+
+  // ---- 2) Procedural shoreline sand band ----
+  // Scan the coastal strip; sand = low land cells that slope gently into open water.
+  const GX0 = -2600, GX1 = 2600, GZ0 = 300, GZ1 = 2350, GSTEP = 6;
+  const gcols = Math.floor((GX1 - GX0) / GSTEP) + 1;
+  const grows = Math.floor((GZ1 - GZ0) / GSTEP) + 1;
+  const elevGrid = new Float32Array(gcols * grows);
+  for (let j = 0; j < grows; j++) {
+    for (let i = 0; i < gcols; i++) {
+      elevGrid[j * gcols + i] = getTerrainElevation(GX0 + i * GSTEP, GZ0 + j * GSTEP);
+    }
+  }
+  const elevAt = (i, j) => (i < 0 || j < 0 || i >= gcols || j >= grows) ? 99 : elevGrid[j * gcols + i];
+
+  // water reachability: flood fill the sea from grid borders through elev<0.3
+  const isWater = new Uint8Array(gcols * grows);
+  const wq = [];
+  for (let i = 0; i < gcols; i++) {
+    for (const j of [0, grows - 1]) {
+      if (elevAt(i, j) < 0.3 && !isWater[j * gcols + i]) { isWater[j * gcols + i] = 1; wq.push([i, j]); }
+    }
+  }
+  for (let j = 0; j < grows; j++) {
+    for (const i of [0, gcols - 1]) {
+      if (elevAt(i, j) < 0.3 && !isWater[j * gcols + i]) { isWater[j * gcols + i] = 1; wq.push([i, j]); }
+    }
+  }
+  while (wq.length) {
+    const [i, j] = wq.pop();
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj;
+      if (ni < 0 || nj < 0 || ni >= gcols || nj >= grows) continue;
+      const idx = nj * gcols + ni;
+      if (!isWater[idx] && elevGrid[idx] < 0.3) { isWater[idx] = 1; wq.push([ni, nj]); }
+    }
+  }
+
+  // distance-to-open-water transform (BFS, in cells)
+  const DINF = 0xffff;
+  const dist = new Uint16Array(gcols * grows).fill(DINF);
+  const dq = [];
+  for (let idx = 0; idx < isWater.length; idx++) {
+    if (isWater[idx]) { dist[idx] = 0; dq.push(idx); }
+  }
+  let qh = 0;
+  while (qh < dq.length) {
+    const idx = dq[qh++];
+    const i = idx % gcols, j = (idx / gcols) | 0;
+    const d = dist[idx] + 1;
+    if (d > 16) continue; // only need ~16 cells (96 m) of range
+    if (i > 0 && dist[idx - 1] > d) { dist[idx - 1] = d; dq.push(idx - 1); }
+    if (i < gcols - 1 && dist[idx + 1] > d) { dist[idx + 1] = d; dq.push(idx + 1); }
+    if (j > 0 && dist[idx - gcols] > d) { dist[idx - gcols] = d; dq.push(idx - gcols); }
+    if (j < grows - 1 && dist[idx + gcols] > d) { dist[idx + gcols] = d; dq.push(idx + gcols); }
+  }
+
+  // sand test: low land within 96 m of open water, reached along a gentle
+  // downhill path (no step > 1.2 m) — beaches pass, quay walls fail.
+  const isSandCell = (i, j) => {
+    const idx = j * gcols + i;
+    const e = elevGrid[idx];
+    if (e < -0.5 || e > 4.4 || dist[idx] > 15) return false;
+    if (isWater[idx]) return true; // shallow seafloor near the shore — sand shelf
+    // walk downhill toward the water
+    let ci = i, cj = j, ce = e;
+    for (let step = 0; step < 24; step++) {
+      // steepest descent neighbour
+      let bi = ci, bj = cj, be = ce;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const ne = elevAt(ci + di, cj + dj);
+        if (ne < be) { be = ne; bi = ci + di; bj = cj + dj; }
+      }
+      const drop = ce - be;
+      if (drop > 1.6) return false; // quay wall / cliff — not a beach
+      ci = bi; cj = bj; ce = be;
+      if (isWater[cj * gcols + ci] || ce < 0.3) return true;
+      if (be >= ce) break;
+    }
+    return false;
+  };
+
+  let bandCells = 0;
+  for (let j = 0; j < grows - 1; j++) {
+    for (let i = 0; i < gcols - 1; i++) {
+      if (!isSandCell(i, j)) continue;
+      // emit a cell quad (skip where all 4 corners rise above beach height)
+      const x0 = GX0 + i * GSTEP, x1 = x0 + GSTEP;
+      const z0 = GZ0 + j * GSTEP, z1 = z0 + GSTEP;
+      const y00 = elevAt(i, j), y10 = elevAt(i + 1, j), y01 = elevAt(i, j + 1), y11 = elevAt(i + 1, j + 1);
+      if (Math.min(y00, y10, y01, y11) > 4.4) continue;
+      if (Math.max(y00, y10, y01, y11) < 0.05) continue; // fully submerged — no offshore banding
+      bandCells++;
+      const p00 = [x0, Math.min(Math.max(surfY(x0, z0, y00), -0.8), 4.6) + SAND_LIFT, z0];
+      const p10 = [x1, Math.min(Math.max(surfY(x1, z0, y10), -0.8), 4.6) + SAND_LIFT, z0];
+      const p01 = [x0, Math.min(Math.max(surfY(x0, z1, y01), -0.8), 4.6) + SAND_LIFT, z1];
+      const p11 = [x1, Math.min(Math.max(surfY(x1, z1, y11), -0.8), 4.6) + SAND_LIFT, z1];
+      pushSandVert(p00[0], p00[2], p00[1]);
+      pushSandVert(p01[0], p01[2], p01[1]);
+      pushSandVert(p10[0], p10[2], p10[1]);
+      pushSandVert(p10[0], p10[2], p10[1]);
+      pushSandVert(p01[0], p01[2], p01[1]);
+      pushSandVert(p11[0], p11[2], p11[1]);
+    }
+  }
+
+  if (verts.length === 0) return group;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.computeVertexNormals();
+  const tex = createSandTextureSet();
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex.map,
+    normalMap: tex.normalMap,
+    normalScale: new THREE.Vector2(0.6, 0.6),
+    vertexColors: true,
+    roughness: 0.96,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1.2,
+    polygonOffsetUnits: -1.2
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.name = 'malaga_beach_sand_mesh';
+  group.add(mesh);
+  scene.add(group);
+  console.log(`Beach sand: ${osmBeaches} OSM polygons, ${bandCells} shoreline band cells (${verts.length / 3} verts)`);
+  return group;
 }
 
 /**
@@ -4221,14 +4850,19 @@ export function buildStreetLife(scene, roadsData, poisData, windTime, riverGuide
   const roads = roadsData.roads || [];
   const furniture = poisData.streetFurniture || [];
   const bridgeElev = makeRiverElev(riverGuide) || ((x, z, f) => f);
+  const groundY = makeGroundSampler(scene);
+  const baseElev = (x, z) => {
+    const g = groundY(x, z);
+    return g === null ? getTerrainElevation(x, z) : g;
+  };
 
   const halfWidthOf = (hw) => {
-    if (hw === 'motorway' || hw === 'trunk') return 7;
-    if (hw === 'primary') return 5;
-    if (hw === 'secondary') return 4;
-    if (hw === 'tertiary') return 3.5;
-    if (hw === 'pedestrian' || hw === 'living_street') return 3.5;
-    return 3; // residential
+    if (hw === 'motorway' || hw === 'trunk') return 6.5;
+    if (hw === 'primary') return 5.3;
+    if (hw === 'secondary') return 4.3;
+    if (hw === 'tertiary') return 3.8;
+    if (hw === 'pedestrian' || hw === 'living_street') return 3.7;
+    return 3.3; // residential
   };
   const walkable = new Set(['residential', 'secondary', 'primary', 'tertiary', 'living_street', 'pedestrian']);
   const carRoads = new Set(['residential', 'secondary', 'tertiary', 'primary', 'living_street']);
@@ -4252,7 +4886,7 @@ export function buildStreetLife(scene, roadsData, poisData, windTime, riverGuide
       const tx = next.x - prev.x, tz = next.z - prev.z;
       const tl = Math.hypot(tx, tz) || 1;
       const nx = -tz / tl, nz = tx / tl;
-      const y = curr.y + 0.12;
+      const y = curr.y + 0.10;
       svPositions.push(
         curr.x + nx * halfW * side, y, curr.z + nz * halfW * side,
         curr.x + nx * (halfW + 2.0) * side, y, curr.z + nz * (halfW + 2.0) * side
@@ -4279,7 +4913,7 @@ export function buildStreetLife(scene, roadsData, poisData, windTime, riverGuide
     const halfW = halfWidthOf(hw);
     const pts = road.geometry.map(([lon, lat]) => {
       const [x, y] = projectToLocal(lon, lat);
-      return new THREE.Vector3(x, bridgeElev(x, y, getTerrainElevation(x, y) + 0.15), y);
+      return new THREE.Vector3(x, bridgeElev(x, y, baseElev(x, y) + 0.06), y);
     });
 
     if (walkable.has(hw)) {
@@ -4699,9 +5333,14 @@ function createGlowTexture() {
  */
 export function buildTraffic(scene, roadsData, riverGuide = null) {
   const bridgeElev = makeRiverElev(riverGuide) || ((x, z, f) => f);
+  const groundY = makeGroundSampler(scene);
+  const baseElev = (x, z) => {
+    const g = groundY(x, z);
+    return g === null ? getTerrainElevation(x, z) : g;
+  };
   const roads = roadsData.roads || [];
   const carRoads = new Set(['primary', 'secondary', 'tertiary', 'residential']);
-  const LANE_WIDTHS = { primary: 8.0, secondary: 7.0, tertiary: 6.0, residential: 5.0 };
+  const LANE_WIDTHS = { primary: 10.6, secondary: 8.6, tertiary: 7.6, residential: 6.6 };
   const BASE_SPEEDS = { primary: 11.0, secondary: 9.5, tertiary: 8.0, residential: 6.5 };
   const lanes = [];
   let totalLen = 0;
@@ -4710,7 +5349,7 @@ export function buildTraffic(scene, roadsData, riverGuide = null) {
     if (!carRoads.has(road.highway) || !road.geometry || road.geometry.length < 2) continue;
     const pts = road.geometry.map(([lon, lat]) => {
       const [x, z] = projectToLocal(lon, lat);
-      return new THREE.Vector3(x, bridgeElev(x, z, getTerrainElevation(x, z) + 0.2), z);
+      return new THREE.Vector3(x, bridgeElev(x, z, baseElev(x, z) + 0.12), z);
     });
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));

@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildWaterfrontPromenade, buildBirds, buildServiceLayers, getGuadalmedinaLine } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildWaterfrontPromenade, buildBirds, buildServiceLayers, buildBeachSand, getGuadalmedinaLine } from './core/scene_setup.js';
 import { buildPedestrians } from './core/pedestrians.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
@@ -216,6 +216,7 @@ async function init() {
   // 7. Build Water Features (Puerto, Guadalmedina, dársenas y espigones)
   setProgress(88, 'Modelando el puerto de Málaga y zonas portuarias...');
   buildWaterFeatures(scene, naturalData, roadsData);
+  buildBeachSand(scene, naturalData);
 
   // 8. Build Iconic Landmarks (Alcazaba, Gibralfaro, Catedral, La Farola)
   setProgress(94, 'Erigiendo monumentos: Alcazaba, Gibralfaro, Catedral y La Farola...');
@@ -683,6 +684,9 @@ async function init() {
         updateBuildingLod();
       } else if (layerName === 'roads') {
         if (roadResult.roadsMesh) roadResult.roadsMesh.visible = visible;
+        if (roadResult.pavingMesh) roadResult.pavingMesh.visible = visible;
+        if (roadResult.dirtMesh) roadResult.dirtMesh.visible = visible;
+        if (roadResult.markingsMesh) roadResult.markingsMesh.visible = visible;
         if (streetLife.sidewalksMesh) streetLife.sidewalksMesh.visible = visible;
         if (streetLife.lampPoles) streetLife.lampPoles.visible = visible;
         if (streetLife.lampHeads) streetLife.lampHeads.visible = visible;
