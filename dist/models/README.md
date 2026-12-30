@@ -17,3 +17,9 @@
   stripped) from the vinish.dev Animation Library
   (https://vinish.dev/free-3d-models/animation-library). License: CC BY 4.0.
   Retarget onto any body by bone name (Hips, Spine, ...).
+
+- `vehicles/sedan.glb`, `vehicles/hatchback.glb`, `vehicles/taxi.glb`,
+  `vehicles/suv.glb` — car models via poly.pizza. License: CC0 / Public Domain.
+- `vehicles/van.glb`, `vehicles/bus.glb` — "Van" and "Bus" by Poly by Google
+  via poly.pizza. License: CC-BY (credit: Google Poly archive).
+  All simplified with gltf-transform for real-time use.

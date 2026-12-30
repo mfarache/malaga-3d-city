@@ -38,6 +38,116 @@ const COUNTS = { walkers: 170, joggers: 22, stopIdlers: 20, metroIdlers: 6, pair
 const LANDMARK_LANE_BIAS = 0.65;  // fraction of movers spawned on lanes near landmarks
 const LANDMARK_RADIUS = 520;      // lanes whose midpoint is within this of a landmark
 
+// ---------- clothing -------------------------------------------------------
+// Base bodies are underwear mannequins: extract garment shells from the skin
+// geometry by height band (positions are rest-pose, normalised by height h),
+// inflate along normals, copy skinIndex/skinWeight → real clothes that deform
+// with the same skeleton.
+const GARMENTS = {
+  // torso tee (neck excluded) + short sleeves on the upper arms
+  shirt: (x, y, h, ax) =>
+    (y > 0.52 * h && y < 0.845 * h && ax < 0.33 && !(ax < 0.11 && y > 0.79 * h)) ||
+    (ax >= 0.30 && ax < 0.62 && y > 0.68 * h && y < 0.86 * h),
+  shorts: (x, y, h, ax) => y > 0.38 * h && y < 0.565 * h && ax < 0.32,
+  shoes:  (x, y, h) => y < 0.085 * h,
+  top:    (x, y, h, ax) => y > 0.60 * h && y < 0.80 * h && ax < 0.30   // tank/bikini top
+};
+const CLOTH_INFLATE = 0.016;
+
+const OUTFITS = {
+  casual: [
+    { shirt: 0xd9d4c7, shorts: 0x41506b, shoes: 0x33302c },
+    { shirt: 0xb03a2e, shorts: 0x4b4b4b, shoes: 0x2c2c2c },
+    { shirt: 0x2e5d8c, shorts: 0x35383f, shoes: 0x4a4a4a },
+    { shirt: 0xe4e1da, shorts: 0x8a7a58, shoes: 0x5c4c3e },
+    { shirt: 0x47735a, shorts: 0x39404d, shoes: 0x2e2e2e },
+    { shirt: 0xe0bd46, shorts: 0x4d5a75, shoes: 0x383838 },
+    { shirt: 0x8a4d76, shorts: 0x3f4448, shoes: 0x333333 },
+    { shirt: 0xc9622f, shorts: 0x5a6470, shoes: 0x3c3630 }
+  ],
+  sport: [
+    { shirt: 0x27ae60, shorts: 0x222831, shoes: 0xe0e0e0 },
+    { shirt: 0xe74c3c, shorts: 0x1c1c1e, shoes: 0xf0f0f0 },
+    { shirt: 0xf1c40f, shorts: 0x2c3e50, shoes: 0xe8e8e8 },
+    { shirt: 0x00acc1, shorts: 0x263238, shoes: 0xdddddd }
+  ],
+  swim: [
+    { top: 0xd94f30, shorts: 0xd94f30, shoes: 0x8a6f4d },
+    { top: 0x2e86c1, shorts: 0x2e86c1, shoes: 0x8a6f4d },
+    { top: 0xe75480, shorts: 0xe8e8e8, shoes: 0x8a6f4d },
+    { shorts: 0xe5b32c, shoes: 0x8a6f4d },
+    { shorts: 0x27ae60, shoes: 0x8a6f4d }
+  ]
+};
+const SKIN_TONES = [0xf4dfc8, 0xe8c49a, 0xc98d5f, 0x8a5a38];
+
+const clothMatCache = new Map();
+function clothMat(color) {
+  if (!clothMatCache.has(color)) {
+    clothMatCache.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 }));
+  }
+  return clothMatCache.get(color);
+}
+
+function extractGarments(srcGeo, band) {
+  const pos = srcGeo.attributes.position, nrm = srcGeo.attributes.normal;
+  const si = srcGeo.attributes.skinIndex, sw = srcGeo.attributes.skinWeight;
+  const idx = srcGeo.index;
+  if (!pos || !si || !sw) return null;
+  let h = 0;
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); if (y > h) h = y; }
+  const keep = (i) => band(pos.getX(i), pos.getY(i), h, Math.abs(pos.getX(i)));
+  const p = [], n = [], siv = [], swv = [], outIdx = [];
+  const remap = new Map();
+  const push = (i) => {
+    let ni = remap.get(i);
+    if (ni === undefined) {
+      ni = p.length / 3;
+      remap.set(i, ni);
+      p.push(pos.getX(i) + nrm.getX(i) * CLOTH_INFLATE,
+             pos.getY(i) + nrm.getY(i) * CLOTH_INFLATE,
+             pos.getZ(i) + nrm.getZ(i) * CLOTH_INFLATE);
+      n.push(nrm.getX(i), nrm.getY(i), nrm.getZ(i));
+      siv.push(si.getX(i), si.getY(i), si.getZ(i), si.getW(i));
+      swv.push(sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i));
+    }
+    return ni;
+  };
+  const tri = (a, b, c) => { if (keep(a) && keep(b) && keep(c)) outIdx.push(push(a), push(b), push(c)); };
+  if (idx) for (let f = 0; f < idx.count; f += 3) tri(idx.getX(f), idx.getX(f + 1), idx.getX(f + 2));
+  else for (let f = 0; f < pos.count; f += 3) tri(f, f + 1, f + 2);
+  if (!outIdx.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(siv, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(swv, 4));
+  g.setIndex(outIdx);
+  return g;
+}
+
+// Per body: garment shells + skin-tone material variants, built once
+function buildBodyClothes(bodyScene, isWoman) {
+  let skinMesh = null;
+  bodyScene.traverse((o) => {
+    if (o.isSkinnedMesh && (o.material.name || '').startsWith('Skin')) skinMesh = o;
+  });
+  if (!skinMesh) return null;
+  const geo = skinMesh.geometry;
+  const garments = {};
+  for (const [name, band] of Object.entries(GARMENTS)) {
+    if (name === 'top' && !isWoman) continue;   // bare chest on swim is for men
+    const g = extractGarments(geo, band);
+    if (g) garments[name] = g;
+  }
+  const skinMats = SKIN_TONES.map((c) => {
+    const m = skinMesh.material.clone();
+    m.color.set(c);
+    return m;
+  });
+  return { garments, skinMats };
+}
+
 export function buildPedestrians(scene, roadsData, servicesData, poisData) {
   const group = new THREE.Group();
   group.name = 'pedestrians';
@@ -114,14 +224,20 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
     ...CLIP_FILES.map(load),
     loader.loadAsync('/models/border-collie.glb').catch(() => null)
   ]).then((results) => {
-    const bodyGltfs = results.slice(0, BODY_FILES.length).filter(Boolean);
+    const bodyDefs = [];
+    for (let i = 0; i < BODY_FILES.length; i++) {
+      const g = results[i];
+      if (!g) continue;
+      const isWoman = BODY_FILES[i].startsWith('woman');
+      bodyDefs.push({ scene: g.scene, isWoman, clothes: buildBodyClothes(g.scene, isWoman) });
+    }
     const clipGltfs = results.slice(BODY_FILES.length, BODY_FILES.length + CLIP_FILES.length).filter(Boolean);
     const dogGltf = results[results.length - 1];
-    if (!bodyGltfs.length) { console.warn('Pedestrians: no body models loaded'); return; }
+    if (!bodyDefs.length) { console.warn('Pedestrians: no body models loaded'); return; }
 
     const clipMap = new Map();
     for (const g of clipGltfs) for (const c of g.animations) clipMap.set(c.name, c);
-    spawnAll(bodyGltfs, clipMap, dogGltf);
+    spawnAll(bodyDefs, clipMap, dogGltf);
     console.log(`Pedestrians: ${people.length} people (${people.filter(p => p.lane).length} moving) on ${lanes.length} walk lanes`);
   });
 
@@ -129,10 +245,37 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
   blobGeo.rotateX(-Math.PI / 2);
   const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
 
-  function makePerson(bodyScene, clip, opts = {}) {
+  function makePerson(bodyDef, clip, opts = {}) {
     const holder = new THREE.Group();
-    const rig = cloneRig(bodyScene);
+    const rig = cloneRig(bodyDef.scene || bodyDef);
     rig.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = false; } });
+    // Clothing: bind garment shells to the clone's skeleton + skin-tone variety
+    if (bodyDef.clothes) {
+      const skinned = [];
+      rig.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
+      const src = skinned.find((m) => (m.material.name || '').startsWith('Skin')) || skinned[0];
+      if (src) {
+        let pool = OUTFITS[opts.dress] || OUTFITS.casual;
+        if (opts.dress === 'swim' && bodyDef.isWoman) pool = pool.filter((o) => o.top != null);
+        const outfit = pool[Math.floor(rand() * pool.length)];
+        for (const [part, geo] of Object.entries(bodyDef.clothes.garments)) {
+          const col = outfit[part];
+          if (col == null) continue;
+          const sm = new THREE.SkinnedMesh(geo, clothMat(col));
+          sm.bind(src.skeleton, src.bindMatrix);
+          sm.frustumCulled = false;
+          sm.castShadow = false;
+          rig.add(sm);
+        }
+        for (const m of skinned) {
+          const n = m.material.name || '';
+          if (n === 'Base_Black' && outfit.shorts != null) m.material = clothMat(outfit.shorts);
+          else if (n.startsWith('Skin') && bodyDef.clothes.skinMats.length) {
+            m.material = bodyDef.clothes.skinMats[Math.floor(rand() * bodyDef.clothes.skinMats.length)];
+          }
+        }
+      }
+    }
     // Normalize feet to y=0 (defensive; bodies are authored that way)
     const box = new THREE.Box3().setFromObject(rig);
     if (isFinite(box.min.y) && Math.abs(box.min.y) > 0.01) rig.position.y = -box.min.y;
@@ -155,14 +298,14 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
     return p;
   }
 
-  function placeWalker(bodyScene, clipMap, clipName, lane, speed, withDog, dogStuff) {
+  function placeWalker(bodyDef, clipMap, clipName, lane, speed, withDog, dogStuff, dress) {
     const clip = clipMap.get(clipName);
     const nominal = NOMINAL[clipName] || 1.35;
     const sideOff = lane.side ? (rand() < 0.5 ? -1 : 1) * lane.side : (rand() - 0.5) * 1.2;
     const dir = rand() < 0.5 ? 1 : -1;
-    const p = makePerson(bodyScene, clip, {
+    const p = makePerson(bodyDef, clip, {
       lane, s: rand() * lane.len, sideOff, dir, speed,
-      timeScale: speed / nominal
+      timeScale: speed / nominal, dress
     });
     if (withDog && dogStuff) {
       const { scene: dogScene, clips: dogClips } = dogStuff;
@@ -181,8 +324,8 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
     return p;
   }
 
-  function spawnAll(bodyGltfs, clipMap, dogGltf) {
-    const body = () => bodyGltfs[Math.floor(rand() * bodyGltfs.length)].scene;
+  function spawnAll(bodyDefs, clipMap, dogGltf) {
+    const body = () => bodyDefs[Math.floor(rand() * bodyDefs.length)];
     const dogStuff = dogGltf ? { scene: dogGltf.scene, clips: dogGltf.animations } : null;
 
     // --- walkers (biased toward landmark streets) ---
@@ -191,13 +334,13 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
       if (!lane) break;
       const speed = 0.9 + rand() * 0.8;
       const clipName = speed < 1.15 ? 'Slow Walk' : speed < 1.5 ? 'Walk' : 'Brisk Walk';
-      placeWalker(body(), clipMap, clipName, lane, speed, i < COUNTS.dogWalkers, dogStuff);
+      placeWalker(body(), clipMap, clipName, lane, speed, i < COUNTS.dogWalkers, dogStuff, 'casual');
     }
     // --- joggers ---
     for (let i = 0; i < COUNTS.joggers; i++) {
       const lane = pickLane(JOGGER_ROADS, rand() < 0.3);
       if (!lane) break;
-      placeWalker(body(), clipMap, 'Jog', lane, 2.4 + rand() * 0.9, false, null);
+      placeWalker(body(), clipMap, 'Jog', lane, 2.4 + rand() * 0.9, false, null, 'sport');
     }
     // --- idlers at bus stops + metro entrances ---
     const stops = [];
@@ -285,7 +428,7 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
       }
       if (yaw === null) continue;
       const clip = clipMap.get(BEACH_CLIPS[Math.floor(rand() * BEACH_CLIPS.length)]);
-      const p = makePerson(body(), clip, {});
+      const p = makePerson(body(), clip, { dress: 'swim' });
       p.obj.position.set(x, e - 0.15, z);   // slightly sunk = sits on the sand
       p.obj.rotation.y = yaw;
       placedB++;

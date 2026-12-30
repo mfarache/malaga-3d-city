@@ -737,6 +737,14 @@ before moving on. Commit after each milestone (one commit per phase works well).
   ~10-20 skinned meshes visible worst-case ≈ 400k tris — fine at 60 FPS.
 - `frustumCulled=false`, `castShadow=false` (frozen shadow map can't track
   movers anyway) + a cheap dark circle blob under each person.
+- **Dressing base bodies** (they're underwear mannequins): extract garment
+  shells from the skin primitive by rest-pose height bands
+  (shirt ~0.52–0.85h + sleeve band |x| 0.30–0.62, shorts ~0.38–0.57h,
+  shoes <0.09h, tank top ~0.60–0.80h), inflate 1.6 cm along normals, copy
+  skinIndex/skinWeight verbatim → `SkinnedMesh.bind(body.skeleton)` →
+  real clothes that deform with the rig, zero retargeting. Recolor the
+  `Base_Black` underlay to the shorts colour; clone the Skin material
+  into ~4 tones for variety. Personas pick palettes: casual/sport/swim.
 
 - **GLB vehicles** (`src/core/vehicles.js`): poly.pizza `/m/{id}` pages
   carry direct `static.poly.pizza/{uuid}.glb` links + license in HTML
