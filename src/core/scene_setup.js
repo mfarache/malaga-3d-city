@@ -2305,10 +2305,33 @@ function insetPolygon(ring, dist) {
 /**
  * Mediterranean Road Network Renderer with lane markings and curbs
  */
-export function buildRoadNetwork(scene, roadsData) {
+// Guadalmedina bridge clamp: inside the river corridor, anything that drapes
+// terrain (roads, traffic lanes, sidewalks, parked cars) is lifted to bank
+// level so crossings read as bridge decks instead of dipping into the bed.
+function makeRiverElev(riverGuide) {
+  if (!riverGuide || !riverGuide.length) return null;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of riverGuide) {
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+    minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+  }
+  const bb = { minX: minX - 40, maxX: maxX + 40, minZ: minZ - 40, maxZ: maxZ + 40 };
+  return (x, z, fallback) => {
+    if (x < bb.minX || x > bb.maxX || z < bb.minZ || z > bb.maxZ) return fallback;
+    let best = null, bestD = Infinity;
+    for (const p of riverGuide) {
+      const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best && bestD < 34 * 34 ? Math.max(fallback, best.bankY + 0.15) : fallback;
+  };
+}
+
+export function buildRoadNetwork(scene, roadsData, riverGuide = null) {
   const roadGeometries = [];
   const lineGeometries = [];
   const roads = roadsData.roads || [];
+  const bridgeElev = makeRiverElev(riverGuide) || ((x, z, f) => f);
 
   const asphaltMat = new THREE.MeshStandardMaterial({
     color: 0x3b3e44,
@@ -2340,7 +2363,7 @@ export function buildRoadNetwork(scene, roadsData) {
     const halfW = width * 0.5;
     const points = road.geometry.map(([lon, lat]) => {
       const [x, y] = projectToLocal(lon, lat);
-      const elev = getTerrainElevation(x, y) + 0.15; // slightly above terrain
+      const elev = bridgeElev(x, y, getTerrainElevation(x, y) + 0.15); // slightly above terrain
       return new THREE.Vector3(x, elev, y);
     });
 
@@ -2803,7 +2826,7 @@ function toNonIndexedSafe(geo) {
 /**
  * Water features: Sea, Port, Guadalmedina River, and Marina piers
  */
-export function buildWaterFeatures(scene, naturalData) {
+export function buildWaterFeatures(scene, naturalData, roadsData = null) {
   const waterMat = new THREE.MeshPhysicalMaterial({
     color: 0x1b6b8a,
     roughness: 0.12,
@@ -2818,8 +2841,9 @@ export function buildWaterFeatures(scene, naturalData) {
   for (const item of (naturalData.waterAndCoast || [])) {
     if (!item.geometry || item.geometry.length < 3) continue;
 
+    // Rivers/streams are centerline ways — handled by buildGuadalmedina below
+    // (closing them into Shape polygons makes ugly triangle fans).
     const isWater = item.tags?.natural === 'water' ||
-                     item.tags?.waterway === 'river' ||
                      item.tags?.natural === 'coastline';
 
     if (!isWater) continue;
@@ -2889,6 +2913,223 @@ export function buildWaterFeatures(scene, naturalData) {
     piersMesh.castShadow = true;
     piersMesh.receiveShadow = true;
     scene.add(piersMesh);
+  }
+
+  buildGuadalmedina(scene, naturalData, waterMat, roadsData);
+}
+
+/**
+ * The Guadalmedina channel — the real river is a wide concrete-channelled bed
+ * through the city centre, mostly dry with a thin stream. We build a trapezoid
+ * ribbon: sloped stone banks, concrete bed, thin central water strip.
+ */
+export function getGuadalmedinaLine(naturalData) {
+  let best = null;
+  for (const item of (naturalData.waterAndCoast || [])) {
+    if (item.tags?.waterway !== 'river') continue;
+    if (!item.geometry || item.geometry.length < 10) continue;
+    if (!best || item.geometry.length > best.geometry.length) best = item;
+  }
+  if (!best) return null;
+  let pts = best.geometry.map(([lon, lat]) => {
+    const [x, z] = projectToLocal(lon, lat);
+    return new THREE.Vector2(x, z);
+  });
+  // Chaikin smoothing ×2 — the OSM way is coarse
+  for (let s = 0; s < 2; s++) {
+    const out = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      out.push(new THREE.Vector2(a.x * 0.75 + b.x * 0.25, a.y * 0.75 + b.y * 0.25));
+      out.push(new THREE.Vector2(a.x * 0.25 + b.x * 0.75, a.y * 0.25 + b.y * 0.75));
+    }
+    out.push(pts[pts.length - 1]);
+    pts = out;
+  }
+  const line = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)];
+    const tx = next.x - prev.x, tz = next.y - prev.y;
+    const tl = Math.hypot(tx, tz) || 1;
+    const nx = -tz / tl, nz = tx / tl;
+    const bedY = getTerrainElevation(p.x, p.y);
+    const bankY = Math.max(
+      bedY + 2.4,
+      getTerrainElevation(p.x + nx * 33, p.y + nz * 33),
+      getTerrainElevation(p.x - nx * 33, p.y - nz * 33)
+    );
+    line.push({ x: p.x, z: p.y, nx, nz, bedY, bankY });
+  }
+  return line;
+}
+
+function buildGuadalmedina(scene, naturalData, waterMat, roadsData = null) {
+  const line = getGuadalmedinaLine(naturalData);
+  if (!line || line.length < 2) return;
+
+  const BED = 26, BANK = 33;   // half-widths: 52 m bed, 66 m total corridor
+  // Cross-section verts per station: bankL, bedL, bedR, bankR
+  const pos = [], col = [], idx = [];
+  const cBed = new THREE.Color(0xa8a49a);   // sun-bleached concrete bed
+  const cWall = new THREE.Color(0x8d8779);  // stone-clad banks
+  const push = (x, y, z, c) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+  for (let i = 0; i < line.length; i++) {
+    const p = line[i];
+    push(p.x - p.nx * BANK, p.bankY + 0.15, p.z - p.nz * BANK, cWall);
+    push(p.x - p.nx * BED, p.bedY + 0.06, p.z - p.nz * BED, cBed);
+    push(p.x + p.nx * BED, p.bedY + 0.06, p.z + p.nz * BED, cBed);
+    push(p.x + p.nx * BANK, p.bankY + 0.15, p.z + p.nz * BANK, cWall);
+    if (i > 0) {
+      const b = i * 4;
+      for (let k = 0; k < 3; k++) {
+        idx.push(b - 4 + k, b - 4 + k + 1, b + k, b - 4 + k + 1, b + k + 1, b + k);
+      }
+    }
+  }
+  const chanGeo = new THREE.BufferGeometry();
+  chanGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  chanGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  chanGeo.setIndex(idx);
+  chanGeo.computeVertexNormals();
+  const chanMesh = new THREE.Mesh(chanGeo, new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.95, metalness: 0
+  }));
+  chanMesh.receiveShadow = true;
+  scene.add(chanMesh);
+
+  // Thin central stream — the channel is mostly dry, water hugs the middle
+  const wpos = [], widx = [];
+  for (let i = 0; i < line.length; i++) {
+    const p = line[i];
+    wpos.push(p.x - p.nx * 4.5, p.bedY + 0.32, p.z - p.nz * 4.5);
+    wpos.push(p.x + p.nx * 4.5, p.bedY + 0.32, p.z + p.nz * 4.5);
+    if (i > 0) {
+      const b = i * 2;
+      widx.push(b - 2, b - 1, b, b - 1, b + 1, b);
+    }
+  }
+  const wGeo = new THREE.BufferGeometry();
+  wGeo.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3));
+  wGeo.setIndex(widx);
+  wGeo.computeVertexNormals();
+  const wMesh = new THREE.Mesh(wGeo, waterMat);
+  scene.add(wMesh);
+
+  if (!roadsData) return;
+
+  // ---- Bank-top parapet walls with gaps where roads cross -----------------
+  // Spatial hash of every road vertex so we can punch gaps at crossings.
+  const CELL = 14;
+  const roadHash = new Map();
+  const addRoadPt = (x, z) => {
+    const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    let arr = roadHash.get(k);
+    if (!arr) { arr = []; roadHash.set(k, arr); }
+    arr.push(x, z);
+  };
+  let footCross = null;
+  for (const road of (roadsData.roads || [])) {
+    if (!road.geometry || road.geometry.length < 2) continue;
+    for (const [lon, lat] of road.geometry) {
+      const [x, z] = projectToLocal(lon, lat);
+      addRoadPt(x, z);
+      // remember footway/pedestrian crossings for the pasarela
+      if (!footCross && (road.highway === 'footway' || road.highway === 'path' || road.highway === 'pedestrian')) {
+        for (let i = 0; i < line.length; i++) {
+          const p = line[i];
+          const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+          if (d < 24 * 24) { footCross = { i, x, z }; break; }
+        }
+      }
+    }
+  }
+  const roadNear = (x, z, r) => {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), rc = Math.ceil(r / CELL);
+    for (let i = -rc; i <= rc; i++) {
+      for (let j = -rc; j <= rc; j++) {
+        const arr = roadHash.get(`${cx + i},${cz + j}`);
+        if (!arr) continue;
+        for (let k = 0; k < arr.length; k += 2) {
+          const dx = arr[k] - x, dz = arr[k + 1] - z;
+          if (dx * dx + dz * dz < r * r) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const railGeos = [];
+  for (const side of [-1, 1]) {
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i];
+      const ax = a.x + a.nx * BANK * side, az = a.z + a.nz * BANK * side;
+      const bx = b.x + b.nx * BANK * side, bz = b.z + b.nz * BANK * side;
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      // gap only at real crossings: a road vertex inside the bed, near the
+      // centerline (riverside roads run parallel and never reach the middle)
+      const cxm = (a.x + b.x) / 2, czm = (a.z + b.z) / 2;
+      if (roadNear(cxm, czm, 28)) continue;
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.5 || len > 40) continue;
+      const yTop = Math.max(a.bankY, b.bankY) + 1.05;
+      const yBot = Math.min(a.bankY, b.bankY) + 0.05;
+      const g = new THREE.BoxGeometry(0.45, yTop - yBot, len + 0.2);
+      g.rotateY(Math.atan2(bx - ax, bz - az));
+      g.translate(mx, (yTop + yBot) / 2, mz);
+      railGeos.push(g);
+    }
+  }
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x9a9385, roughness: 0.85 });
+  const mergedRail = safeMergeGeometries(railGeos, 'river-rails');
+  if (mergedRail) {
+    const railMesh = new THREE.Mesh(mergedRail, railMat);
+    railMesh.castShadow = true;
+    railMesh.receiveShadow = true;
+    scene.add(railMesh);
+  }
+
+  // ---- Pasarela: modern footbridge where a footway crosses ----------------
+  if (footCross) {
+    const p = line[footCross.i];
+    const g = new THREE.Group();
+    g.name = 'malaga_pasarela';
+    g.position.set(p.x, 0, p.z);
+    const yaw = Math.atan2(p.nx, p.nz);   // deck runs along the river normal
+    g.rotation.y = yaw;
+    const whiteSteel = new THREE.MeshStandardMaterial({ color: 0xe8e6de, roughness: 0.55, metalness: 0.3 });
+    const SPAN = 2 * BANK + 8, deckY = p.bankY + 0.35;
+    // deck slab + side parapets
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(SPAN, 0.4, 4.6), whiteSteel);
+    deck.position.y = deckY;
+    deck.castShadow = deck.receiveShadow = true;
+    g.add(deck);
+    for (const s of [-1, 1]) {
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(SPAN, 1.0, 0.18), whiteSteel);
+      parapet.position.set(0, deckY + 0.7, s * 2.15);
+      g.add(parapet);
+    }
+    // bowstring arch over the deck (white steel) + hangers
+    const archSegs = 14, AH = 6.0;
+    for (let k = 0; k < archSegs; k++) {
+      const t0 = k / archSegs, t1 = (k + 1) / archSegs;
+      const x0 = -SPAN / 2 + SPAN * t0, x1 = -SPAN / 2 + SPAN * t1;
+      const y0 = deckY + 0.5 + AH * (1 - (2 * t0 - 1) ** 2);
+      const y1 = deckY + 0.5 + AH * (1 - (2 * t1 - 1) ** 2);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0) + 0.3, 0.5, 0.4), whiteSteel);
+      seg.position.set((x0 + x1) / 2, (y0 + y1) / 2, -2.15);
+      seg.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+      g.add(seg);
+      // hangers every ~3 segments
+      if (k % 3 === 1) {
+        const t = (t0 + t1) / 2, xm = (x0 + x1) / 2;
+        const ya = deckY + 0.5 + AH * (1 - (2 * t - 1) ** 2);
+        const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.12, ya - deckY - 0.4, 0.12), whiteSteel);
+        hanger.position.set(xm, (ya + deckY + 0.3) / 2, -2.15);
+        g.add(hanger);
+      }
+    }
+    scene.add(g);
   }
 }
 
@@ -3963,9 +4204,10 @@ export function buildLandmarks(scene, landmarksList) {
  * Street life layer: sidewalks along streets, OSM trees and street lamps
  * (instanced), plus parked cars along the road network.
  */
-export function buildStreetLife(scene, roadsData, poisData, windTime) {
+export function buildStreetLife(scene, roadsData, poisData, windTime, riverGuide = null) {
   const roads = roadsData.roads || [];
   const furniture = poisData.streetFurniture || [];
+  const bridgeElev = makeRiverElev(riverGuide) || ((x, z, f) => f);
 
   const halfWidthOf = (hw) => {
     if (hw === 'motorway' || hw === 'trunk') return 7;
@@ -4024,7 +4266,7 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
     const halfW = halfWidthOf(hw);
     const pts = road.geometry.map(([lon, lat]) => {
       const [x, y] = projectToLocal(lon, lat);
-      return new THREE.Vector3(x, getTerrainElevation(x, y) + 0.15, y);
+      return new THREE.Vector3(x, bridgeElev(x, y, getTerrainElevation(x, y) + 0.15), y);
     });
 
     if (walkable.has(hw)) {
@@ -4442,7 +4684,8 @@ function createGlowTexture() {
  * Living traffic: instanced cars driving along the road network, with
  * headlight / taillight meshes that glow at night.
  */
-export function buildTraffic(scene, roadsData) {
+export function buildTraffic(scene, roadsData, riverGuide = null) {
+  const bridgeElev = makeRiverElev(riverGuide) || ((x, z, f) => f);
   const roads = roadsData.roads || [];
   const carRoads = new Set(['primary', 'secondary', 'tertiary', 'residential']);
   const LANE_WIDTHS = { primary: 8.0, secondary: 7.0, tertiary: 6.0, residential: 5.0 };
@@ -4454,7 +4697,7 @@ export function buildTraffic(scene, roadsData) {
     if (!carRoads.has(road.highway) || !road.geometry || road.geometry.length < 2) continue;
     const pts = road.geometry.map(([lon, lat]) => {
       const [x, z] = projectToLocal(lon, lat);
-      return new THREE.Vector3(x, getTerrainElevation(x, z) + 0.2, z);
+      return new THREE.Vector3(x, bridgeElev(x, z, getTerrainElevation(x, z) + 0.2), z);
     });
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));

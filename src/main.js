@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds, buildServiceLayers } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds, buildServiceLayers, getGuadalmedinaLine } from './core/scene_setup.js';
 import { buildPedestrians } from './core/pedestrians.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
@@ -196,7 +196,8 @@ async function init() {
 
   // 5. Build Road Network (13,298 calles, avenidas y paseos)
   setProgress(70, 'Trazando red viaria, carriles y aceras...');
-  const roadResult = buildRoadNetwork(scene, roadsData);
+  const riverGuide = getGuadalmedinaLine(naturalData);
+  const roadResult = buildRoadNetwork(scene, roadsData, riverGuide);
 
   // 6. Build Vegetation (Palmeras de la Malagueta, parques y arbolado)
   setProgress(80, 'Plantando palmeras y vegetación mediterránea...');
@@ -207,14 +208,14 @@ async function init() {
 
   // 6b. Street life (sidewalks, OSM trees & lamps, parked cars)
   setProgress(84, 'Añadiendo aceras, farolas, árboles y tráfico aparcado...');
-  const streetLife = buildStreetLife(scene, roadsData, poisData, vegResult.windTime);
+  const streetLife = buildStreetLife(scene, roadsData, poisData, vegResult.windTime, riverGuide);
 
   // 6c. Living traffic along the road network
-  const traffic = buildTraffic(scene, roadsData);
+  const traffic = buildTraffic(scene, roadsData, riverGuide);
 
   // 7. Build Water Features (Puerto, Guadalmedina, dársenas y espigones)
   setProgress(88, 'Modelando el puerto de Málaga y zonas portuarias...');
-  buildWaterFeatures(scene, naturalData);
+  buildWaterFeatures(scene, naturalData, roadsData);
 
   // 8. Build Iconic Landmarks (Alcazaba, Gibralfaro, Catedral, La Farola)
   setProgress(94, 'Erigiendo monumentos: Alcazaba, Gibralfaro, Catedral y La Farola...');
