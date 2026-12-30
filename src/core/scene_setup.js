@@ -1577,7 +1577,11 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
   // skipped here — the detailed procedural landmark model replaces them.
   const LANDMARK_SUPPRESS = {
     cathedral: { r: 55, minArea: 2500 },
-    alcazaba: { r: 45, minArea: 1200 },
+    // Alcazaba uses its real wall footprint — suppress any footprint inside it
+    alcazaba: { r: 30, minArea: 400, poly: [
+      [-95, -15], [-108, 8], [-72, 44], [-12, 52], [72, 36], [115, 12],
+      [92, -28], [12, -48], [-48, -38]
+    ] },
     gibralfaro: { r: 50, minArea: 800 },
     la_farola: { r: 18, minArea: 150 },
     roman_theatre: { r: 30, minArea: 400 },
@@ -1608,8 +1612,26 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
     const z = LANDMARK_SUPPRESS[lm.id];
     if (!z) continue;
     const [lx, lz] = projectToLocal(lm.lon, lm.lat);
-    suppressZones.push({ x: lx, z: lz, r: z.r, minArea: z.minArea });
+    suppressZones.push({ x: lx, z: lz, r: z.r, minArea: z.minArea, poly: z.poly || null });
   }
+  const inPoly = (poly, cx, cz, px, pz) => {
+    // point-in-polygon vs poly offsets around (cx,cz), plus 15 m buffer
+    let inside = false;
+    const x = px - cx, z = pz - cz;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, zi] = poly[i], [xj, zj] = poly[j];
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    if (inside) return true;
+    // buffer: distance to each edge < 15
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [x1, z1] = poly[i], [x2, z2] = poly[j];
+      const dx = x2 - x1, dz = z2 - z1;
+      const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - (x1 + dx * t), z - (z1 + dz * t)) < 15) return true;
+    }
+    return false;
+  };
 
   for (let i = 0; i < buildings.length; i++) {
     const b = buildings[i];
@@ -1627,10 +1649,32 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
     centroid.divideScalar(points2D.length);
 
     // Suppress generic extrusion under modeled landmarks
-    if (suppressZones.some(s => area > s.minArea && Math.hypot(centroid.x - s.x, centroid.y - s.z) < s.r)) continue;
+    if (suppressZones.some(s =>
+      (s.poly && inPoly(s.poly, s.x, s.z, centroid.x, centroid.y)) ||
+      (area > s.minArea && Math.hypot(centroid.x - s.x, centroid.y - s.z) < s.r))) continue;
 
-    // Determine base terrain elevation at building center
-    const groundElev = getTerrainElevation(centroid.x, centroid.y);
+    // Base elevation: the lowest ring point, so buildings cut into slopes
+    // instead of floating on their downhill face. Sample the ring (≤16 pts).
+    let minE = Infinity, maxE = -Infinity;
+    let dimX = 0, dimY = 0, bMinX = Infinity, bMinY = Infinity, bMaxX = -Infinity, bMaxY = -Infinity;
+    const stride = Math.max(1, Math.floor(points2D.length / 16));
+    for (let vi = 0; vi < points2D.length; vi += stride) {
+      const p = points2D[vi];
+      const e = getTerrainElevation(p.x, p.y);
+      if (e < minE) minE = e;
+      if (e > maxE) maxE = e;
+      if (p.x < bMinX) bMinX = p.x;
+      if (p.x > bMaxX) bMaxX = p.x;
+      if (p.y < bMinY) bMinY = p.y;
+      if (p.y > bMaxY) bMaxY = p.y;
+    }
+    dimX = bMaxX - bMinX;
+    dimY = bMaxY - bMinY;
+    // Giant footprint on steep terrain = hillside land parcel (monte, parks),
+    // not a building — extruding it makes floating slabs on the slope.
+    if (maxE - minE > 18 && Math.max(dimX, dimY) > 110) continue;
+    const centerE = getTerrainElevation(centroid.x, centroid.y);
+    const groundElev = Math.max(minE, centerE - 6) - 0.6;
 
     // Determine building height in meters
     let height;
@@ -3013,90 +3057,126 @@ export function buildLandmarks(scene, landmarksList) {
     landmarksGroup.add(towerGroup);
   }
 
-  // --- 2. Alcazaba: walled citadel with towers, crenellations, palaces -------
+  // --- 2. Alcazaba: walled citadel climbing the hillside ---------------------
+  // The real fortress is an elongated enclosure that follows the slope —
+  // NOT a flat slab: each wall run is stepped to local terrain elevation,
+  // with square towers at the corners and the keep at the highest point.
   const alcazaba = landmarksList.find(l => l.id === 'alcazaba');
   if (alcazaba) {
     const [ax, ay] = projectToLocal(alcazaba.lon, alcazaba.lat);
-    const elev = getTerrainElevation(ax, ay);
 
     const fortGroup = new THREE.Group();
-    fortGroup.position.set(ax, elev, ay);
+    fortGroup.position.set(ax, 0, ay);
 
-    // Main fortress walls (irregular polygon enclosure, solid plateau 12 m high)
-    const wallShape = new THREE.Shape();
-    const r = 140;
-    const polyPts = [];
-    for (let i = 0; i <= 8; i++) {
-      const angle = (i / 8) * Math.PI * 2;
-      const px = Math.cos(angle) * (r * (0.85 + Math.sin(i * 2) * 0.15));
-      const pz = Math.sin(angle) * (r * (0.85 + Math.cos(i * 3) * 0.15));
-      polyPts.push({ x: px, y: pz });
-      if (i === 0) wallShape.moveTo(px, pz);
-      else wallShape.lineTo(px, pz);
-    }
+    // Footprint ~220×90 m elongated ENE, entrance SW by the Roman theatre
+    const FP = [
+      [-95, -15], [-108, 8], [-72, 44], [-12, 52], [72, 36], [115, 12],
+      [92, -28], [12, -48], [-48, -38]
+    ];
 
-    const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: 12, bevelEnabled: false });
-    wallGeo.rotateX(-Math.PI / 2);
-    const wallMesh = new THREE.Mesh(wallGeo, stoneMat);
-    wallMesh.castShadow = true;
-    wallMesh.receiveShadow = true;
-    fortGroup.add(wallMesh);
+    const elevAt = (dx, dz) => getTerrainElevation(ax + dx, ay + dz);
 
-    // Crenellations along the whole perimeter
+    // Perimeter walls: 14 m runs, top = local elev + 8, sunk 4 m into ground
+    const wallGeos = [];
     const merlonGeos = [];
-    merlonsPolygon(merlonGeos, polyPts, 12, 6, 2.0, 2.2, 1.3);
-    const merlonMesh = mergedBoxes(merlonGeos, darkStoneMat);
-    if (merlonMesh) fortGroup.add(merlonMesh);
+    const addWallRun = (x1, z1, x2, z2, h = 8, th = 3.4) => {
+      const L = Math.hypot(x2 - x1, z2 - z1);
+      const n = Math.max(1, Math.round(L / 14));
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n, t1 = (k + 1) / n;
+        const sx1 = x1 + (x2 - x1) * t0, sz1 = z1 + (z2 - z1) * t0;
+        const sx2 = x1 + (x2 - x1) * t1, sz2 = z1 + (z2 - z1) * t1;
+        const e0 = elevAt(sx1, sz1), e1 = elevAt(sx2, sz2);
+        const top = Math.max(e0, e1) + h;
+        const bot = Math.min(e0, e1) - 4;
+        const mx = (sx1 + sx2) / 2, mz = (sz1 + sz2) / 2;
+        const len = Math.hypot(sx2 - sx1, sz2 - sz1) + 0.6;
+        const yaw = Math.atan2(sx2 - sx1, sz2 - sz1);
+        pushBox(wallGeos, th, top - bot, len, mx, (top + bot) / 2, mz, yaw);
+        const nM = Math.max(1, Math.floor(len / 3.1));
+        for (let m = 0; m < nM; m++) {
+          const tt = (m + 0.5) / nM;
+          pushBox(merlonGeos, th * 0.55, 1.5, 1.4,
+            sx1 + (sx2 - sx1) * tt, top + 0.75, sz1 + (sz2 - sz1) * tt, yaw);
+        }
+      }
+    };
+    for (let i = 0; i < FP.length; i++) {
+      const [x1, z1] = FP[i], [x2, z2] = FP[(i + 1) % FP.length];
+      addWallRun(x1, z1, x2, z2);
+    }
+    // Second outer wall on the south face (the double defences facing town)
+    addWallRun(-80, -42, 78, -55, 5.5, 2.4);
 
-    // Square corner towers with their own merlons
-    const towerAngles = [0.5, 2.1, 3.6, 5.2];
+    // Corner towers at the polygon vertices
     const towerGeos = [];
     const towerMerlons = [];
-    for (const a of towerAngles) {
-      const rr = r * (0.85 + Math.sin(a * 2) * 0.15) * 0.92;
-      const tx = Math.cos(a) * rr;
-      const tz = Math.sin(a) * rr;
-      pushBox(towerGeos, 11, 18, 11, tx, 9, tz, a);
-      merlonsRect(towerMerlons, tx, tz, 11, 11, 18, 3.6, 1.6, 1.8, 1.1);
+    for (const [tx, tz] of FP) {
+      const e = elevAt(tx, tz);
+      pushBox(towerGeos, 11, e + 16 - (e - 4), 11, tx, e + 6, tz, 0);
+      const nM = 4;
+      for (let m = 0; m < nM; m++) {
+        const a = (m / nM) * Math.PI * 2;
+        pushBox(towerMerlons, 1.6, 1.4, 1.6, tx + Math.cos(a) * 4.4, e + 16.7, tz + Math.sin(a) * 4.4, 0);
+      }
     }
+
+    // Keep (Torre del Homenaje) at the high east end
+    const [kx, kz] = FP[5];
+    const ke = elevAt(kx, kz);
+    pushBox(towerGeos, 15, 26, 15, kx + 6, ke + 9, kz, 0.3);
+    for (let m = 0; m < 5; m++) {
+      const a = (m / 5) * Math.PI * 2;
+      pushBox(towerMerlons, 1.8, 1.5, 1.8, kx + 6 + Math.cos(a) * 6.2, ke + 22.75, kz + Math.sin(a) * 6.2, 0);
+    }
+
+    const wallMesh = mergedBoxes(wallGeos, stoneMat);
+    if (wallMesh) { wallMesh.castShadow = true; wallMesh.receiveShadow = true; fortGroup.add(wallMesh); }
+    const merlonMesh = mergedBoxes(merlonGeos, darkStoneMat);
+    if (merlonMesh) fortGroup.add(merlonMesh);
     const towersMesh = mergedBoxes(towerGeos, stoneMat);
-    if (towersMesh) fortGroup.add(towersMesh);
+    if (towersMesh) { towersMesh.castShadow = true; fortGroup.add(towersMesh); }
     const towerMerlonMesh = mergedBoxes(towerMerlons, darkStoneMat);
     if (towerMerlonMesh) fortGroup.add(towerMerlonMesh);
 
-    // Inner palaces (whitewashed with tiled gable roofs) on the plateau
-    const palace1 = new THREE.Mesh(new THREE.BoxGeometry(36, 9, 14), whiteMat);
-    palace1.position.set(-28, 12 + 4.5, 18);
-    palace1.castShadow = true;
-    fortGroup.add(palace1);
-    const roof1 = gableRoofMesh(36, 14, 4.5, roofMat, 12 + 9);
-    roof1.position.x = -28;
-    roof1.position.z = 18;
-    fortGroup.add(roof1);
+    // Upper palace (whitewashed, gable roof) inside the east half
+    const pe = elevAt(55, 8);
+    const palace = new THREE.Mesh(new THREE.BoxGeometry(34, 8, 15), whiteMat);
+    palace.position.set(55, pe + 4, 8);
+    palace.rotation.y = -0.15;
+    palace.castShadow = true;
+    fortGroup.add(palace);
+    const pro = gableRoofMesh(34, 15, 4, roofMat, pe + 8);
+    pro.position.x = 55;
+    pro.position.z = 8;
+    pro.rotation.y = -0.15;
+    fortGroup.add(pro);
+    // Small annex by the palace
+    const pe2 = elevAt(85, 0);
+    const annex = new THREE.Mesh(new THREE.BoxGeometry(16, 6, 10), whiteMat);
+    annex.position.set(85, pe2 + 3, 0);
+    annex.castShadow = true;
+    fortGroup.add(annex);
 
-    const palace2 = new THREE.Mesh(new THREE.BoxGeometry(24, 8, 12), whiteMat);
-    palace2.position.set(26, 12 + 4, -22);
-    palace2.castShadow = true;
-    fortGroup.add(palace2);
-    const roof2 = gableRoofMesh(24, 12, 4, roofMat, 12 + 8);
-    roof2.position.x = 26;
-    roof2.position.z = -22;
-    fortGroup.add(roof2);
-
-    // Interior courtyard garden pool
+    // Central courtyard gardens: green terrace + pool + hedges
+    const ge = elevAt(0, 5);
+    const garden = new THREE.Mesh(
+      new THREE.CylinderGeometry(26, 26, 1.0, 20),
+      new THREE.MeshStandardMaterial({ color: 0x4a7a3f, roughness: 0.95 })
+    );
+    garden.position.set(-5, ge + 0.4, 5);
+    fortGroup.add(garden);
     const pool = new THREE.Mesh(
-      new THREE.CylinderGeometry(18, 18, 1.2, 24),
+      new THREE.CylinderGeometry(9, 9, 1.0, 20),
       new THREE.MeshPhysicalMaterial({ color: 0x2b86b8, roughness: 0.1 })
     );
-    pool.position.y = 12.5;
+    pool.position.set(-5, ge + 0.9, 5);
     fortGroup.add(pool);
-
-    // Garden hedges around the pool (low green boxes)
     const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x3c6b3a, roughness: 0.9 });
     const hedgeGeos = [];
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      pushBox(hedgeGeos, 10, 1.2, 2, Math.cos(a) * 26, 12.6, Math.sin(a) * 26, -a);
+      pushBox(hedgeGeos, 7, 1.1, 1.6, -5 + Math.cos(a) * 15, ge + 1.0, 5 + Math.sin(a) * 15, -a);
     }
     const hedgeMesh = mergedBoxes(hedgeGeos, hedgeMat);
     if (hedgeMesh) fortGroup.add(hedgeMesh);
