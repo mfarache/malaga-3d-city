@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "fetch-data": "node scripts/fetch_data.js",
+    "fetch-services": "node scripts/fetch_services.js",
     "optimize-data": "node scripts/optimize_data.js",
     "fetch-imagery": "node scripts/fetch_imagery.js",
     "fetch-lidar": "node scripts/fetch_lidar.js",
-    "setup": "npm run fetch-data && npm run optimize-data && npm run fetch-imagery && npm run fetch-lidar",
+    "setup": "npm run fetch-data && npm run fetch-services && npm run optimize-data && npm run fetch-imagery && npm run fetch-lidar",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"

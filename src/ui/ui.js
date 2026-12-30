@@ -136,6 +136,7 @@ export class MalagaUI {
       /* Main Body Content Area (Sidebar + Canvas Viewport) */
       .malaga-body {
         flex: 1;
+        min-height: 0;
         display: flex;
         pointer-events: none;
       }
@@ -144,6 +145,7 @@ export class MalagaUI {
       .malaga-sidebar {
         pointer-events: auto;
         width: 340px;
+        min-height: 0;
         margin: 16px 0 16px 16px;
         background: var(--glass-bg);
         backdrop-filter: blur(20px);
@@ -333,13 +335,17 @@ export class MalagaUI {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
+        row-gap: 8px;
+        column-gap: 14px;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
       }
 
       .layer-toggles {
         display: flex;
         align-items: center;
-        gap: 16px;
+        gap: 8px 14px;
+        flex-wrap: wrap;
       }
 
       .layer-item {
@@ -616,6 +622,22 @@ export class MalagaUI {
               <input type="checkbox" id="toggle-landmarks" checked />
               <span>Monumentos e Iconos</span>
             </label>
+            <label class="layer-item">
+              <input type="checkbox" id="toggle-hospitals" checked />
+              <span>Hospitales y Salud</span>
+            </label>
+            <label class="layer-item">
+              <input type="checkbox" id="toggle-metro" checked />
+              <span>Metro de Málaga</span>
+            </label>
+            <label class="layer-item">
+              <input type="checkbox" id="toggle-taxi" checked />
+              <span>Paradas de Taxi</span>
+            </label>
+            <label class="layer-item">
+              <input type="checkbox" id="toggle-bus" checked />
+              <span>Paradas de Bus EMT</span>
+            </label>
           </div>
 
           <div class="coord-readout" id="coord-readout">—</div>
@@ -790,6 +812,13 @@ export class MalagaUI {
     toggleLandmarks.addEventListener('change', (e) => {
       if (this.callbacks.onToggleLayer) this.callbacks.onToggleLayer('landmarks', e.target.checked);
     });
+
+    for (const name of ['hospitals', 'metro', 'taxi', 'bus']) {
+      const el = this.container.querySelector(`#toggle-${name}`);
+      if (el) el.addEventListener('change', (e) => {
+        if (this.callbacks.onToggleLayer) this.callbacks.onToggleLayer(name, e.target.checked);
+      });
+    }
   }
 
   /**

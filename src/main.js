@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds, buildServiceLayers } from './core/scene_setup.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
 import { createGull } from './core/gull.js';
@@ -110,14 +110,15 @@ async function init() {
   // 2. Load Geospatial Datasets + real elevation + orthophoto metadata
   setProgress(25, 'Descargando datos geoespaciales de Málaga...');
 
-  const [buildingsData, roadsData, naturalData, poisData, terrainData, orthoMeta, terrainGrid] = await Promise.all([
+  const [buildingsData, roadsData, naturalData, poisData, terrainData, orthoMeta, terrainGrid, servicesData] = await Promise.all([
     fetchJSON('/data/malaga_buildings_compact.json'),
     fetchJSON('/data/malaga_roads_compact.json'),
     fetchJSON('/data/malaga_natural_compact.json'),
     fetchJSON('/data/pois.json'),
     fetchJSON('/data/terrain.json'),
     fetchJSON('/data/ortho_meta.json').catch(() => null),
-    fetchJSON('/data/terrain_grid.json').catch(() => null)
+    fetchJSON('/data/terrain_grid.json').catch(() => null),
+    fetchJSON('/data/services.json').catch(() => null)
   ]);
 
   if (terrainGrid) setTerrainGrid(terrainGrid);
@@ -214,6 +215,9 @@ async function init() {
   // 8b. Harbor & beach life (boats, cruise ship, cranes, parasols, foam) + birds
   const harborLife = buildHarborLife(scene, landmarks);
   const birds = buildBirds(scene);
+
+  // 8c. Services & transport layers (hospitals, metro, taxi ranks, bus stops)
+  const serviceLayers = buildServiceLayers(scene, servicesData);
 
   // 9. Initialize Interactive UI
   setProgress(98, 'Activando interfaz de usuario y controles de vuelo...');
@@ -556,6 +560,8 @@ async function init() {
         updateBuildingLod();
       } else if (layerName === 'landmarks') {
         landmarksGroup.visible = visible;
+      } else if (layerName === 'hospitals' || layerName === 'metro' || layerName === 'taxi' || layerName === 'bus') {
+        if (serviceLayers[layerName]) serviceLayers[layerName].visible = visible;
       }
     }
   });
@@ -858,7 +864,7 @@ async function init() {
   });
 
   // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState };
+  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState };
 
   // Hide loading overlay
   setProgress(100, '¡Málaga 3D listo!');

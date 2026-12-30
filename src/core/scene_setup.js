@@ -5559,3 +5559,213 @@ export function buildParkGround(scene, naturalData, windTime, roadsData) {
   console.log(`Park ground: ${parkCount} grass patches, ${extraTrees.length} extra trees, ${pathPolylines.length} paths, ${benchSpots.length} benches, ${lampSpots.length} lamps.`);
   return { parksMesh, parkPathsMesh, parkFurniture, parkLampMat, parkTrees, parkTreeBlobs, parkTreeBillboards };
 }
+
+/**
+ * Services & transport layers: hospitals/health centres, Metro de Málaga
+ * stations, taxi ranks and EMT bus stops. Each category is a group of two
+ * InstancedMeshes (shared pole geometry + textured sign plane), fed by
+ * public/data/services.json (scripts/fetch_services.js).
+ */
+export function buildServiceLayers(scene, servicesData) {
+  const group = new THREE.Group();
+  group.name = 'malaga_services';
+  scene.add(group);
+
+  const poleMats = new Map();
+  const getPoleMat = (color) => {
+    if (!poleMats.has(color)) {
+      poleMats.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.6 }));
+    }
+    return poleMats.get(color);
+  };
+
+  const makeSignMaterial = (texture) => {
+    const mat = new THREE.MeshStandardMaterial({
+      map: texture,
+      roughness: 0.5,
+      metalness: 0.1,
+      side: THREE.DoubleSide,
+      transparent: true,
+      alphaTest: 0.4
+    });
+    mat.emissive = new THREE.Color(0xffffff);
+    mat.emissiveMap = texture;
+    mat.emissiveIntensity = 0.22;
+    return mat;
+  };
+
+  const makeSignTexture = (w, h, draw) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  };
+
+  // Category definitions: sign canvas + physical size + pole height.
+  // Hospitals/clinics use tall red beacons so the marker rises above the
+  // building footprints their OSM centroids fall inside.
+  const CATS = {
+    hospitals: {
+      poleH: 6.0, poleR: 0.22, poleColor: 0xc23b4e, signW: 1.6, signH: 1.6,
+      tex: makeSignTexture(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#f5f7f8';
+        roundRect(ctx, 4, 4, w - 8, h - 8, 14);
+        ctx.fill();
+        ctx.strokeStyle = '#c22';
+        ctx.lineWidth = 5;
+        roundRect(ctx, 6, 6, w - 12, h - 12, 12);
+        ctx.stroke();
+        ctx.fillStyle = '#cc2233';
+        ctx.fillRect(w / 2 - 13, 30, 26, h - 60);
+        ctx.fillRect(30, h / 2 - 13, w - 60, 26);
+      })
+    },
+    metro: {
+      poleH: 7.0, poleR: 0.09, poleColor: 0x3f434a, signW: 2.1, signH: 2.1,
+      tex: makeSignTexture(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#0f3d7a';
+        roundRect(ctx, 4, 4, w - 8, h - 8, 20);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        roundRect(ctx, 7, 7, w - 14, h - 14, 17);
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 84px "Arial Black", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('M', w / 2, h / 2 + 5);
+      })
+    },
+    taxi: {
+      poleH: 3.1, poleR: 0.05, poleColor: 0x3f434a, signW: 1.35, signH: 0.62,
+      tex: makeSignTexture(256, 118, (ctx, w, h) => {
+        ctx.fillStyle = '#f7f7f2';
+        roundRect(ctx, 3, 3, w - 6, h - 6, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#222';
+        ctx.lineWidth = 5;
+        roundRect(ctx, 5, 5, w - 10, h - 10, 8);
+        ctx.stroke();
+        ctx.fillStyle = '#16181c';
+        ctx.font = 'bold 58px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('TAXI', w / 2, 42);
+        // Checkered band
+        const bw = 16, bh = 16, y0 = h - 24;
+        for (let i = 0; i < Math.floor((w - 24) / bw); i++) {
+          for (let j = 0; j < 1; j++) {
+            ctx.fillStyle = (i + j) % 2 === 0 ? '#16181c' : '#f7f7f2';
+            ctx.fillRect(12 + i * bw, y0 + j * bh, bw, bh);
+          }
+        }
+      })
+    },
+    bus: {
+      poleH: 3.4, poleR: 0.05, poleColor: 0x3f434a, signW: 1.25, signH: 0.72,
+      tex: makeSignTexture(224, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#1a4f9c';
+        roundRect(ctx, 3, 3, w - 6, h - 6, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#dce8f8';
+        ctx.lineWidth = 4;
+        roundRect(ctx, 6, 6, w - 12, h - 12, 10);
+        ctx.stroke();
+        // Bus pictogram
+        ctx.fillStyle = '#ffffff';
+        roundRect(ctx, 52, 30, 120, 56, 10);
+        ctx.fill();
+        ctx.fillStyle = '#1a4f9c';
+        ctx.fillRect(60, 40, 24, 18);
+        ctx.fillRect(90, 40, 24, 18);
+        ctx.fillRect(120, 40, 24, 18);
+        ctx.fillRect(148, 40, 16, 30);
+        ctx.beginPath();
+        ctx.arc(80, 92, 9, 0, Math.PI * 2);
+        ctx.arc(144, 92, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(80, 92, 4.5, 0, Math.PI * 2);
+        ctx.arc(144, 92, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#1a4f9c';
+        ctx.fill();
+      })
+    }
+  };
+
+  const layers = {};
+  const dummy = new THREE.Object3D();
+  const LOCAL_LIMIT = 4600; // stay inside the terrain elevation grid (±5000)
+
+  const buildCategory = (name, items, opts = {}) => {
+    const cat = CATS[name];
+    const spots = [];
+    for (const it of items) {
+      const [lon, lat] = it.coordinates || [];
+      if (lon == null || lat == null) continue;
+      const [x, z] = projectToLocal(lon, lat);
+      if (Math.abs(x) > LOCAL_LIMIT || Math.abs(z) > LOCAL_LIMIT) continue;
+      const scale = opts.scaleOf ? opts.scaleOf(it) : 1;
+      spots.push({ x, y: getTerrainElevation(x, z), z, scale, yaw: (x * 13.37 + z * 7.77) % (Math.PI * 2) });
+    }
+    if (!spots.length) { layers[name] = null; return; }
+
+    const catGroup = new THREE.Group();
+    catGroup.name = `malaga_service_${name}`;
+
+    const poleGeo = new THREE.CylinderGeometry(cat.poleR, cat.poleR * 1.3, cat.poleH, 6);
+    poleGeo.translate(0, cat.poleH / 2, 0);
+    // Two crossed sign planes so the marker reads from every direction
+    const signPlaneA = new THREE.PlaneGeometry(cat.signW, cat.signH);
+    const signPlaneB = new THREE.PlaneGeometry(cat.signW, cat.signH);
+    signPlaneB.rotateY(Math.PI / 2);
+    const signGeo = mergeGeometries([signPlaneA, signPlaneB], false);
+    signGeo.translate(0, cat.poleH - cat.signH / 2 - 0.08, 0);
+
+    const poles = new THREE.InstancedMesh(poleGeo, getPoleMat(cat.poleColor), spots.length);
+    const signs = new THREE.InstancedMesh(signGeo, makeSignMaterial(cat.tex), spots.length);
+    spots.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(0, s.yaw, 0);
+      dummy.scale.setScalar(s.scale);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      signs.setMatrixAt(i, dummy.matrix);
+    });
+    poles.castShadow = true;
+    poles.name = `malaga_${name}_poles`;
+    signs.name = `malaga_${name}_signs`;
+    catGroup.add(poles, signs);
+    group.add(catGroup);
+    layers[name] = catGroup;
+  };
+
+  buildCategory('hospitals', servicesData?.hospitals || [], {
+    scaleOf: (it) => it.kind === 'hospital' ? 5.5 : 3.4
+  });
+  buildCategory('metro', servicesData?.metroStations || [], {
+    scaleOf: () => 1.25
+  });
+  buildCategory('taxi', servicesData?.taxiStops || []);
+  buildCategory('bus', servicesData?.busStops || []);
+
+  const counts = Object.fromEntries(Object.entries(layers).map(([k, g]) => [k, g ? g.children[0].count : 0]));
+  console.log('Service layers:', counts);
+  return { group, ...layers };
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
