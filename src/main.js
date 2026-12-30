@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds, buildServiceLayers, getGuadalmedinaLine } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildWaterfrontPromenade, buildBirds, buildServiceLayers, getGuadalmedinaLine } from './core/scene_setup.js';
 import { buildPedestrians } from './core/pedestrians.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
@@ -224,6 +224,7 @@ async function init() {
 
   // 8b. Harbor & beach life (boats, cruise ship, cranes, parasols, foam) + birds
   const harborLife = buildHarborLife(scene, landmarks);
+  buildWaterfrontPromenade(scene);
   const birds = buildBirds(scene);
 
   // 8c. Services & transport layers (hospitals, metro, taxi ranks, bus stops)

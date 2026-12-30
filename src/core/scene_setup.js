@@ -5661,6 +5661,396 @@ export function buildHarborLife(scene, landmarksList) {
   return { group, foamMat };
 }
 
+/**
+ * Muelle Uno + Palmeral de las Sorpresas waterfront.
+ * The Palmeral (Junquera Arquitectos, 2011): an isotropic palm grove on the
+ * Muelle 2 quay crossed by a 400 m sinuous pergola — a 1.6 m deep steel box
+ * beam on just 16 supports, carrying ~265 white concrete slats that hang
+ * 14 m over the quay-edge promenade with varied droop.
+ * Muelle Uno: quay promenade lined with palms, cafe parasols, a white canvas
+ * awning along the shop fronts, bollards and moored yachts.
+ */
+export function buildWaterfrontPromenade(scene) {
+  const group = new THREE.Group();
+  group.name = 'malaga_waterfront';
+  let seed = 975318;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  const whiteCol = new THREE.Color().setRGB(0.96, 0.96, 0.94, THREE.SRGBColorSpace);
+  const steelCol = new THREE.Color().setRGB(0.82, 0.84, 0.86, THREE.SRGBColorSpace);
+  const darkCol = new THREE.Color().setRGB(0.16, 0.17, 0.19, THREE.SRGBColorSpace);
+  const glassCol = new THREE.Color().setRGB(0.5, 0.68, 0.75, THREE.SRGBColorSpace);
+  const canvasCol = new THREE.Color().setRGB(0.93, 0.91, 0.85, THREE.SRGBColorSpace);
+  const woodCol = new THREE.Color().setRGB(0.55, 0.38, 0.22, THREE.SRGBColorSpace);
+
+  const structMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.55, metalness: 0.2
+  });
+
+  function painted(geo, color) {
+    geo.deleteAttribute('uv');
+    paintGeometry(geo, color);
+    return toNonIndexedSafe(geo);
+  }
+
+  // ============================================================
+  // 1. PALMERAL PERGOLA — wavy box beam + hanging slats + supports
+  // ============================================================
+  // Path hugging the Muelle 2 quay edge (~15-20 m inland from the waterline,
+  // sampled from terrain), from Plaza de la Marina to the Pompidou corner.
+  const pergPts = [
+    [262, -528], [295, -508], [340, -501], [385, -499],
+    [432, -503], [479, -463], [526, -441], [573, -420], [602, -404]
+  ].map(([x, z]) => new THREE.Vector3(x, 0, z));
+  const pergCurve = new THREE.CatmullRomCurve3(pergPts);
+  const pergLen = pergCurve.getLength();
+  const BEAM_Y = 9.3, SLAT_LEN = 14;
+
+  const geos = [];
+  const nSlats = Math.round(pergLen / 1.5);
+  let beamCarry = 0;
+  for (let i = 0; i <= nSlats; i++) {
+    const t = Math.min(i / nSlats, 1);
+    const p = pergCurve.getPointAt(t);
+    const tan = pergCurve.getTangentAt(t);
+    // The beam snakes laterally a few metres either side of the path axis
+    const wave = Math.sin(t * Math.PI * 7.0 + 0.6) * 2.8;
+    const nlx = -tan.z, nlz = tan.x;
+    const bx = p.x + nlx * wave, bz = p.z + nlz * wave;
+    const elev = Math.max(getTerrainElevation(bx, bz), 0.5);
+
+    // Slat: thin 14 m blade cantilevering seaward, drooping 2-10 deg
+    const sx = tan.z, sz = -tan.x; // seaward normal
+    const droop = 0.02 + rand() * 0.11;
+    const slat = new THREE.BoxGeometry(SLAT_LEN, 0.55, 0.17);
+    slat.translate(SLAT_LEN / 2, 0, 0);
+    slat.rotateZ(-droop);
+    slat.rotateY(Math.atan2(-sz, sx));
+    slat.translate(bx, elev + BEAM_Y, bz);
+    geos.push(painted(slat, whiteCol));
+
+    // Box beam segments every ~8 m along the wavy spine
+    beamCarry += pergLen / nSlats;
+    if (beamCarry >= 7.5) {
+      beamCarry = 0;
+      const bw = 0.75 + rand() * 0.35;
+      const beam = new THREE.BoxGeometry(8.4, 1.55, bw);
+      beam.rotateY(Math.atan2(-tan.z, tan.x));
+      beam.translate(bx, elev + BEAM_Y + 0.7, bz);
+      geos.push(painted(beam, steelCol));
+    }
+
+    // 16 bamboo-cluster supports alternating the two parallel lines
+    const stIdx = Math.round((i / nSlats) * 31);
+    if (i > 0 && stIdx !== Math.round(((i - 1) / nSlats) * 31) && stIdx % 2 === 0 && stIdx <= 30 && stIdx > 0) {
+      const seaSide = (stIdx / 2) % 2 === 1;
+      const ox = seaSide ? sx * (SLAT_LEN - 1.2) : 0;
+      const oz = seaSide ? sz * (SLAT_LEN - 1.2) : 0;
+      const supH = seaSide ? BEAM_Y - 1.1 : BEAM_Y + 0.6;
+      const sElev = Math.max(getTerrainElevation(bx + ox, bz + oz), 0.5);
+      for (const [jx, jz] of [[-0.45, -0.3], [0.4, -0.45], [-0.15, 0.5], [0.5, 0.35]]) {
+        const col = new THREE.CylinderGeometry(0.13, 0.16, supH, 6);
+        col.translate(bx + ox + jx * 0.8, sElev + supH / 2, bz + oz + jz * 0.8);
+        geos.push(painted(col, steelCol));
+      }
+      // small cap plate
+      const cap = new THREE.BoxGeometry(1.6, 0.22, 1.6);
+      cap.translate(bx + ox, sElev + supH, bz + oz);
+      geos.push(painted(cap, steelCol));
+    }
+  }
+  console.log(`Palmeral pergola: ${nSlats} slats over ${pergLen.toFixed(0)} m`);
+
+  // ============================================================
+  // 2. PAVILIONS, WATER SHEET, BENCHES on the Palmeral
+  // ============================================================
+  // Two low glazed pavilions (Alborania / maritime-station type volumes)
+  for (const [px, pz, w, d, h, yaw] of [[336, -490, 17, 11, 6.5, 0.5], [452, -470, 13, 10, 5.5, 0.35]]) {
+    const e = Math.max(getTerrainElevation(px, pz), 0.5);
+    const body = new THREE.BoxGeometry(w, h, d);
+    body.rotateY(yaw); body.translate(px, e + h / 2, pz);
+    geos.push(painted(body, glassCol));
+    const lid = new THREE.BoxGeometry(w + 1.2, 0.5, d + 1.2);
+    lid.rotateY(yaw); lid.translate(px, e + h + 0.25, pz);
+    geos.push(painted(lid, whiteCol));
+    for (const [cx, cz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) {
+      const col = new THREE.BoxGeometry(0.4, h, 0.4);
+      const rx = cx * Math.cos(yaw) + cz * Math.sin(yaw);
+      const rz = -cx * Math.sin(yaw) + cz * Math.cos(yaw);
+      col.translate(px + rx, e + h / 2, pz + rz);
+      geos.push(painted(col, whiteCol));
+    }
+  }
+  // Shallow water sheet near the west end (lámina de agua)
+  {
+    const e = Math.max(getTerrainElevation(276, -520), 0.5);
+    const sheet = new THREE.BoxGeometry(26, 0.12, 15);
+    sheet.rotateY(0.35);
+    sheet.translate(276, e + 0.22, -511);
+    geos.push(painted(sheet, new THREE.Color().setRGB(0.18, 0.3, 0.38, THREE.SRGBColorSpace)));
+    const rim = new THREE.BoxGeometry(27.5, 0.3, 16.5);
+    rim.rotateY(0.35);
+    rim.translate(276, e + 0.1, -511);
+    geos.push(painted(rim, whiteCol));
+  }
+  // White concrete benches scattered under the palm grid
+  for (let i = 0; i < 26; i++) {
+    const t = 0.04 + rand() * 0.92;
+    const p = pergCurve.getPointAt(t);
+    const tan = pergCurve.getTangentAt(t);
+    const off = 5 + rand() * 22;
+    const px = p.x - tan.z * off + (rand() - 0.5) * 4;
+    const pz = p.z + tan.x * off + (rand() - 0.5) * 4;
+    const e = getTerrainElevation(px, pz);
+    if (e < 0.4 || e > 4) continue;
+    const bench = new THREE.BoxGeometry(2.6, 0.42, 0.62);
+    bench.rotateY(Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.5);
+    bench.translate(px, e + 0.35, pz);
+    geos.push(painted(bench, whiteCol));
+  }
+
+  // ============================================================
+  // 3. MUELLE UNO quay promenade: canopy awnings + stall tents
+  // ============================================================
+  // Quay water-edge line (from terrain probe), Pompidou end -> Farola end
+  const muelleEdge = [
+    [588, -448], [582, -575], [561, -712], [536, -795]
+  ].map(([x, z]) => new THREE.Vector3(x, 0, z));
+  const muelleCurve = new THREE.CatmullRomCurve3(muelleEdge);
+  const muelleLen = muelleCurve.getLength();
+
+  // Continuous white canvas awning over the shop fronts (~26 m inland)
+  for (let s = 0; s < muelleLen; s += 11) {
+    const t = s / muelleLen;
+    const p = muelleCurve.getPointAt(t);
+    const tan = muelleCurve.getTangentAt(t);
+    const lx = -tan.z, lz = tan.x; // landward (east)
+    const ax = p.x + lx * 27, az = p.z + lz * 27;
+    const e = Math.max(getTerrainElevation(ax, az), 0.5);
+    const awn = new THREE.BoxGeometry(10.5, 0.14, 4.4);
+    awn.rotateX(0.18);
+    awn.rotateY(Math.atan2(-tan.z, tan.x));
+    awn.translate(ax, e + 4.4, az);
+    geos.push(painted(awn, canvasCol));
+    // slim poles at the awning lip
+    for (const s2 of [-4.6, 4.6]) {
+      const pole = new THREE.CylinderGeometry(0.06, 0.06, 4.1, 5);
+      pole.rotateY(Math.atan2(-tan.z, tan.x));
+      const px2 = ax + tan.x * s2 - lx * 2.0;
+      const pz2 = az + tan.z * s2 - lz * 2.0;
+      pole.translate(px2, e + 2.05, pz2);
+      geos.push(painted(pole, steelCol));
+    }
+  }
+
+  // Zoco market stalls: white pyramid tents in clusters along the walk
+  for (let c = 0; c < 7; c++) {
+    const t = 0.08 + c * 0.14 + rand() * 0.04;
+    const p = muelleCurve.getPointAt(Math.min(t, 0.97));
+    const tan = muelleCurve.getTangentAt(Math.min(t, 0.97));
+    const lx = -tan.z, lz = tan.x;
+    for (let k = 0; k < 3; k++) {
+      const ox = 12 + k * 4.5 + rand() * 1.5;
+      const px = p.x + lx * ox + tan.x * (rand() - 0.5) * 14;
+      const pz = p.z + lz * ox + tan.z * (rand() - 0.5) * 14;
+      const e = getTerrainElevation(px, pz);
+      if (e < -0.5 || e > 4) continue; // deep water only; quay flats ~0-2 m
+      const y0 = Math.max(e, 1.3);
+      const tent = new THREE.ConeGeometry(2.4, 1.5, 4, 1);
+      tent.rotateY(Math.PI / 4 + rand() * 0.3);
+      tent.translate(px, y0 + 3.0, pz);
+      geos.push(painted(tent, canvasCol));
+      const table = new THREE.BoxGeometry(3.6, 1.0, 3.6);
+      table.translate(px, y0 + 0.5, pz);
+      geos.push(painted(table, whiteCol));
+    }
+  }
+
+  const structMesh = new THREE.Mesh(safeMergeGeometries(geos, 'waterfront'), structMat);
+  structMesh.castShadow = true;
+  structMesh.receiveShadow = true;
+  structMesh.name = 'malaga_waterfront_structures';
+  group.add(structMesh);
+
+  // ============================================================
+  // 4. INSTANCED SET DRESSING: palms, parasols, bollards, yachts
+  // ============================================================
+  const dummy = new THREE.Object3D();
+  const icol = new THREE.Color();
+
+  // Palm grove: isotropic grid on the land side of the pergola + a Muelle
+  // Uno row along the quay edge
+  const palmSpots = [];
+  for (let s = 0; s < pergLen; s += 10) {
+    const t = s / pergLen;
+    const p = pergCurve.getPointAt(t);
+    const tan = pergCurve.getTangentAt(t);
+    for (const off of [5.5, 13, 21, 30]) {
+      const px = p.x - tan.z * off + (rand() - 0.5) * 7;
+      const pz = p.z + tan.x * off + (rand() - 0.5) * 7;
+      const e = getTerrainElevation(px, pz);
+      if (e < 0.4 || e > 3.6) continue;
+      palmSpots.push([px, pz, e]);
+    }
+  }
+  for (let s = 6; s < muelleLen - 10; s += 17) {
+    const t = s / muelleLen;
+    const p = muelleCurve.getPointAt(t);
+    const tan = muelleCurve.getTangentAt(t);
+    const lx = -tan.z, lz = tan.x;
+    const px = p.x + lx * 6.5 + (rand() - 0.5) * 3;
+    const pz = p.z + lz * 6.5 + (rand() - 0.5) * 3;
+    const e = getTerrainElevation(px, pz);
+    if (e < 0.4 || e > 3.6) continue;
+    palmSpots.push([px, pz, e]);
+  }
+  const palmGeo = createPalmTreeGeometry();
+  if (palmGeo && palmSpots.length > 0) {
+    const palmMat = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.85, metalness: 0.0,
+      side: THREE.DoubleSide, envMapIntensity: 0.5
+    });
+    const palms = new THREE.InstancedMesh(palmGeo, palmMat, palmSpots.length);
+    palmSpots.forEach(([px, pz, e], i) => {
+      dummy.position.set(px, e, pz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      const sc = 0.8 + rand() * 0.35;
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      palms.setMatrixAt(i, dummy.matrix);
+    });
+    palms.castShadow = true;
+    palms.name = 'malaga_palmeral_palms';
+    group.add(palms);
+  }
+
+  // Cafe parasols along the Muelle Uno walk (reuse beach parasol geometry)
+  const parasolGeo = createParasolGeometry();
+  const parasolSpots = [];
+  for (let c = 0; c < 9; c++) {
+    const t = 0.06 + c * 0.105;
+    const p = muelleCurve.getPointAt(Math.min(t, 0.98));
+    const tan = muelleCurve.getTangentAt(Math.min(t, 0.98));
+    const lx = -tan.z, lz = tan.x;
+    for (let k = 0; k < 4; k++) {
+      const ox = 9 + rand() * 9;
+      const px = p.x + lx * ox + tan.x * (rand() - 0.5) * 16;
+      const pz = p.z + lz * ox + tan.z * (rand() - 0.5) * 16;
+      const e = getTerrainElevation(px, pz);
+      if (e < -0.5 || e > 4) continue;
+      parasolSpots.push([px, pz, Math.max(e, 1.3)]);
+    }
+  }
+  if (parasolGeo && parasolSpots.length > 0) {
+    const parasolMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    const parasols = new THREE.InstancedMesh(parasolGeo, parasolMat, parasolSpots.length);
+    parasolSpots.forEach(([px, pz, e], i) => {
+      dummy.position.set(px, e, pz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      const sc = 0.9 + rand() * 0.25;
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      parasols.setMatrixAt(i, dummy.matrix);
+      icol.setHSL(0.08 + rand() * 0.55, 0.25 + rand() * 0.3, 0.55 + rand() * 0.2);
+      parasols.setColorAt(i, icol);
+    });
+    parasols.castShadow = true;
+    parasols.name = 'malaga_muelle_parasols';
+    group.add(parasols);
+  }
+
+  // Mooring bollards along both quay edges
+  const bollardGeo = (() => {
+    const b1 = new THREE.CylinderGeometry(0.22, 0.28, 0.7, 8);
+    b1.translate(0, 0.35, 0);
+    const b2 = new THREE.SphereGeometry(0.24, 8, 6);
+    b2.translate(0, 0.72, 0);
+    const g = mergeGeometries([b1, b2], false);
+    g.deleteAttribute('uv');
+    paintGeometry(g, darkCol);
+    return g;
+  })();
+  const bollardSpots = [];
+  for (let s = 4; s < pergLen; s += 14) {
+    const p = pergCurve.getPointAt(s / pergLen);
+    const tan = pergCurve.getTangentAt(s / pergLen);
+    const sx = tan.z, sz = -tan.x;
+    const px = p.x + sx * (SLAT_LEN + 1.0), pz = p.z + sz * (SLAT_LEN + 1.0);
+    const e = getTerrainElevation(px, pz);
+    if (e < -0.5 || e > 4) continue;
+    bollardSpots.push([px, pz, Math.max(e, 1.3)]);
+  }
+  for (let s = 4; s < muelleLen; s += 14) {
+    const p = muelleCurve.getPointAt(s / muelleLen);
+    const e = getTerrainElevation(p.x, p.z);
+    if (e < -0.5 || e > 4) continue;
+    bollardSpots.push([p.x, p.z, Math.max(e, 1.3)]);
+  }
+  if (bollardSpots.length > 0) {
+    const bollardMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.5 });
+    const bollards = new THREE.InstancedMesh(bollardGeo, bollardMat, bollardSpots.length);
+    bollardSpots.forEach(([px, pz, e], i) => {
+      dummy.position.set(px, e, pz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      bollards.setMatrixAt(i, dummy.matrix);
+    });
+    bollards.name = 'malaga_quay_bollards';
+    group.add(bollards);
+  }
+
+  // Moored yachts bow/stern-to along the Muelle Uno edge + a few by the Palmeral
+  const yachtGeo = (() => {
+    const y = [];
+    const hull = new THREE.BoxGeometry(9.5, 1.2, 3.0);
+    hull.translate(0, 0.7, 0);
+    const cabin = new THREE.BoxGeometry(4.6, 1.0, 2.3);
+    cabin.translate(-0.6, 1.8, 0);
+    const mast = new THREE.CylinderGeometry(0.05, 0.07, 9.5, 5);
+    mast.translate(1.2, 6.2, 0);
+    for (const g of [hull, cabin, mast]) {
+      g.deleteAttribute('uv');
+      paintGeometry(g, whiteCol);
+      y.push(toNonIndexedSafe(g));
+    }
+    return mergeGeometries(y, false);
+  })();
+  const yachtSpots = [];
+  for (let s = 18; s < muelleLen - 25; s += 30) {
+    const p = muelleCurve.getPointAt(s / muelleLen);
+    const tan = muelleCurve.getTangentAt(s / muelleLen);
+    const sx = tan.z, sz = -tan.x;
+    yachtSpots.push([p.x + sx * 11, p.z + sz * 11, Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.15]);
+  }
+  for (let s = 40; s < pergLen - 60; s += 42) {
+    const p = pergCurve.getPointAt(s / pergLen);
+    const tan = pergCurve.getTangentAt(s / pergLen);
+    const sx = tan.z, sz = -tan.x;
+    const px = p.x + sx * (SLAT_LEN + 7), pz = p.z + sz * (SLAT_LEN + 7);
+    if (getTerrainElevation(px, pz) > 0.2) continue; // must sit in water
+    yachtSpots.push([px, pz, Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.2]);
+  }
+  if (yachtSpots.length > 0) {
+    const yachtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1 });
+    const yachts = new THREE.InstancedMesh(yachtGeo, yachtMat, yachtSpots.length);
+    yachtSpots.forEach(([px, pz, yaw], i) => {
+      dummy.position.set(px, 0.15, pz);
+      dummy.rotation.set(0, yaw, 0);
+      const sc = 0.85 + rand() * 0.5;
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      yachts.setMatrixAt(i, dummy.matrix);
+    });
+    yachts.name = 'malaga_moored_yachts';
+    group.add(yachts);
+  }
+
+  scene.add(group);
+  console.log(`Waterfront: palms=${palmSpots.length} parasols=${parasolSpots.length} bollards=${bollardSpots.length} yachts=${yachtSpots.length}`);
+  return { group };
+}
+
 function createContainerGeometry() {
   const g = new THREE.BoxGeometry(6.1, 2.6, 2.45);
   const white = new THREE.Color(1, 1, 1);
