@@ -3531,6 +3531,45 @@ export function buildLandmarks(scene, landmarksList) {
       }
     }
 
+    // ---- Crossing dome: octagonal drum with windows + tiled dome + lantern ----
+    {
+      const dz = 10;
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(9.4, 10.2, 9.0, 8), cathStoneMid);
+      drum.position.set(0, NAVE_H + 2.4 + 4.0, dz);
+      drum.castShadow = true;
+      drum.receiveShadow = true;
+      cathGroup.add(drum);
+      // small round-arched windows on each drum face
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        pushBox(glassBoxes, 1.6, 4.2, 0.4, Math.sin(a) * 9.6, NAVE_H + 6.6, dz + Math.cos(a) * 9.6, a);
+      }
+      pushBox(stoneD, 21.0, 1.3, 21.0, 0, NAVE_H + 10.4, dz);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(10.2, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), cathRoof);
+      dome.position.set(0, NAVE_H + 10.9, dz);
+      dome.scale.y = 0.78;
+      dome.castShadow = true;
+      cathGroup.add(dome);
+      // ribs on the dome + crowning lantern
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const rib = new THREE.BoxGeometry(0.45, 6.6, 0.45);
+        rib.translate(0, 3.1, 8.6);
+        rib.rotateX(-0.62);
+        rib.rotateY(a);
+        rib.translate(0, NAVE_H + 11.6, dz);
+        stoneD.push(rib);
+      }
+      const lant = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 4.6, 8), cathStone);
+      lant.position.set(0, NAVE_H + 20.4, dz);
+      cathGroup.add(lant);
+      const lantCap = new THREE.Mesh(new THREE.ConeGeometry(2.8, 3.0, 8), cathRoof);
+      lantCap.position.set(0, NAVE_H + 24.2, dz);
+      cathGroup.add(lantCap);
+      pushBox(goldBoxes, 0.3, 3.0, 0.3, 0, NAVE_H + 27.0, dz);
+      pushBox(goldBoxes, 1.3, 0.3, 0.3, 0, NAVE_H + 27.7, dz);
+    }
+
     // ---- Apse (octagonal chevet with conical tiled roof, buttresses & windows) ----
     const apse = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 31, 8), cathStone);
     apse.position.set(0, 16.9, 38);
@@ -3620,27 +3659,40 @@ export function buildLandmarks(scene, landmarksList) {
       }
     }
 
-    // Rose window above the portal
+    // Upper facade register: arcade of three tall arched windows + balcony
+    // window over the portal (the real facade has no rose window)
     {
-      const roseY = 30.5;
-      const rose = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.4, 0.5, 28), cathGlass);
-      rose.rotation.x = Math.PI / 2;
-      rose.position.set(0, roseY, FZ - 0.15);
-      cathGroup.add(rose);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(5.8, 0.7, 8, 32), cathStoneMid);
-      ring.position.set(0, roseY, FZ - 0.3);
-      cathGroup.add(ring);
-      const inner = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.32, 6, 24), cathStoneMid);
-      inner.position.set(0, roseY, FZ - 0.32);
-      cathGroup.add(inner);
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        const sp = new THREE.BoxGeometry(0.32, 10.6, 0.32);
-        sp.translate(0, 5.3, 0);
-        sp.rotateZ(a);
-        sp.translate(0, roseY, FZ - 0.35);
-        stoneL.push(sp);
+      const winY = 29.5, winZ = FZ - 0.1;
+      for (const sx of [-1, 1, 0]) {
+        const w = sx === 0 ? 4.6 : 3.2, h = sx === 0 ? 10.5 : 8.5;
+        pushBox(stoneD, w + 1.0, h + 1.4, 0.7, sx * 8.4, winY, winZ);
+        pushBox(glassBoxes, w, h, 0.4, sx * 8.4, winY - 0.2, winZ - 0.1);
+        const arch = new THREE.CylinderGeometry(w / 2 + 0.5, w / 2 + 0.5, 0.7, 16, 1, false, Math.PI / 2, Math.PI);
+        arch.rotateX(Math.PI / 2);
+        arch.translate(sx * 8.4, winY + h / 2, winZ);
+        stoneD.push(arch);
+        const garch = new THREE.CylinderGeometry(w / 2, w / 2, 0.45, 16, 1, false, Math.PI / 2, Math.PI);
+        garch.rotateX(Math.PI / 2);
+        garch.translate(sx * 8.4, winY + h / 2, winZ - 0.1);
+        glassBoxes.push(garch);
       }
+      // columns between the arches
+      for (const sx of [-1, 1]) {
+        for (const off of [4.9, 11.9]) {
+          const col = new THREE.CylinderGeometry(0.55, 0.6, 11.0, 8);
+          col.translate(sx * off, winY, winZ - 0.45);
+          stoneD.push(col);
+          pushBox(stoneD, 1.4, 0.7, 0.9, sx * off, winY + 5.9, winZ - 0.45);
+        }
+      }
+      // balcony window over the portal
+      pushBox(stoneD, 4.2, 7.0, 0.7, 0, 19.4, FZ - 0.1);
+      pushBox(glassBoxes, 3.2, 6.0, 0.4, 0, 19.2, FZ - 0.2);
+      pushBox(stoneD, 6.4, 0.6, 1.4, 0, 15.7, FZ - 0.5);
+      for (let bx = -2.6; bx <= 2.6; bx += 0.65) {
+        pushBox(stoneD, 0.16, 1.0, 0.16, bx, 16.4, FZ - 1.1);
+      }
+      pushBox(stoneD, 6.0, 0.22, 0.24, 0, 17.0, FZ - 1.1);
     }
 
     // ---- Towers flanking the facade ----
@@ -3660,6 +3712,36 @@ export function buildLandmarks(scene, landmarksList) {
           pushBox(stoneD, w + 0.8, 6.4, d + 0.2, tx + ox, y + 3.2, tz + oz);
           pushBox(glassBoxes, w, 5.6, d, tx + ox, y + 3.0, tz + oz);
         }
+      }
+      if (variant === 'stump') {
+        // Unfinished "Manquita" tower: construction stopped — flat top with
+        // balustrade, corner pinnacles and the small pavilion that was added later
+        const cY = shaftH + 1.4;
+        pushBox(stoneD, S + 1.8, 1.5, S + 1.8, tx, cY + 0.75, tz);
+        // balustrade around the flat top
+        for (let a = -S / 2; a <= S / 2; a += 2.1) {
+          pushBox(stoneD, 0.5, 1.1, 0.5, tx + a, cY + 2.0, tz - S / 2 - 0.4);
+          pushBox(stoneD, 0.5, 1.1, 0.5, tx + a, cY + 2.0, tz + S / 2 + 0.4);
+          pushBox(stoneD, 0.5, 1.1, 0.5, tx - S / 2 - 0.4, cY + 2.0, tz + a);
+          pushBox(stoneD, 0.5, 1.1, 0.5, tx + S / 2 + 0.4, cY + 2.0, tz + a);
+        }
+        pushBox(stoneD, S + 1.2, 0.35, 0.5, tx, cY + 2.7, tz - S / 2 - 0.4);
+        pushBox(stoneD, S + 1.2, 0.35, 0.5, tx, cY + 2.7, tz + S / 2 + 0.4);
+        pushBox(stoneD, 0.5, 0.35, S + 1.2, tx - S / 2 - 0.4, cY + 2.7, tz);
+        pushBox(stoneD, 0.5, 0.35, S + 1.2, tx + S / 2 + 0.4, cY + 2.7, tz);
+        for (const px of [-1, 1]) {
+          for (const pz of [-1, 1]) {
+            pushBox(stoneD, 1.2, 1.6, 1.2, tx + px * (S / 2 - 0.3), cY + 2.2, tz + pz * (S / 2 - 0.3));
+            pyramid(stoneL, 0.8, 1.8, tx + px * (S / 2 - 0.3), cY + 3.9, tz + pz * (S / 2 - 0.3));
+          }
+        }
+        // little pavilion (templete) that sits on the stump today
+        pushBox(stoneL, 5.2, 3.4, 5.2, tx, cY + 1.7 + 1.4, tz);
+        const pavDome = new THREE.Mesh(new THREE.SphereGeometry(3.0, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), cathStoneMid);
+        pavDome.position.set(tx, cY + 4.8, tz);
+        pavDome.castShadow = true;
+        cathGroup.add(pavDome);
+        return;
       }
       // belfry stage with tall arched openings on all four faces
       const B = S + 1.6;
@@ -3681,41 +3763,36 @@ export function buildLandmarks(scene, landmarksList) {
           pyramid(stoneL, 1.05, 3.0, tx + px * (B / 2 - 0.3), bY + bH + 5.2, tz + pz * (B / 2 - 0.3));
         }
       }
-      const top = bY + bH + 1.4;
-      if (variant === 'dome') {
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.0, 2.6, 12), cathStoneMid);
-        drum.position.set(tx, top + 1.3, tz);
-        cathGroup.add(drum);
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(4.8, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), cathRoof);
-        dome.position.set(tx, top + 2.6, tz);
-        dome.castShadow = true;
-        cathGroup.add(dome);
-        const lantern = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 3.4, 8), cathStone);
-        lantern.position.set(tx, top + 9.1, tz);
-        cathGroup.add(lantern);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.2, 8), cathRoof);
-        cap.position.set(tx, top + 11.9, tz);
-        cathGroup.add(cap);
-        pushBox(goldBoxes, 0.35, 3.2, 0.35, tx, top + 15.0, tz);
-        pushBox(goldBoxes, 1.5, 0.35, 0.35, tx, top + 15.7, tz);
-      } else {
-        const capDrum = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.8, 2.2, 8), cathStoneMid);
-        capDrum.position.set(tx, top + 1.1, tz);
-        cathGroup.add(capDrum);
-        const capCone = new THREE.Mesh(new THREE.ConeGeometry(4.9, 4.2, 8), cathStoneDark);
-        capCone.position.set(tx, top + 4.3, tz);
-        capCone.castShadow = true;
-        cathGroup.add(capCone);
-        const lant = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 2.6, 8), cathStone);
-        lant.position.set(tx, top + 7.7, tz);
-        cathGroup.add(lant);
-        pushBox(goldBoxes, 0.35, 3.4, 0.35, tx, top + 10.9, tz);
-        pushBox(goldBoxes, 1.6, 0.35, 0.35, tx, top + 11.5, tz);
+      // octagonal upper bell stage (the real tower narrows twice)
+      const OB = B - 3.4;
+      const oH = 8.5;
+      const oY = bY + bH + 1.4;
+      pushBox(stoneL, OB, oH, OB, tx, oY + oH / 2, tz);
+      pushBox(stoneD, OB + 1.2, 1.1, OB + 1.2, tx, oY + oH + 0.55, tz);
+      for (const [ox, oz, w, d] of [[0, OB / 2 + 0.06, 2.0, 0.35], [0, -OB / 2 - 0.06, 2.0, 0.35], [OB / 2 + 0.06, 0, 0.35, 2.0], [-OB / 2 - 0.06, 0, 0.35, 2.0]]) {
+        pushBox(doorBoxes, w, 5.4, d, tx + ox, oY + oH / 2, tz + oz);
+        pushBox(stoneD, w + 0.5, 0.5, d + 0.1, tx + ox, oY + oH - 0.6, tz + oz);
       }
+      const top = oY + oH + 1.1;
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.7, 2.4, 8), cathStoneMid);
+      drum.position.set(tx, top + 1.2, tz);
+      cathGroup.add(drum);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(4.4, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), cathRoof);
+      dome.position.set(tx, top + 2.4, tz);
+      dome.castShadow = true;
+      cathGroup.add(dome);
+      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 3.2, 8), cathStone);
+      lantern.position.set(tx, top + 8.3, tz);
+      cathGroup.add(lantern);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(1.4, 2.0, 8), cathRoof);
+      cap.position.set(tx, top + 10.9, tz);
+      cathGroup.add(cap);
+      pushBox(goldBoxes, 0.35, 3.2, 0.35, tx, top + 13.7, tz);
+      pushBox(goldBoxes, 1.5, 0.35, 0.35, tx, top + 14.4, tz);
     };
-    // South tower "La Manquita" (taller, unfinished) — right when facing the facade
-    buildTower(-23.5, FZ + 6.5, 70, 'flat');
-    // North tower (finished bell tower with dome + lantern)
+    // South tower "La Manquita" — unfinished, ends flat with a balustrade
+    buildTower(-23.5, FZ + 6.5, 44, 'stump');
+    // North tower — the finished 84 m bell tower: shaft + belfry + octagon + cupola
     buildTower(23.5, FZ + 6.5, 56, 'dome');
 
     // Side portal on the west aisle (Puerta de las Cadenas)

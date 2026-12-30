@@ -303,37 +303,82 @@ function windowRow(b, { axis, side, pos, y, from, to, step, w = 2.0, h = 3.4, fr
 // ---------------------------------------------------------------------------
 function plazaToros(lm, M, landmarksGroup, glassMats) {
   const [cx, cz] = projectToLocal(lm.lon, lm.lat);
-  const b = makeBuilder(cx, cz, 0);
-  const R = 25.5, H = 10.5;
-  // outer drum (brick) + plinth + white cornice
-  b.cyl('brick', R, R + 1.2, H, 16, 0, H / 2, 0);
-  b.cyl('stoneD', R + 1.4, R + 1.8, 1.3, 16, 0, 0.65, 0);
-  b.cyl('white', R + 1.6, R + 1.6, 0.9, 16, 0, H + 0.45, 0);
-  // tiled annular roof (frustum, open bottom) + inner dark gallery wall
-  b.cyl('tile', R - 2.4, R + 2.8, 3.0, 16, 0, H + 2.4, 0, 0, 0, true);
-  b.cyl('brickDark', R - 2.9, R - 2.9, 3.4, 16, 0, H + 0.2, 0, 0, 0, true);
-  // 16 bays: white pilasters + dark arched openings
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const a2 = a + Math.PI / 16;
-    b.box('white', 1.5, H - 1.6, 1.1, Math.cos(a) * (R + 0.95), H / 2 + 0.2, Math.sin(a) * (R + 0.95), -a);
-    const ox = Math.cos(a2) * (R + 0.5), oz = Math.sin(a2) * (R + 0.5);
-    const yaw = -a2 + Math.PI / 2;
-    b.box('opening', 3.4, 5.0, 0.7, ox, 3.3, oz, yaw);
-    b.discFace('opening', 1.7, 0.7, ox, 5.8, oz, yaw);
-    b.box('white', 0.9, 5.0, 0.6, Math.cos(a2 - 0.11) * (R + 0.45), 3.3, Math.sin(a2 - 0.11) * (R + 0.45), yaw);
-    b.box('white', 0.9, 5.0, 0.6, Math.cos(a2 + 0.11) * (R + 0.45), 3.3, Math.sin(a2 + 0.11) * (R + 0.45), yaw);
+  const b = makeBuilder(cx, cz, 0.35);
+  const R = 32.5, H = 13.5;      // ~66 m hexadecagon, drum ~13.5 m tall
+  const N = 16, faceW = 2 * R * Math.sin(Math.PI / N);
+  // stone plinth + brick drum + white cornice band + dentil course
+  // (all open-ended: capped cylinders would lid the arena with a solid disc)
+  b.cyl('stoneD', R + 0.6, R + 1.6, 1.4, N, 0, 0.7, 0, 0, 0, true);
+  b.cyl('brick', R, R + 0.9, H, N, 0, H / 2, 0, 0, 0, true);
+  b.cyl('white', R + 1.1, R + 1.1, 0.7, N, 0, H - 1.1, 0, 0, 0, true);   // impost band over upper arcade
+  b.cyl('white', R + 1.3, R + 1.3, 0.9, N, 0, H + 0.45, 0, 0, 0, true);  // main cornice
+  b.ring('stoneD', R - 0.2, R + 1.35, N, 0, H + 0.92, 0);                // cap the cornice ring top
+  for (let i = 0; i < 48; i++) {                              // dentil row under the cornice
+    const a = (i / 48) * Math.PI * 2;
+    b.box('white', 0.8, 0.55, 0.5, Math.cos(a) * (R + 0.95), H - 0.35, Math.sin(a) * (R + 0.95), -a);
   }
-  // tiered seating: 6 steps down to the arena
-  let r = R - 4.4, y = H - 0.5;
-  for (let k = 0; k < 6; k++) {
-    b.cyl('white', r, r, 1.55, 16, 0, y - 0.78, 0, 0, 0, true);
-    b.ring('cream', r - 2.05, r, 16, 0, y + 0.02, 0);
-    r -= 2.05; y -= 1.55;
+  // tiled annular roof over the gallery + inner dark gallery wall
+  b.cyl('tile', R - 4.6, R + 2.4, 3.4, N, 0, H + 2.6, 0, 0, 0, true);
+  b.cyl('brickDark', R - 5.0, R - 5.0, 3.6, N, 0, H + 1.0, 0, 0, 0, true);
+  // two-register exterior arcade: big ground arches + upper gallery of small arches
+  for (let i = 0; i < N; i++) {
+    const ac = (i / N) * Math.PI * 2 + Math.PI / N;           // face centre angle
+    const nx = Math.cos(ac), nz = Math.sin(ac);
+    const yaw = -ac + Math.PI / 2;
+    const place = (key, w, h, d, off, y) => {
+      const px = Math.cos(ac) * (R + 0.55) + Math.sin(ac) * off;
+      const pz = Math.sin(ac) * (R + 0.55) - Math.cos(ac) * off;
+      b.box(key, w, h, d, px, y, pz, yaw);
+      return [px, pz];
+    };
+    // ---- ground register: 3 arches — centre entrance + 2 side arches ----
+    for (const off of [-faceW * 0.31, 0, faceW * 0.31]) {
+      const w = off === 0 ? 4.0 : 2.9, h = 5.6;
+      const [px, pz] = place('opening', w, h, 0.8, off, 3.8);
+      b.discFace('opening', w / 2, 0.8, px, 6.6, pz, yaw);
+      // white arch trim + jambs
+      place('white', w + 0.9, 0.7, 0.7, off, 7.15);
+      place('white', 0.6, h + 0.6, 0.65, off - w / 2 - 0.35, 4.0);
+      place('white', 0.6, h + 0.6, 0.65, off + w / 2 + 0.35, 4.0);
+      b.discFace('white', w / 2 + 0.45, 0.55, px, 6.6, pz, yaw);
+    }
+    // ---- upper register: gallery arcade of 5 small arches ----
+    for (let k = -2; k <= 2; k++) {
+      const off = k * (faceW / 5.6), w = 1.7, h = 3.1;
+      const [px, pz] = place('opening', w, h, 0.7, off, 9.3);
+      b.discFace('opening', w / 2, 0.7, px, 10.85, pz, yaw);
+      place('white', w + 0.6, 0.5, 0.6, off, 11.35);
+      b.discFace('white', w / 2 + 0.3, 0.45, px, 10.85, pz, yaw);
+      if (k < 2) place('white', 0.45, h + 1.1, 0.55, off + faceW / 11.2, 9.9);  // small columns between arches
+    }
+    // ---- corner pilaster strip between faces ----
+    const av = (i / N) * Math.PI * 2;
+    b.box('brickDark', 1.3, H - 1.4, 1.0, Math.cos(av) * (R + 0.75), H / 2 - 0.1, Math.sin(av) * (R + 0.75), -av);
+    b.box('white', 1.7, 0.8, 1.2, Math.cos(av) * (R + 0.85), H - 1.6, Math.sin(av) * (R + 0.85), -av);
   }
-  // arena sand + red barrier ring
-  b.disc('sand', r + 0.4, 16, 0, y + 0.12, 0);
-  b.cyl('red', r + 0.7, r + 0.7, 1.15, 16, 0, y + 0.7, 0, 0, 0, true);
+  // Puerta Grande — grander main gate on the SW face (toward Paseo de Reding)
+  {
+    const a = Math.PI * 0.82, nx = Math.cos(a), nz = Math.sin(a), yaw = -a + Math.PI / 2;
+    b.box('white', 8.6, 8.8, 1.6, nx * (R + 1.3), 4.4, nz * (R + 1.3), yaw);
+    b.box('opening', 5.2, 6.6, 1.0, nx * (R + 1.45), 3.3, nz * (R + 1.45), yaw);
+    b.discFace('opening', 2.6, 1.0, nx * (R + 1.45), 6.6, nz * (R + 1.45), yaw);
+    b.discFace('stoneD', 3.1, 0.7, nx * (R + 1.75), 6.6, nz * (R + 1.75), yaw);
+    b.pediment('white', 9.6, 2.6, 1.4, nx * (R + 1.3), 8.8, nz * (R + 1.3), yaw);
+    b.cyl('white', 0.4, 0.45, 3.6, 8, nx * (R + 2.0), 5.6, nz * (R + 2.0) - 0.1, 0, 0, false, yaw);
+  }
+  // interior: callejón ring + 8 descending stone tiers to the arena
+  let r = R - 5.8, y = H - 0.9;
+  for (let k = 0; k < 8; k++) {
+    b.cyl('stoneM', r, r, 1.4, N, 0, y - 0.7, 0, 0, 0, true);
+    b.ring('cream', r - 1.42, r, N, 0, y + 0.02, 0);
+    r -= 1.42; y -= 1.4;
+  }
+  // back wall of the callejón behind the last row
+  b.cyl('stoneD', r + 0.6, r + 0.6, 2.0, N, 0, y + 1.0, 0, 0, 0, true);
+  // albero sand arena + red barrera with white top rail
+  b.disc('sand', r - 0.9, 32, 0, 0.32, 0);
+  b.cyl('red', r, r, 1.5, 48, 0, 1.1, 0, 0, 0, true);
+  b.cyl('white', r, r, 0.18, 48, 0, 1.9, 0, 0, 0, true);
   landmarksGroup.add(b.finish(M));
 }
 
