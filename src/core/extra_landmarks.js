@@ -409,21 +409,49 @@ function atarazanas(lm, M, landmarksGroup) {
     b.box('glass', 2.2, 4.4, 0.45, sx * 10.6, 4.4, -L / 2 - 0.3);
     b.discFace('stoneD', 1.6, 0.7, sx * 10.6, 7.5, -L / 2 - 0.1, 0);
   }
-  // Nasrid horseshoe portal
-  b.box('stoneL', 13.6, 14.6, 2.4, 0, 7.3, -L / 2 - 0.6);
-  b.box('stoneD', 14.8, 1.3, 2.9, 0, 15.0, -L / 2 - 0.6);
-  b.box('opening', 7.0, 9.0, 0.8, 0, 4.5, -L / 2 - 1.85);
-  b.discFace('opening', 3.5, 0.8, 0, 9.0, -L / 2 - 1.85, 0);
+  // Nasrid horseshoe portal (~9.5 m — the preserved 14th-c. shipyard gate)
+  b.box('stoneL', 11.6, 10.2, 2.4, 0, 5.1, -L / 2 - 0.6);
+  b.box('stoneD', 12.6, 1.1, 2.9, 0, 10.7, -L / 2 - 0.6);
+  b.box('opening', 6.2, 7.4, 0.8, 0, 3.7, -L / 2 - 1.85);
+  b.discFace('opening', 3.1, 0.8, 0, 7.4, -L / 2 - 1.85, 0);
   // blue tile band around the arch + engaged columns
-  b.discFace('tileBand', 4.35, 0.5, 0, 9.0, -L / 2 - 2.0, 0);
-  b.box('tileBand', 0.9, 9.0, 0.5, -4.15, 4.5, -L / 2 - 2.0);
-  b.box('tileBand', 0.9, 9.0, 0.5, 4.15, 4.5, -L / 2 - 2.0);
-  b.discFace('stoneD', 3.6, 0.55, 0, 9.0, -L / 2 - 2.05, 0);
+  b.discFace('tileBand', 3.85, 0.5, 0, 7.4, -L / 2 - 2.0, 0);
+  b.box('tileBand', 0.8, 7.4, 0.5, -3.7, 3.7, -L / 2 - 2.0);
+  b.box('tileBand', 0.8, 7.4, 0.5, 3.7, 3.7, -L / 2 - 2.0);
+  b.discFace('stoneD', 3.2, 0.55, 0, 7.4, -L / 2 - 2.05, 0);
   for (const sx of [-1, 1]) {
-    b.cyl('white', 0.5, 0.55, 8.6, 10, sx * 5.5, 4.3, -L / 2 - 2.1);
-    b.box('stoneD', 1.5, 0.7, 1.5, sx * 5.5, 8.9, -L / 2 - 2.1);
+    b.cyl('white', 0.45, 0.5, 7.0, 10, sx * 4.8, 3.5, -L / 2 - 2.1);
+    b.box('stoneD', 1.3, 0.6, 1.3, sx * 4.8, 7.2, -L / 2 - 2.1);
   }
-  for (let k = -2; k <= 2; k++) b.box('stoneD', 1.3, 1.7, 1.7, k * 2.9, 16.4, -L / 2 - 0.6);
+  for (let k = -2; k <= 2; k++) b.box('stoneD', 1.2, 1.5, 1.5, k * 2.7, 12.0, -L / 2 - 0.6);
+  // The famous great arched stained-glass window dominating the front gable
+  {
+    const wz = -L / 2 - 0.35, wy = 12.6, wr = 4.6;
+    b.discFace('opening', wr + 0.3, 0.6, 0, wy, wz, 0);           // dark reveal
+    b.discFace('ironGlass', wr, 0.45, 0, wy, wz - 0.2, 0);        // glazing
+    const trim = new THREE.TorusGeometry(wr + 0.35, 0.55, 8, 30);
+    trim.translate(0, wy, wz - 0.25);
+    b.add('stoneL', trim);                                       // stone arch ring
+    const innerTrim = new THREE.TorusGeometry(wr - 0.9, 0.3, 6, 26);
+    innerTrim.translate(0, wy, wz - 0.45);
+    b.add('stoneD', innerTrim);
+    // radial mullions + two transom bars (the window's iron tracery)
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI + 0.06;
+      const mx = Math.cos(a) * wr * 0.5, my = wy + Math.sin(a) * wr * 0.5;
+      b.box('iron', 0.22, wr - 0.4, 0.2, mx, my, wz - 0.5, 0, 0, a - Math.PI / 2);
+    }
+    b.box('iron', wr * 1.8, 0.25, 0.2, 0, wy + 0.6, wz - 0.5);
+    b.box('iron', wr * 1.5, 0.25, 0.2, 0, wy + 3.2, wz - 0.5);
+    b.box('stoneD', 1.0, 1.6, 0.7, 0, wy + wr + 0.4, wz - 0.3);   // keystone
+  }
+  // little corner turrets flanking the main facade
+  for (const sx of [-1, 1]) {
+    b.cyl('cream', 1.5, 1.7, H + 5.5, 8, sx * (W / 2 + 0.6), (H + 5.5) / 2, -L / 2 + 0.4);
+    b.cyl('stoneD', 1.8, 1.8, 0.7, 8, sx * (W / 2 + 0.6), H + 5.6, -L / 2 + 0.4);
+    b.cone('tile', 1.9, 2.6, 8, sx * (W / 2 + 0.6), H + 7.2, -L / 2 + 0.4);
+    b.box('gold', 0.2, 1.8, 0.2, sx * (W / 2 + 0.6), H + 9.2, -L / 2 + 0.4);
+  }
   // iron & glass gabled roof
   const ang = Math.atan2(7.5, W / 2);
   const slopeLen = Math.hypot(W / 2, 7.5) + 0.6;

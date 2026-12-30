@@ -3008,6 +3008,8 @@ export function buildLandmarks(scene, landmarksList) {
   }
 
   // --- 1. La Farola Lighthouse ----------------------------------------------
+  // The real one (1817): an all-white masonry tower rising from a two-storey
+  // octagonal keeper's house, railed gallery, glazed lantern — NO red bands.
   const farola = landmarksList.find(l => l.id === 'la_farola');
   if (farola) {
     const [lx, ly] = projectToLocal(farola.lon, farola.lat);
@@ -3016,46 +3018,110 @@ export function buildLandmarks(scene, landmarksList) {
     const towerGroup = new THREE.Group();
     towerGroup.position.set(lx, elev, ly);
 
-    // Plinth
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.2, 3, 16), stoneMat);
-    plinth.position.y = 1.5;
-    plinth.castShadow = true;
-    towerGroup.add(plinth);
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf2eee4, roughness: 0.75 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xcfc7b4, roughness: 0.8 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.5, metalness: 0.6 });
+    const farGlass = new THREE.MeshStandardMaterial({
+      color: 0x35474f, roughness: 0.18, metalness: 0.5,
+      emissive: 0xffe9a0, emissiveIntensity: 0.9, envMapIntensity: 1.2
+    });
 
-    // Striped cylinder body
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.6 });
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.2, 34, 16), towerMat);
-    tower.position.y = 20;
+    // Two-storey octagonal keeper's house + hipped tile roof + door + windows
+    const house = new THREE.Mesh(new THREE.CylinderGeometry(7.4, 7.9, 6.4, 8), whiteMat);
+    house.position.y = 3.2;
+    house.castShadow = house.receiveShadow = true;
+    towerGroup.add(house);
+    const houseRoof = new THREE.Mesh(new THREE.ConeGeometry(8.1, 2.6, 8), roofMat);
+    houseRoof.position.y = 7.7;
+    houseRoof.castShadow = true;
+    towerGroup.add(houseRoof);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const wx = Math.sin(a) * 7.7, wz = Math.cos(a) * 7.7;
+      if (k % 2 === 0) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 0.3), darkStoneMat);
+        win.position.set(wx, 4.6, wz);
+        win.rotation.y = a;
+        towerGroup.add(win);
+      } else {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.3), darkStoneMat);
+        win.position.set(wx, 4.4, wz);
+        win.rotation.y = a;
+        towerGroup.add(win);
+      }
+    }
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.4, 0.4), darkStoneMat);
+    door.position.set(0, 1.7, 7.75);
+    towerGroup.add(door);
+
+    // Tower shaft — plain white, slight taper, with a moulded base ring
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4.0, 2.2, 16), trimMat);
+    base.position.y = 7.6;
+    towerGroup.add(base);
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.9, 26, 18), whiteMat);
+    tower.position.y = 21.6;
     tower.castShadow = true;
     towerGroup.add(tower);
-
-    // Red horizontal bands
-    const bandMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.6 });
-    for (let i = 0; i < 3; i++) {
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(2.45 - i * 0.15, 2.65 - i * 0.15, 3.5, 16), bandMat);
-      band.position.y = 10 + i * 10;
-      towerGroup.add(band);
+    // cornice rings + a few small windows up the shaft
+    const cor1 = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.28, 6, 20), trimMat);
+    cor1.rotation.x = Math.PI / 2;
+    cor1.position.y = 33.6;
+    towerGroup.add(cor1);
+    for (const [wy, wa] of [[12.5, 0.3], [19, 0.3], [25.5, 0.3]]) {
+      const wr = 2.95 - (wy - 8) * 0.033;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.25), darkStoneMat);
+      win.position.set(Math.sin(wa) * (wr + 0.05), wy, Math.cos(wa) * (wr + 0.05));
+      win.rotation.y = wa;
+      towerGroup.add(win);
     }
 
-    // Gallery railing ring
-    const gallery = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.12, 6, 24), darkStoneMat);
-    gallery.rotation.x = Math.PI / 2;
-    gallery.position.y = 37.2;
+    // Gallery platform + black railing
+    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 0.5, 18), trimMat);
+    gallery.position.y = 34.4;
+    gallery.castShadow = true;
     towerGroup.add(gallery);
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 0.1), railMat);
+      post.position.set(Math.cos(a) * 3.1, 35.2, Math.sin(a) * 3.1);
+      towerGroup.add(post);
+    }
+    const railTop = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.08, 6, 24), railMat);
+    railTop.rotation.x = Math.PI / 2;
+    railTop.position.y = 35.8;
+    towerGroup.add(railTop);
+    const railMid = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.06, 6, 24), railMat);
+    railMid.rotation.x = Math.PI / 2;
+    railMid.position.y = 35.35;
+    towerGroup.add(railMid);
 
-    // Lamp room & dome
-    const lampMat = new THREE.MeshStandardMaterial({
-      color: 0x2c3e50,
-      emissive: 0xfff2a8,
-      emissiveIntensity: 1.2
-    });
-    const lampRoom = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 4, 12), lampMat);
-    lampRoom.position.y = 39;
+    // Glazed lantern room with dark mullions + dome + finial + vane
+    const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.3, 0.7, 14), trimMat);
+    lanternBase.position.y = 35.0;
+    towerGroup.add(lanternBase);
+    const lampRoom = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 3.0, 14), farGlass);
+    lampRoom.position.y = 36.8;
     towerGroup.add(lampRoom);
-
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), darkStoneMat);
-    dome.position.y = 41;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const mull = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.0, 0.14), railMat);
+      mull.position.set(Math.cos(a) * 1.72, 36.8, Math.sin(a) * 1.72);
+      towerGroup.add(mull);
+    }
+    const lantCap = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.95, 0.4, 14), railMat);
+    lantCap.position.y = 38.5;
+    towerGroup.add(lantCap);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.0, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), railMat);
+    dome.position.y = 38.7;
+    dome.scale.y = 0.8;
+    dome.castShadow = true;
     towerGroup.add(dome);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), railMat);
+    finial.position.y = 40.5;
+    towerGroup.add(finial);
+    const vane = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), railMat);
+    vane.position.y = 41.4;
+    towerGroup.add(vane);
 
     landmarksGroup.add(towerGroup);
   }
