@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildWaterfrontPromenade, buildBirds, buildServiceLayers, buildBeachSand, getGuadalmedinaLine } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildWaterfrontPromenade, buildBirds, buildServiceLayers, buildBeachSand, buildQuaySurfaces, getGuadalmedinaLine } from './core/scene_setup.js';
 import { buildPedestrians } from './core/pedestrians.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
@@ -216,7 +216,8 @@ async function init() {
   // 7. Build Water Features (Puerto, Guadalmedina, dársenas y espigones)
   setProgress(88, 'Modelando el puerto de Málaga y zonas portuarias...');
   buildWaterFeatures(scene, naturalData, roadsData);
-  buildBeachSand(scene, naturalData);
+  const beachSand = buildBeachSand(scene, naturalData);
+  buildQuaySurfaces(scene, naturalData);
 
   // 8. Build Iconic Landmarks (Alcazaba, Gibralfaro, Catedral, La Farola)
   setProgress(94, 'Erigiendo monumentos: Alcazaba, Gibralfaro, Catedral y La Farola...');
@@ -224,7 +225,7 @@ async function init() {
   buildExtraLandmarks(landmarks, landmarksGroup);
 
   // 8b. Harbor & beach life (boats, cruise ship, cranes, parasols, foam) + birds
-  const harborLife = buildHarborLife(scene, landmarks);
+  const harborLife = buildHarborLife(scene, landmarks, beachSand.userData.sandSpots);
   buildWaterfrontPromenade(scene);
   const birds = buildBirds(scene);
 

@@ -1152,13 +1152,27 @@ function createWaterNormalTexture() {
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(size, size);
 
+  // Tileable value-noise fbm — irregular chop instead of a regular sine quilt
+  const lat = (ix, iy) => {
+    const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  };
+  const sm = (t) => t * t * (3 - 2 * t);
+  const vnoise = (x, y, period) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = sm(xf), v = sm(yf);
+    const a = lat(((xi % period) + period) % period, ((yi % period) + period) % period);
+    const b = lat((xi + 1) % period, ((yi % period) + period) % period);
+    const c = lat(((xi % period) + period) % period, (yi + 1) % period);
+    const d = lat((xi + 1) % period, (yi + 1) % period);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
   const height = (x, y) => {
-    const u = x / size * Math.PI * 2;
-    const v = y / size * Math.PI * 2;
-    return Math.sin(u * 3 + v * 2) * 0.5 +
-           Math.sin(u * 5 - v * 4) * 0.3 +
-           Math.sin(u * 2 + v * 7) * 0.2 +
-           Math.sin(u * 9 + v * 9) * 0.12;
+    const u = x / size * 8, v = y / size * 8; // 8 lattice periods — tiles exactly
+    let h = 0, amp = 0.55, f = 1;
+    for (let o = 0; o < 4; o++) { h += vnoise(u * f, v * f, 8 * f) * amp; amp *= 0.55; f *= 2; }
+    return h;
   };
 
   for (let y = 0; y < size; y++) {
@@ -1200,10 +1214,13 @@ export function buildSea(scene, sunDirection = new THREE.Vector3(0.5, 0.6, -0.5)
     waterNormals,
     sunDirection: sunDirection.clone().normalize(),
     sunColor: 0xfff2d8,
-    waterColor: 0x0e4a63,
-    distortionScale: 2.4,
+    waterColor: 0x0f5a74,
+    distortionScale: 3.0,
     fog: true
   });
+  if (water.material.uniforms && water.material.uniforms.size) {
+    water.material.uniforms.size.value = 8; // ~2.5 km of wave detail per tile → fine chop
+  }
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, 0.2, 10000); // spans z 0..20000 (south to horizon; z=-north)
   water.name = 'malaga_sea';
@@ -2949,6 +2966,54 @@ export function buildBeachSand(scene, naturalData) {
     geo.dispose();
   }
 
+  // ---- Hard-coast exclusion: OSM quays, piers, breakwaters + the port basin.
+  // Engineered waterfronts are never sand — without this the band claims the
+  // marina quay aprons and the harbour shallows.
+  const hardSegs = [], hardPolys = [];
+  for (const f of (naturalData.waterAndCoast || [])) {
+    const mm = (f.tags || {}).man_made;
+    if (mm !== 'quay' && mm !== 'pier' && mm !== 'breakwater' && mm !== 'groyne') continue;
+    if (!f.geometry || f.geometry.length < 2) continue;
+    const pts = projectRing(f.geometry);
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of pts) {
+      if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+      if (p.y < minZ) minZ = p.y; if (p.y > maxZ) maxZ = p.y;
+    }
+    const rec = { pts, minX, maxX, minZ, maxZ };
+    hardSegs.push(rec);
+    if (pts.length > 3 && pts[0].distanceTo(pts[pts.length - 1]) < 0.5) hardPolys.push(rec);
+  }
+  const HARDBUF = 14;
+  const segDist2 = (x, z, ax, az, bx, bz) => {
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const px = ax + t * dx - x, pz = az + t * dz - z;
+    return px * px + pz * pz;
+  };
+  const ptInPoly = (x, z, pts) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i].x, zi = pts[i].y, xj = pts[j].x, zj = pts[j].y;
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const inHarborBasin = (x, z) => x > -470 && x < 1010 && z > 235 && z < 2620;
+  const isHardWaterfront = (x, z) => {
+    if (inHarborBasin(x, z)) return true;
+    for (const r of hardSegs) {
+      if (x < r.minX - HARDBUF || x > r.maxX + HARDBUF || z < r.minZ - HARDBUF || z > r.maxZ + HARDBUF) continue;
+      for (let s = 0; s + 1 < r.pts.length; s++) {
+        if (segDist2(x, z, r.pts[s].x, r.pts[s].y, r.pts[s + 1].x, r.pts[s + 1].y) < HARDBUF * HARDBUF) return true;
+      }
+    }
+    for (const r of hardPolys) {
+      if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ && ptInPoly(x, z, r.pts)) return true;
+    }
+    return false;
+  };
+
   // ---- 2) Procedural shoreline sand band ----
   // Scan the coastal strip; sand = low land cells that slope gently into open water.
   const GX0 = -2600, GX1 = 2600, GZ0 = 300, GZ1 = 2350, GSTEP = 6;
@@ -3010,6 +3075,7 @@ export function buildBeachSand(scene, naturalData) {
     const idx = j * gcols + i;
     const e = elevGrid[idx];
     if (e < -0.5 || e > 4.4 || dist[idx] > 15) return false;
+    if (isHardWaterfront(GX0 + i * GSTEP, GZ0 + j * GSTEP)) return false;
     if (isWater[idx]) return true; // shallow seafloor near the shore — sand shelf
     // walk downhill toward the water
     let ci = i, cj = j, ce = e;
@@ -3029,6 +3095,7 @@ export function buildBeachSand(scene, naturalData) {
     return false;
   };
 
+  const sandSpots = []; // land sand cells — used to plant beach parasols on real sand
   let bandCells = 0;
   for (let j = 0; j < grows - 1; j++) {
     for (let i = 0; i < gcols - 1; i++) {
@@ -3040,6 +3107,7 @@ export function buildBeachSand(scene, naturalData) {
       if (Math.min(y00, y10, y01, y11) > 4.4) continue;
       if (Math.max(y00, y10, y01, y11) < 0.05) continue; // fully submerged — no offshore banding
       bandCells++;
+      if (Math.max(y00, y10, y01, y11) > 0.45) sandSpots.push([x0 + GSTEP * 0.5, z0 + GSTEP * 0.5]);
       const p00 = [x0, Math.min(Math.max(surfY(x0, z0, y00), -0.8), 4.6) + SAND_LIFT, z0];
       const p10 = [x1, Math.min(Math.max(surfY(x1, z0, y10), -0.8), 4.6) + SAND_LIFT, z0];
       const p01 = [x0, Math.min(Math.max(surfY(x0, z1, y01), -0.8), 4.6) + SAND_LIFT, z1];
@@ -3075,8 +3143,140 @@ export function buildBeachSand(scene, naturalData) {
   mesh.receiveShadow = true;
   mesh.name = 'malaga_beach_sand_mesh';
   group.add(mesh);
+  group.userData.sandSpots = sandSpots;
   scene.add(group);
   console.log(`Beach sand: ${osmBeaches} OSM polygons, ${bandCells} shoreline band cells (${verts.length / 3} verts)`);
+  return group;
+}
+
+/**
+ * Quay & harbour surfaces: OSM man_made=quay/pier/breakwater footprints rendered
+ * as paved aprons (the real Muelle Uno promenade is a wide paved quay, not a
+ * narrow street), pontoon fingers as floating dock strips and breakwaters as
+ * rock decks — draped on the rendered ground like the roads and sand.
+ */
+export function buildQuaySurfaces(scene, naturalData) {
+  const group = new THREE.Group();
+  group.name = 'malaga_quay_surfaces';
+  const groundY = makeGroundSampler(scene);
+  const UV_TILE = 1 / 6;
+
+  const apronCol = new THREE.Color(0.80, 0.78, 0.74); // light quay concrete
+  const dockCol = new THREE.Color(0.68, 0.68, 0.66);  // pontoon concrete
+  const rockCol = new THREE.Color(0.48, 0.47, 0.45);  // breakwater stone
+  const tmp = new THREE.Color();
+
+  const quayVerts = [], quayCols = [], quayUvs = [];
+  const stripVerts = [], stripCols = [];
+
+  const pushDeckVert = (x, z, lift, tint) => {
+    const g = groundY(x, z);
+    const base = g === null ? getTerrainElevation(x, z) : g;
+    const y = (Number.isFinite(base) ? base : -0.5) + lift;
+    quayVerts.push(x, y, z);
+    const j = 0.97 + 0.05 * Math.sin(x * 0.41 + z * 0.29);
+    tmp.copy(tint).multiplyScalar(j);
+    quayCols.push(tmp.r, tmp.g, tmp.b);
+    quayUvs.push(x * UV_TILE, z * UV_TILE);
+    return y;
+  };
+
+  let aprons = 0, fingers = 0;
+  for (const f of (naturalData.waterAndCoast || [])) {
+    const mm = (f.tags || {}).man_made;
+    if (mm !== 'quay' && mm !== 'pier' && mm !== 'breakwater' && mm !== 'groyne') continue;
+    if (!f.geometry || f.geometry.length < 2) continue;
+    const pts = projectRing(f.geometry);
+    const closed = pts.length > 3 && pts[0].distanceTo(pts[pts.length - 1]) < 0.5;
+    const tint = mm === 'breakwater' || mm === 'groyne' ? rockCol : mm === 'pier' ? dockCol : apronCol;
+
+    if (closed) {
+      // ---- paved apron: ring -> shape -> drape (same recipe as beach sand)
+      const shape = new THREE.Shape();
+      shape.moveTo(pts[0].x, -pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) shape.lineTo(pts[i].x, -pts[i].y);
+      shape.closePath();
+      let geo;
+      try { geo = new THREE.ShapeGeometry(shape); } catch (e) { continue; }
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      for (let t = 0; t + 2 < pos.count; t += 3) {
+        // flip any downward-facing triangle (ring winding is arbitrary)
+        const ax = pos.getX(t), ay = pos.getY(t), az = pos.getZ(t);
+        const bx = pos.getX(t + 1), by = pos.getY(t + 1), bz = pos.getZ(t + 1);
+        const cx = pos.getX(t + 2), cy = pos.getY(t + 2), cz = pos.getZ(t + 2);
+        const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+        if (ny < 0) { pos.setXYZ(t + 1, cx, cy, cz); pos.setXYZ(t + 2, bx, by, bz); }
+      }
+      for (let t = 0; t + 2 < pos.count; t += 3) {
+        let above = false;
+        for (let k = 0; k < 3; k++) {
+          const g = groundY(pos.getX(t + k), pos.getZ(t + k));
+          const e = g === null ? getTerrainElevation(pos.getX(t + k), pos.getZ(t + k)) : g;
+          if (Number.isFinite(e) && e > 0.05) above = true;
+        }
+        if (!above) continue; // fully submerged corner of the ring
+        for (let k = 0; k < 3; k++) pushDeckVert(pos.getX(t + k), pos.getZ(t + k), 0.10, tint);
+      }
+      geo.dispose();
+      aprons++;
+    } else {
+      // ---- floating pontoon / quay-edge finger: 4.5 m strip, water level
+      const w = mm === 'pier' ? 2.4 : 3.0; // half width
+      for (let s = 0; s + 1 < pts.length; s++) {
+        const a = pts[s], b = pts[s + 1];
+        const dx = b.x - a.x, dz = b.y - a.y;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.5) continue;
+        const nx = -dz / len * w, nz = dx / len * w;
+        const y = 0.42;
+        const v = (x, z) => { stripVerts.push(x, y, z); const j = 0.96 + 0.06 * Math.sin(x * 0.53 + z * 0.31); tmp.copy(tint).multiplyScalar(j); stripCols.push(tmp.r, tmp.g, tmp.b); };
+        // CCW-up triangles (L0,L1,R0) (R0,L1,R1)
+        v(a.x + nx, a.y + nz); v(b.x + nx, b.y + nz); v(a.x - nx, a.y - nz);
+        v(a.x - nx, a.y - nz); v(b.x + nx, b.y + nz); v(b.x - nx, b.y - nz);
+        fingers++;
+      }
+    }
+  }
+
+  const tex = createRoadTextureSets();
+  if (quayVerts.length) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(quayVerts, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(quayCols, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(quayUvs, 2));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      map: tex.paving.map,
+      normalMap: tex.paving.normalMap,
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      vertexColors: true,
+      roughness: 0.88,
+      polygonOffset: true,
+      polygonOffsetFactor: -1.4,
+      polygonOffsetUnits: -1.4
+    }));
+    mesh.receiveShadow = true;
+    mesh.name = 'malaga_quay_deck';
+    group.add(mesh);
+  }
+  if (stripVerts.length) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(stripVerts, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(stripCols, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    }));
+    mesh.name = 'malaga_pontoon_fingers';
+    group.add(mesh);
+  }
+  scene.add(group);
+  console.log(`Quay surfaces: ${aprons} aprons, ${fingers} finger segments`);
   return group;
 }
 
@@ -3126,6 +3326,11 @@ export function buildVegetation(scene, parksData, landmarksList) {
     }
   }
 
+  // Drop any tree that landed on water (fixed promenade arc dips into the bay)
+  const onLand = ([x, y]) => getTerrainElevation(x, y) > 0.3;
+  const palmsOnLand = palmPositions.filter(onLand);
+  const greensOnLand = greenPositions.filter(onLand);
+
   // Shared wind time uniform (updated in the render loop)
   const windTime = { value: 0 };
   function applyWind(mat) {
@@ -3158,11 +3363,11 @@ export function buildVegetation(scene, parksData, landmarksList) {
   applyWind(palmMat);
 
   let palmMesh = null;
-  if (palmGeo && palmPositions.length > 0) {
-    palmMesh = new THREE.InstancedMesh(palmGeo, palmMat, palmPositions.length);
+  if (palmGeo && palmsOnLand.length > 0) {
+    palmMesh = new THREE.InstancedMesh(palmGeo, palmMat, palmsOnLand.length);
     const dummy = new THREE.Object3D();
 
-    palmPositions.forEach(([x, y], idx) => {
+    palmsOnLand.forEach(([x, y], idx) => {
       const elev = getTerrainElevation(x, y);
       dummy.position.set(x, elev, y);
       dummy.rotation.y = Math.random() * Math.PI * 2;
@@ -3190,10 +3395,10 @@ export function buildVegetation(scene, parksData, landmarksList) {
   applyWind(greenMat);
 
   let greenMesh = null;
-  if (greenGeo && greenPositions.length > 0) {
-    greenMesh = new THREE.InstancedMesh(greenGeo, greenMat, greenPositions.length);
+  if (greenGeo && greensOnLand.length > 0) {
+    greenMesh = new THREE.InstancedMesh(greenGeo, greenMat, greensOnLand.length);
     const dummy = new THREE.Object3D();
-    greenPositions.forEach(([x, y], idx) => {
+    greensOnLand.forEach(([x, y], idx) => {
       const elev = getTerrainElevation(x, y);
       dummy.position.set(x, elev, y);
       dummy.rotation.y = Math.random() * Math.PI * 2;
@@ -3472,12 +3677,18 @@ export function buildWaterFeatures(scene, naturalData, roadsData = null) {
 
     // Rivers/streams are centerline ways — handled by buildGuadalmedina below
     // (closing them into Shape polygons makes ugly triangle fans).
-    const isWater = item.tags?.natural === 'water' ||
-                     item.tags?.natural === 'coastline';
-
-    if (!isWater) continue;
+    // Coastline ways are also open lines: closing them produces huge glassy
+    // sheets over the sea, which the Water plane already covers.
+    if (item.tags?.natural !== 'water') continue;
 
     const points2D = projectRing(item.geometry);
+
+    // Sea-level basins (harbor dársenas, lagoons at the shore) are redundant
+    // with the animated Water plane — only keep genuinely elevated inland
+    // water: fountains, ponds and lakes.
+    let eSum = 0;
+    for (const p of points2D) eSum += getTerrainElevation(p.x, p.y);
+    if (eSum / points2D.length < 1.0) continue;
     const shape = new THREE.Shape();
     // ShapeGeometry + rotateX(-PI/2) maps shape-y to world -z; negate y so the
     // water aligns with the rest of the city (z = north-positive).
@@ -5986,10 +6197,136 @@ function createContactBlobs(spots, name = 'malaga_contact_blobs') {
 }
 
 /**
+ * Motor yacht geometry: lofted hull (pointed bow, V-sections, rising sheer),
+ * navy antifouling below the waterline, pale deck, stepped superstructure with
+ * glass bands, flybridge, radar mast + antennas and a stern swim platform.
+ * Sized via opts so both bay yachts and Muelle Uno superyachts share the code.
+ */
+function createMotorYachtGeometry({ length = 16, beam = 4.8, decks = 2 } = {}) {
+  const L = length, B = beam / 2, HS = length / 16;
+  const cHull = new THREE.Color().setRGB(0.96, 0.96, 0.94, THREE.SRGBColorSpace);
+  const cNavy = new THREE.Color().setRGB(0.09, 0.13, 0.20, THREE.SRGBColorSpace);
+  const cDeck = new THREE.Color().setRGB(0.88, 0.86, 0.80, THREE.SRGBColorSpace);
+  const cGlass = new THREE.Color().setRGB(0.07, 0.10, 0.13, THREE.SRGBColorSpace);
+  const cMetal = new THREE.Color().setRGB(0.62, 0.65, 0.68, THREE.SRGBColorSpace);
+
+  // hull stations stern -> bow: [xFrac, topW, botW, keelY, deckY]
+  const stations = [
+    [-0.500, 0.86, 0.60, -0.55, 1.30],
+    [-0.380, 0.97, 0.70, -0.75, 1.40],
+    [-0.180, 1.00, 0.68, -0.85, 1.48],
+    [ 0.050, 1.00, 0.60, -0.85, 1.55],
+    [ 0.240, 0.88, 0.48, -0.62, 1.62],
+    [ 0.400, 0.64, 0.28, -0.28, 1.70],
+    [ 0.475, 0.30, 0.08,  0.30, 1.55],
+    [ 0.500, 0.03, 0.00,  0.70, 1.40]
+  ];
+  const RING = 7; // keel, chineS, topsideS, sheerS, sheerP, topsideP, chineP
+  const ringPt = (st, m) => {
+    const x = st[0] * L, wt = st[1] * B, wb = st[2] * B, k = st[3] * HS, d = st[4] * HS;
+    switch (m) {
+      case 0: return [x, k, 0];
+      case 1: return [x, k + 0.35 * HS, wb];
+      case 2: return [x, d - 0.42 * HS, wt];
+      case 3: return [x, d, wt];
+      case 4: return [x, d, -wt];
+      case 5: return [x, d - 0.42 * HS, -wt];
+      default: return [x, k + 0.35 * HS, -wb];
+    }
+  };
+  const vertColor = (m, y) =>
+    (m === 3 || m === 4) ? cDeck : (m === 2 || m === 5) ? cHull : (y < 0.15 ? cNavy : cHull);
+
+  const verts = [], cols = [];
+  const push = (p, m) => {
+    verts.push(p[0], p[1], p[2]);
+    const c = vertColor(m, p[1]);
+    cols.push(c.r, c.g, c.b);
+  };
+  for (let s = 0; s + 1 < stations.length; s++) {
+    for (let m = 0; m < RING; m++) {
+      const m2 = (m + 1) % RING;
+      const a0 = ringPt(stations[s], m), a1 = ringPt(stations[s], m2);
+      const b0 = ringPt(stations[s + 1], m), b1 = ringPt(stations[s + 1], m2);
+      // outward-facing quads (verified: +z on starboard, +y on deck)
+      push(a0, m); push(b0, m); push(b1, m2);
+      push(a0, m); push(b1, m2); push(a1, m2);
+    }
+  }
+  // transom cap (stern fan, normal -x)
+  const st0 = stations[0];
+  const cx = st0[0] * L + 0.05, cy = (st0[3] + st0[4]) * 0.5 * HS;
+  for (let m = 0; m < RING; m++) {
+    const m2 = (m + 1) % RING;
+    const p1 = ringPt(st0, m2), p0 = ringPt(st0, m);
+    const pC = [cx, cy, 0];
+    push(pC, 0); push(p1, m2); push(p0, m);
+  }
+
+  const geos = [];
+  const hullGeo = new THREE.BufferGeometry();
+  hullGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  hullGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  hullGeo.computeVertexNormals();
+  geos.push(toNonIndexedSafe(hullGeo));
+
+  const box = (w, h, d, x, y, z, color) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(x, y, z);
+    g.deleteAttribute('uv');
+    paintGeometry(g, color);
+    geos.push(toNonIndexedSafe(g));
+  };
+  const cyl = (r0, r1, h, x, y, z, color) => {
+    const g = new THREE.CylinderGeometry(r0, r1, h, 6);
+    g.translate(x, y, z);
+    g.deleteAttribute('uv');
+    paintGeometry(g, color);
+    geos.push(toNonIndexedSafe(g));
+  };
+
+  const deckY = 1.52 * HS;
+  // swim platform + transom door
+  box(0.07 * L, 0.14 * HS, B * 1.5, -0.525 * L, 0.45 * HS, 0, cDeck);
+  // main deckhouse + wraparound window band + sloped windshield
+  box(0.46 * L, 1.05 * HS, 2 * B * 0.78, -0.10 * L, deckY + 0.52 * HS, 0, cHull);
+  box(0.47 * L, 0.30 * HS, 2 * B * 0.79, -0.10 * L, deckY + 0.80 * HS, 0, cGlass);
+  const ws = new THREE.BoxGeometry(0.10 * L, 0.62 * HS, 2 * B * 0.72);
+  ws.rotateZ(-0.5);
+  ws.translate(0.135 * L, deckY + 0.55 * HS, 0);
+  ws.deleteAttribute('uv');
+  paintGeometry(ws, cGlass);
+  geos.push(toNonIndexedSafe(ws));
+  if (decks >= 2) {
+    // flybridge + windscreen + helm console
+    const fy = deckY + 1.05 * HS;
+    box(0.28 * L, 0.85 * HS, 2 * B * 0.60, -0.11 * L, fy + 0.42 * HS, 0, cHull);
+    box(0.29 * L, 0.24 * HS, 2 * B * 0.61, -0.11 * L, fy + 0.66 * HS, 0, cGlass);
+    box(0.30 * L, 0.10 * HS, 2 * B * 0.62, -0.11 * L, fy + 0.87 * HS, 0, cHull);
+  }
+  if (decks >= 3) {
+    const ty = deckY + 1.90 * HS;
+    box(0.17 * L, 0.72 * HS, 2 * B * 0.44, -0.12 * L, ty + 0.36 * HS, 0, cHull);
+    box(0.18 * L, 0.20 * HS, 2 * B * 0.45, -0.12 * L, ty + 0.52 * HS, 0, cGlass);
+    box(0.19 * L, 0.09 * HS, 2 * B * 0.46, -0.12 * L, ty + 0.74 * HS, 0, cHull);
+  }
+  // radar mast + antenna whips + radar bar
+  const mastTop = deckY + (decks >= 3 ? 2.6 : decks === 2 ? 1.9 : 1.4) * HS;
+  cyl(0.05 * HS, 0.08 * HS, 1.3 * HS, -0.13 * L, mastTop - 0.65 * HS + 0.65 * HS, 0, cMetal);
+  box(0.16 * L, 0.10 * HS, 1.0 * HS, -0.13 * L, mastTop + 0.05 * HS, 0, cMetal); // radar bar
+  cyl(0.015 * HS, 0.02 * HS, 1.5 * HS, -0.16 * L, mastTop + 0.7 * HS, 0.35 * HS, cMetal);
+  cyl(0.015 * HS, 0.02 * HS, 1.5 * HS, -0.16 * L, mastTop + 0.7 * HS, -0.35 * HS, cMetal);
+  // bow anchor roller
+  box(0.05 * L, 0.10 * HS, 0.10 * HS, 0.50 * L, 1.45 * HS, 0, cMetal);
+
+  return mergeGeometries(geos, false);
+}
+
+/**
  * Harbor & beach life: sailboats, yachts, a cruise ship, port cranes with
  * containers, beach parasols and an animated shoreline foam ribbon.
  */
-export function buildHarborLife(scene, landmarksList) {
+export function buildHarborLife(scene, landmarksList, sandSpots = null) {
   const group = new THREE.Group();
   group.name = 'malaga_harbor_life';
   let seed = 24680;
@@ -6042,16 +6379,7 @@ export function buildHarborLife(scene, landmarksList) {
   }
 
   function createYachtGeometry() {
-    const geos = [];
-    geos.push(box(11, 1.3, 3.2, 0, 0.6, 0, white));
-    geos.push(box(11.1, 0.22, 3.24, 0, 0.95, 0, navy));
-    geos.push(box(5.2, 1.1, 2.5, -0.6, 1.8, 0, white));
-    geos.push(box(5.3, 0.35, 2.56, -0.6, 2.0, 0, dark));
-    geos.push(box(2.6, 0.7, 1.8, -0.3, 2.7, 0, white));
-    const mast = new THREE.CylinderGeometry(0.05, 0.06, 2.6, 5);
-    mast.translate(1.2, 3.4, 0);
-    geos.push(painted(mast, grey));
-    return mergeGeometries(geos, false);
+    return createMotorYachtGeometry({ length: 16, beam: 4.8, decks: 2 });
   }
 
   function createCruiseShipGeometry() {
@@ -6224,56 +6552,17 @@ export function buildHarborLife(scene, landmarksList) {
   const parasolMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
   const parasolSpots = [];
   {
-    // Marching-squares contour of the waterline inside the beach area, then
-    // place parasols on the inland side in three loose rows.
-    const level = 0.26;
-    const step = 25;
-    const bx0 = 700, bx1 = 1450, bz0 = 420, bz1 = 1400;
-    const cols = Math.floor((bx1 - bx0) / step) + 1;
-    const rows = Math.floor((bz1 - bz0) / step) + 1;
-    const h = new Float32Array(cols * rows);
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < cols; i++) h[j * cols + i] = getTerrainElevation(bx0 + i * step, bz0 + j * step);
-    }
-    const interp = (x1, z1, h1, x2, z2, h2) => {
-      const t = (level - h1) / (h2 - h1);
-      return [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t];
-    };
-    const contourPts = [];
-    for (let j = 0; j < rows - 1; j++) {
-      for (let i = 0; i < cols - 1; i++) {
-        const x0 = bx0 + i * step, z0 = bz0 + j * step;
-        const x1 = x0 + step, z1 = z0 + step;
-        const h00 = h[j * cols + i], h10 = h[j * cols + i + 1];
-        const h01 = h[(j + 1) * cols + i], h11 = h[(j + 1) * cols + i + 1];
-        const pts = [];
-        if ((h00 < level) !== (h10 < level)) pts.push(interp(x0, z0, h00, x1, z0, h10));
-        if ((h01 < level) !== (h11 < level)) pts.push(interp(x0, z1, h01, x1, z1, h11));
-        if ((h00 < level) !== (h01 < level)) pts.push(interp(x0, z0, h00, x0, z1, h01));
-        if ((h10 < level) !== (h11 < level)) pts.push(interp(x1, z0, h10, x1, z1, h11));
-        for (const p of pts) contourPts.push(p);
-      }
-    }
-    // Keep contour points along the Malagueta beach (east of the port, south of center)
-    const beachPts = contourPts.filter(([x, z]) => x > 780 && x < 1420 && z > 470 && z < 1320);
-    let lastPlaced = null;
-    for (const [cx, cz] of beachPts) {
-      // inland direction = uphill gradient
-      const gx = getTerrainElevation(cx + 25, cz) - getTerrainElevation(cx - 25, cz);
-      const gz = getTerrainElevation(cx, cz + 25) - getTerrainElevation(cx, cz - 25);
-      const gl = Math.hypot(gx, gz) || 1;
-      const ux = gx / gl, uz = gz / gl;
-      for (const d of [14, 24, 34]) {
-        const px = cx + ux * d + (rand() - 0.5) * 6;
-        const pz = cz + uz * d + (rand() - 0.5) * 6;
-        const e = getTerrainElevation(px, pz);
-        if (e < 0.15 || e > 4.5) continue;
-        if (waterAt(px, pz)) continue;
-        if (parasolSpots.some(s => Math.hypot(s.x - px, s.z - pz) < 7)) continue;
-        parasolSpots.push({ x: px, z: pz, e });
-      }
-      lastPlaced = [cx, cz];
-      if (parasolSpots.length >= 130) break;
+    // Scatter parasols onto the real sand cells recorded by buildBeachSand —
+    // restricted to La Malagueta (east of the marina basin, x>1050).
+    for (const [sx, sz] of (sandSpots || [])) {
+      if (sx < 1050 || sx > 1900 || sz < 380 || sz > 1500) continue;
+      if (rand() < 0.3) continue; // thin out the 6 m grid
+      const px = sx + (rand() - 0.5) * 4, pz = sz + (rand() - 0.5) * 4;
+      const e = getTerrainElevation(px, pz);
+      if (e < 0.25 || e > 4.5 || waterAt(px, pz)) continue;
+      if (parasolSpots.some(s => Math.hypot(s.x - px, s.z - pz) < 5.2)) continue;
+      parasolSpots.push({ x: px, z: pz, e });
+      if (parasolSpots.length >= 150) break;
     }
   }
   if (parasolSpots.length > 0) {
@@ -6582,18 +6871,18 @@ export function buildWaterfrontPromenade(scene) {
   // Cafe parasols along the Muelle Uno walk (reuse beach parasol geometry)
   const parasolGeo = createParasolGeometry();
   const parasolSpots = [];
-  for (let c = 0; c < 9; c++) {
-    const t = 0.06 + c * 0.105;
+  for (let c = 0; c < 7; c++) {
+    const t = 0.08 + c * 0.14;
     const p = muelleCurve.getPointAt(Math.min(t, 0.98));
     const tan = muelleCurve.getTangentAt(Math.min(t, 0.98));
     const lx = -tan.z, lz = tan.x;
-    for (let k = 0; k < 4; k++) {
-      const ox = 9 + rand() * 9;
-      const px = p.x + lx * ox + tan.x * (rand() - 0.5) * 16;
-      const pz = p.z + lz * ox + tan.z * (rand() - 0.5) * 16;
+    for (let k = 0; k < 3; k++) {
+      const ox = 16 + rand() * 9; // hug the shop-front awning line, not the water
+      const px = p.x + lx * ox + tan.x * (rand() - 0.5) * 14;
+      const pz = p.z + lz * ox + tan.z * (rand() - 0.5) * 14;
       const e = elevWF(px, pz);
-      if (e < -0.5 || e > 4) continue;
-      parasolSpots.push([px, pz, Math.max(e, 1.3)]);
+      if (e < 0.35 || e > 4) continue; // must stand on the quay apron
+      parasolSpots.push([px, pz, Math.max(e, 0.9)]);
     }
   }
   if (parasolGeo && parasolSpots.length > 0) {
@@ -6656,27 +6945,18 @@ export function buildWaterfrontPromenade(scene) {
   }
 
   // Moored yachts bow/stern-to along the Muelle Uno edge + a few by the Palmeral
-  const yachtGeo = (() => {
-    const y = [];
-    const hull = new THREE.BoxGeometry(9.5, 1.2, 3.0);
-    hull.translate(0, 0.7, 0);
-    const cabin = new THREE.BoxGeometry(4.6, 1.0, 2.3);
-    cabin.translate(-0.6, 1.8, 0);
-    const mast = new THREE.CylinderGeometry(0.05, 0.07, 9.5, 5);
-    mast.translate(1.2, 6.2, 0);
-    for (const g of [hull, cabin, mast]) {
-      g.deleteAttribute('uv');
-      paintGeometry(g, whiteCol);
-      y.push(toNonIndexedSafe(g));
-    }
-    return mergeGeometries(y, false);
-  })();
+  const yachtGeo = createMotorYachtGeometry({ length: 20, beam: 5.4, decks: 2 });
+  const superyachtGeo = createMotorYachtGeometry({ length: 34, beam: 7.4, decks: 3 });
+  const yachtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.18 });
   const yachtSpots = [];
+  const superSpots = [];
   for (let s = 18; s < muelleLen - 25; s += 30) {
     const p = muelleCurve.getPointAt(s / muelleLen);
     const tan = muelleCurve.getTangentAt(s / muelleLen);
     const sx = tan.z, sz = -tan.x;
-    yachtSpots.push([p.x + sx * 11, p.z + sz * 11, Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.15]);
+    const spot = [p.x + sx * 13, p.z + sz * 13, Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.15];
+    // every third berth gets a superyacht — Muelle Uno's megayacht line-up
+    if (yachtSpots.length % 3 === 2) superSpots.push(spot); else yachtSpots.push(spot);
   }
   for (let s = 40; s < pergLen - 60; s += 42) {
     const p = pergCurve.getPointAt(s / pergLen);
@@ -6687,18 +6967,32 @@ export function buildWaterfrontPromenade(scene) {
     yachtSpots.push([px, pz, Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.2]);
   }
   if (yachtSpots.length > 0) {
-    const yachtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1 });
     const yachts = new THREE.InstancedMesh(yachtGeo, yachtMat, yachtSpots.length);
     yachtSpots.forEach(([px, pz, yaw], i) => {
       dummy.position.set(px, 0.15, pz);
       dummy.rotation.set(0, yaw, 0);
-      const sc = 0.85 + rand() * 0.5;
+      const sc = 0.85 + rand() * 0.4;
       dummy.scale.set(sc, sc, sc);
       dummy.updateMatrix();
       yachts.setMatrixAt(i, dummy.matrix);
     });
+    yachts.castShadow = true;
     yachts.name = 'malaga_moored_yachts';
     group.add(yachts);
+  }
+  if (superSpots.length > 0) {
+    const supers = new THREE.InstancedMesh(superyachtGeo, yachtMat, superSpots.length);
+    superSpots.forEach(([px, pz, yaw], i) => {
+      dummy.position.set(px, 0.12, pz);
+      dummy.rotation.set(0, yaw, 0);
+      const sc = 0.9 + rand() * 0.35;
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      supers.setMatrixAt(i, dummy.matrix);
+    });
+    supers.castShadow = true;
+    supers.name = 'malaga_superyachts';
+    group.add(supers);
   }
 
   group.scale.z = -1; // undo the old z-mirror so the promenade lands correctly
