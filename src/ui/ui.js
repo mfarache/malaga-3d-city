@@ -628,6 +628,10 @@ export class MalagaUI {
               <span>Monumentos e Iconos</span>
             </label>
             <label class="layer-item">
+              <input type="checkbox" id="toggle-people" checked />
+              <span>Personas en la calle</span>
+            </label>
+            <label class="layer-item">
               <input type="checkbox" id="toggle-hospitals" checked />
               <span>Hospitales y Salud</span>
             </label>
@@ -827,7 +831,7 @@ export class MalagaUI {
       if (this.callbacks.onToggleLayer) this.callbacks.onToggleLayer('landmarks', e.target.checked);
     });
 
-    for (const name of ['hospitals', 'metro', 'taxi', 'bus']) {
+    for (const name of ['hospitals', 'metro', 'taxi', 'bus', 'people']) {
       const el = this.container.querySelector(`#toggle-${name}`);
       if (el) el.addEventListener('change', (e) => {
         if (this.callbacks.onToggleLayer) this.callbacks.onToggleLayer(name, e.target.checked);

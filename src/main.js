@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildBirds, buildServiceLayers } from './core/scene_setup.js';
+import { buildPedestrians } from './core/pedestrians.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
 import { createGull } from './core/gull.js';
@@ -219,6 +220,9 @@ async function init() {
 
   // 8c. Services & transport layers (hospitals, metro, taxi ranks, bus stops)
   const serviceLayers = buildServiceLayers(scene, servicesData);
+
+  // 8d. Animated pedestrians (rigged GLB people on footpaths, stops & beach)
+  const pedestrians = buildPedestrians(scene, roadsData, servicesData, poisData);
 
   // 9. Initialize Interactive UI
   setProgress(98, 'Activando interfaz de usuario y controles de vuelo...');
@@ -695,6 +699,8 @@ async function init() {
         updateBuildingLod();
       } else if (layerName === 'landmarks') {
         landmarksGroup.visible = visible;
+      } else if (layerName === 'people') {
+        pedestrians.setVisible(visible);
       } else if (layerName === 'hospitals' || layerName === 'metro' || layerName === 'taxi' || layerName === 'bus') {
         if (serviceLayers[layerName]) serviceLayers[layerName].visible = visible;
       }
@@ -1047,7 +1053,7 @@ async function init() {
   });
 
   // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState };
+  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState };
 
   // Hide loading overlay
   setProgress(100, '¡Málaga 3D listo!');
@@ -1167,6 +1173,7 @@ async function init() {
 
     // 3f. Living city: traffic, birds, shoreline foam, drifting clouds
     if (traffic) traffic.update(delta);
+    if (pedestrians) pedestrians.update(delta, camera, controls.target);
     if (birds) birds.update(elapsed);
     if (harborLife.foamMat?.map) harborLife.foamMat.map.offset.x -= delta * 0.035;
     if (sky?.material?.uniforms?.time) sky.material.uniforms.time.value += delta * 30;

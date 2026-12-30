@@ -680,6 +680,41 @@ before moving on. Commit after each milestone (one commit per phase works well).
   `controls.target` at `max(terrainElev + 45, target.y + 25)` with
   the camera's yaw — never at the camera position itself.
 
+**Crowd / pedestrians (src/core/pedestrians.js):**
+
+- vinish.dev `h1-base-bodies` pack: 6 bodies on the **same 65-bone skeleton**
+  as the Animation Library → clip packs retarget onto any body **by bone
+  name** — no SkeletonUtils.retarget needed, just mixer.clipAction(clip).
+  Body GLBs at `characters.vinish.dev/h1-base-bodies/<name>.glb`; clip packs
+  at `characters.vinish.dev/vd-humanoid/a<N>-<group>.glb` (each pack = the
+  mannequin mesh + ~14 clips; download links live only in the page HTML,
+  not vinish-models.pages.dev).
+- **Strip clip packs**: dispose meshes/materials/textures/skins with
+  @gltf-transform/core + `prune()` (keep nodes + animations) → 2.4 MB →
+  ~0.55 MB per pack. Animations must keep their target nodes — can't strip
+  to zero nodes.
+- **Simplify bodies**: `gltf-transform simplify --ratio 0.2 --error 0.001`
+  works on skinned meshes (95k → ~20k tris, ~1.2 MB) — essential before
+  cloning a crowd.
+- **Clone rigs** with `SkeletonUtils.clone` (three/examples/jsm/utils/
+  SkeletonUtils.js) — plain .clone() breaks skinned meshes. Feet-at-origin
+  normalization via Box3 once per clone.
+- Movers reuse the traffic arc-length lane pattern on
+  footway/pedestrian/living_street/path/residential roads (side offset
+  ±2.2 m on residential = sidewalks; ±0.6 m jitter on paths). Reverse dir
+  at lane ends. Yaw = atan2(tx*dir, tz*dir) (bodies face +Z), smoothed.
+- Vignettes: idlers at busStops/metroEntrances (Phone Idle, Arms
+  Crossed...), conversation pairs 1.5 m apart on pedestrian lanes, beach
+  sitters/sunbathers (Sitting On Ground, Sleeping) found by scanning for
+  elev 0.3–3.0 with a water cell 35 m away; yaw = direction of that cell.
+  Dog walkers = collie clone offset +1.1 m beside a walker at same speed.
+- **Bound all spawned people to the modeled city** (±2500) — OSM stops and
+  lanes exist beyond the build and leave people standing on bare terrain.
+- Distance cull per person at ~340 m (obj.visible + skip mixer.update);
+  ~10-20 skinned meshes visible worst-case ≈ 400k tris — fine at 60 FPS.
+- `frustumCulled=false`, `castShadow=false` (frozen shadow map can't track
+  movers anyway) + a cheap dark circle blob under each person.
+
 - **Do:** for every building also emit a cheap bbox box (walls tint sides,
   roof colour top, 30 verts) merged per tile → ~349k verts vs ~2M detail.
   Switch detail ↔ LOD1 at 1250/1450 m (hysteresis) per tile; hide street
