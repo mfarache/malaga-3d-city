@@ -1,0 +1,25 @@
+# Third-party 3D models
+
+- `flying_seagull.glb` — "Flying Seagull" by The lighthouse keeper / geminga.
+  License: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+  Source: https://github.com/bob6664569/open-water (site/assets/animals/flying_seagull.glb)
+- `border-collie.glb` — "Border Collie" by vinish.dev
+  (https://vinish.dev/free-3d-models/dogs). License: CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Clips: Idle, Walk, Trot,
+  Run, Sit, Bark. Real-meter scale, +Y up, facing +Z.
+- `humans/man-*.glb`, `humans/woman-*.glb` — "Rigged Characters: Base
+  Bodies" pack by vinish.dev (https://vinish.dev/free-3d-models/base-bodies).
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  Shared 65-bone humanoid skeleton; meshes decimated to ~20% with
+  gltf-transform simplify. Built-in clips: Idle, Walk, Run, Wave.
+- `humans/clips-locomotion.glb`, `humans/clips-idles.glb`,
+  `humans/clips-sitting.glb` — animation-only GLBs (nodes + clips, mesh
+  stripped) from the vinish.dev Animation Library
+  (https://vinish.dev/free-3d-models/animation-library). License: CC BY 4.0.
+  Retarget onto any body by bone name (Hips, Spine, ...).
+
+- `vehicles/sedan.glb`, `vehicles/hatchback.glb`, `vehicles/taxi.glb`,
+  `vehicles/suv.glb` — car models via poly.pizza. License: CC0 / Public Domain.
+- `vehicles/van.glb`, `vehicles/bus.glb` — "Van" and "Bus" by Poly by Google
+  via poly.pizza. License: CC-BY (credit: Google Poly archive).
+  All simplified with gltf-transform for real-time use.
