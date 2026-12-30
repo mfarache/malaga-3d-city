@@ -2482,7 +2482,10 @@ export function buildVegetation(scene, parksData, landmarksList) {
     vertexColors: true,
     roughness: 0.88,
     metalness: 0.0,
-    envMapIntensity: 0.5
+    envMapIntensity: 0.5,
+    map: getLeafClusterTexture(),
+    alphaTest: 0.42,
+    side: THREE.DoubleSide
   });
   applyWind(greenMat);
 
@@ -2500,6 +2503,11 @@ export function buildVegetation(scene, parksData, landmarksList) {
       greenMesh.setMatrixAt(idx, dummy.matrix);
     });
     greenMesh.castShadow = true;
+    greenMesh.customDepthMaterial = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: getLeafClusterTexture(),
+      alphaTest: 0.42
+    });
     greenMesh.name = 'malaga_green_trees';
     scene.add(greenMesh);
   }
@@ -2519,43 +2527,142 @@ function paintGeometry(geo, color) {
   return geo;
 }
 
+// Shared alpha texture for card foliage: a white leaf-cluster alpha shape so
+// card quads read as foliage. The 20x20 px bottom-left corner is kept opaque
+// white — non-card parts (trunks, fruit) get uv (0.05,0.05) mapped there.
+let _leafTex = null;
+function getLeafClusterTexture() {
+  if (_leafTex) return _leafTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  // opaque corner for non-foliage parts (uv 0.05,0.05 lands here)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 108, 20, 20);
+  // leaf cluster: irregular white blobs with soft alpha edges
+  let s = 12345;
+  const lr = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0; i < 26; i++) {
+    const a = lr() * Math.PI * 2;
+    const r = lr() * 34;
+    const x = 64 + Math.cos(a) * r;
+    const y = 58 + Math.sin(a) * r * 0.9;
+    const rad = 9 + lr() * 15;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    const alpha = 0.55 + lr() * 0.45;
+    g.addColorStop(0, `rgba(255,255,255,${alpha})`);
+    g.addColorStop(0.7, `rgba(255,255,255,${alpha * 0.7})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  _leafTex = new THREE.CanvasTexture(c);
+  _leafTex.colorSpace = THREE.SRGBColorSpace;
+  return _leafTex;
+}
+
+// uv rect inside the leaf-cluster region of the texture
+const LEAF_UV = { u0: 0.16, u1: 0.84, v0: 0.08, v1: 0.92 };
+
+/**
+ * Card foliage: `n` alpha-tested quads scattered on an ellipsoid shell.
+ * Normals point outward from the canopy centre (volumetric lighting);
+ * vertex colours carry per-card jitter + darker interior/underside AO.
+ */
+function leafCards(cx, cy, cz, rx, ry, rz, n, colA, colB, seed) {
+  let s = seed;
+  const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const positions = [], normals = [], colors = [], uvs = [], indices = [];
+  const tmp = new THREE.Vector3(), nrm = new THREE.Vector3(), a1 = new THREE.Vector3(), a2 = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n; i++) {
+    // random direction; bias slightly to the outer shell (r .72-1.0)
+    const th = rand() * Math.PI * 2, ph = Math.acos(2 * rand() - 1);
+    const dir = tmp.set(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+    const sh = 0.72 + rand() * 0.3;
+    const px = cx + dir.x * rx * sh, py = cy + dir.y * ry * sh, pz = cz + dir.z * rz * sh;
+    nrm.copy(dir).normalize();
+    a1.crossVectors(nrm, Math.abs(nrm.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : UP).normalize();
+    a2.crossVectors(nrm, a1).normalize();
+    const half = (0.55 + rand() * 0.5) * Math.max(rx, rz) * 0.45;
+    const rot = rand() * Math.PI * 2;
+    a1.applyAxisAngle(nrm, rot);
+    a2.applyAxisAngle(nrm, rot);
+    const base = positions.length / 3;
+    for (const [u, v, sx, sy] of [[0, 0, -1, -1], [1, 0, 1, -1], [1, 1, 1, 1], [0, 1, -1, 1]]) {
+      positions.push(px + (a1.x * sx + a2.x * sy) * half, py + (a1.y * sx + a2.y * sy) * half, pz + (a1.z * sx + a2.z * sy) * half);
+      normals.push(nrm.x, nrm.y, nrm.z);
+      uvs.push(LEAF_UV.u0 + u * (LEAF_UV.u1 - LEAF_UV.u0), LEAF_UV.v0 + v * (LEAF_UV.v1 - LEAF_UV.v0));
+      // colour: lerp A→B per card, darker on the underside/interior
+      const t = rand();
+      const ao = 0.62 + 0.38 * Math.max(0, dir.y * 0.7 + sh * 0.4);
+      colors.push(
+        (colA.r + (colB.r - colA.r) * t) * ao,
+        (colA.g + (colB.g - colA.g) * t) * ao,
+        (colA.b + (colB.b - colA.b) * t) * ao
+      );
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(indices);
+  return g.toNonIndexed();
+}
+
+// Non-card parts get uv pinned to the opaque corner of the leaf texture.
+function pinUV(geo) {
+  const uv = geo.attributes.uv;
+  if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.05, 0.05);
+  return geo;
+}
+
 function createPalmTreeGeometry() {
   const geos = [];
   const trunkColor = new THREE.Color().setRGB(0.46, 0.34, 0.21, THREE.SRGBColorSpace);
   const frondA = new THREE.Color().setRGB(0.17, 0.43, 0.18, THREE.SRGBColorSpace);
   const frondB = new THREE.Color().setRGB(0.24, 0.52, 0.22, THREE.SRGBColorSpace);
+  const deadCol = new THREE.Color().setRGB(0.42, 0.3, 0.16, THREE.SRGBColorSpace);
 
-  // Tapered trunk
-  const trunk = new THREE.CylinderGeometry(0.2, 0.42, 8.0, 7, 3);
-  trunk.translate(0, 4.0, 0);
-  trunk.deleteAttribute('uv');
-  paintGeometry(trunk, trunkColor);
-  geos.push(toNonIndexedSafe(trunk));
+  // Curved trunk: 4 stacked tapered segments with a gentle lean
+  const lean = 0.16;
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.CylinderGeometry(0.16 + i * 0.045, 0.20 + i * 0.055, 2.15, 7, 1);
+    seg.translate(lean * i * i * 0.5, 1.05 + i * 2.05, 0);
+    pinUV(seg);
+    paintGeometry(seg, trunkColor);
+    geos.push(toNonIndexedSafe(seg));
+  }
+  const topX = lean * 3 * 3 * 0.5, topY = 8.35;
 
   // Frond: a drooping, V-folded strip built from quads along +x
-  function makeFrond() {
+  function makeFrond(len, droop, colA, colB) {
     const positions = [];
     const colors = [];
-    const segs = 4;
-    const len = 3.5;
-    const droop = 2.0;
+    const segs = 6;
     const pts = [];
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       pts.push({
         x: 0.25 + t * len,
-        y: 8.0 + Math.sin(t * Math.PI * 0.5) * 0.55 - t * t * droop,
-        w: 0.44 * (1 - t * 0.82)
+        y: topY + Math.sin(t * Math.PI * 0.5) * 0.6 - t * t * droop,
+        w: 0.42 * (1 - t * 0.78)
       });
     }
     for (let i = 0; i < segs; i++) {
       const a = pts[i], b = pts[i + 1];
-      const c = i % 2 === 0 ? frondA : frondB;
+      const c = i % 2 === 0 ? colA : colB;
       const quad = [
-        [a.x, a.y, -a.w], [a.x, a.y + 0.07, 0], [b.x, b.y, -b.w],
-        [a.x, a.y + 0.07, 0], [b.x, b.y + 0.05, 0], [b.x, b.y, -b.w],
-        [a.x, a.y, a.w], [b.x, b.y, b.w], [a.x, a.y + 0.07, 0],
-        [a.x, a.y + 0.07, 0], [b.x, b.y, b.w], [b.x, b.y + 0.05, 0]
+        [a.x, a.y, -a.w], [a.x, a.y + 0.06, 0], [b.x, b.y, -b.w],
+        [a.x, a.y + 0.06, 0], [b.x, b.y + 0.04, 0], [b.x, b.y, -b.w],
+        [a.x, a.y, a.w], [b.x, b.y, b.w], [a.x, a.y + 0.06, 0],
+        [a.x, a.y + 0.06, 0], [b.x, b.y, b.w], [b.x, b.y + 0.04, 0]
       ];
       for (const p of quad) {
         positions.push(p[0], p[1], p[2]);
@@ -2565,17 +2672,44 @@ function createPalmTreeGeometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    const uv = new Float32Array((positions.length / 3) * 2).fill(0.05);
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
     return g;
   }
 
-  const frondBase = makeFrond();
-  const FRONDS = 11;
-  for (let i = 0; i < FRONDS; i++) {
-    const f = frondBase.clone();
-    f.rotateY((i / FRONDS) * Math.PI * 2 + (i % 2) * 0.18);
-    f.rotateZ(0.22 * Math.sin(i * 2.1));
+  // Live fronds: two tiers — 8 upright + 6 drooping
+  const crown = makeFrond(3.6, 1.9, frondA, frondB);
+  for (let i = 0; i < 8; i++) {
+    const f = crown.clone();
+    f.rotateY((i / 8) * Math.PI * 2 + (i % 2) * 0.15);
+    f.rotateZ(0.30 + 0.10 * Math.sin(i * 2.1));
+    f.translate(topX, 0, 0);
     geos.push(f);
+  }
+  const skirt = makeFrond(3.1, 2.9, frondB, frondA);
+  for (let i = 0; i < 6; i++) {
+    const f = skirt.clone();
+    f.rotateY((i / 6) * Math.PI * 2 + 0.35);
+    f.translate(topX, 0, 0);
+    geos.push(f);
+  }
+  // Dead frond skirt hanging straight down under the crown
+  const dead = makeFrond(1.9, 4.6, deadCol, deadCol);
+  for (let i = 0; i < 5; i++) {
+    const f = dead.clone();
+    f.rotateY((i / 5) * Math.PI * 2 + 0.7);
+    f.translate(topX, 0, 0);
+    geos.push(f);
+  }
+  // Date clusters under the crown
+  const dateCol = new THREE.Color().setRGB(0.75, 0.45, 0.12, THREE.SRGBColorSpace);
+  for (const [dx, dz] of [[0.5, 0.3], [-0.4, 0.45], [0.1, -0.5]]) {
+    const d = new THREE.IcosahedronGeometry(0.28, 0);
+    d.translate(topX + dx, topY - 0.5, dz);
+    pinUV(d);
+    paintGeometry(d, dateCol);
+    geos.push(toNonIndexedSafe(d));
   }
 
   return mergeGeometries(geos, false);
@@ -3715,7 +3849,15 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
       vertexColors: true,
       roughness: 0.9,
       metalness: 0.0,
-      envMapIntensity: 0.5
+      envMapIntensity: 0.5,
+      map: getLeafClusterTexture(),
+      alphaTest: 0.42,
+      side: THREE.DoubleSide
+    });
+    const treeDepthMat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: getLeafClusterTexture(),
+      alphaTest: 0.42
     });
     if (windTime) {
       treeMat.onBeforeCompile = (shader) => {
@@ -3764,6 +3906,7 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
         blobSpots.push({ x: s.x, y: s.y + 0.30, z: s.z, sx: 3.6 * sc, sz: 3.6 * sc });
       });
       mesh.castShadow = true;
+      mesh.customDepthMaterial = treeDepthMat;
       mesh.name = `malaga_street_trees_${sp}`;
       streetTrees.add(mesh);
     }
@@ -4290,43 +4433,82 @@ function createTreePart(geo, color, x, y, z, sx = 1, sy = 1, sz = 1) {
 function createSpeciesGeometry(species) {
   const geos = [];
   const trunkCol = new THREE.Color().setRGB(0.36, 0.28, 0.19, THREE.SRGBColorSpace);
-  const green = new THREE.Color().setRGB(0.24, 0.43, 0.19, THREE.SRGBColorSpace);
-  const darkGreen = new THREE.Color().setRGB(0.17, 0.33, 0.15, THREE.SRGBColorSpace);
-  const add = (g, c, x, y, z, sx, sy, sz) => geos.push(createTreePart(g, c, x, y, z, sx, sy, sz));
+  const barkCol = new THREE.Color().setRGB(0.30, 0.23, 0.16, THREE.SRGBColorSpace);
+  const C = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+
+  const addTrunk = (r0, r1, h, x, y, z, leanX = 0, leanZ = 0) => {
+    const g = pinUV(new THREE.CylinderGeometry(r0, r1, h, 6, 1));
+    g.translate(0, h / 2, 0);
+    g.rotateZ(leanX); g.rotateX(leanZ);
+    g.translate(x, y, z);
+    paintGeometry(g, trunkCol);
+    geos.push(toNonIndexedSafe(g));
+  };
+  // tapered branch: angled cylinder into the canopy
+  const addBranch = (x, y, z, angY, tilt, len) => {
+    const g = pinUV(new THREE.CylinderGeometry(0.04, 0.09, len, 5, 1));
+    g.translate(0, len / 2, 0);
+    g.rotateZ(tilt);
+    g.rotateY(angY);
+    g.translate(x, y, z);
+    paintGeometry(g, barkCol);
+    geos.push(toNonIndexedSafe(g));
+  };
 
   if (species === 'orange') {
-    add(new THREE.CylinderGeometry(0.12, 0.19, 2.3, 5, 1, true), trunkCol, 0, 1.15, 0);
-    add(new THREE.IcosahedronGeometry(1.55, 0), green, 0, 3.5, 0);
-    add(new THREE.IcosahedronGeometry(1.0, 0), green, 0.75, 3.1, 0.35);
-    const fruitCol = new THREE.Color().setRGB(0.96, 0.55, 0.1, THREE.SRGBColorSpace);
-    const fruits = [[0.8, 4.3, 0.6], [-0.9, 3.9, 0.4], [0.2, 3.2, 1.3], [-0.5, 4.4, -0.7], [1.1, 3.4, -0.5], [-1.2, 3.4, -0.3]];
-    for (const [fx, fy, fz] of fruits) add(new THREE.TetrahedronGeometry(0.2), fruitCol, fx, fy, fz);
+    // round glossy canopy, dense & dark; orange fruit dots
+    addTrunk(0.11, 0.18, 2.4, 0, 0, 0);
+    addBranch(0, 1.9, 0, 0.6, 0.7, 1.6);
+    addBranch(0, 1.9, 0, 3.4, 0.7, 1.5);
+    geos.push(leafCards(0, 3.9, 0, 1.9, 1.75, 1.9, 46, C(0.13, 0.30, 0.10), C(0.28, 0.50, 0.16), 101));
+    const fruitCol = C(0.96, 0.52, 0.08);
+    let fs = 777;
+    const fr = () => { fs = (fs * 1664525 + 1013904223) >>> 0; return fs / 4294967296; };
+    for (let i = 0; i < 9; i++) {
+      const th = fr() * Math.PI * 2, ph = Math.acos(2 * fr() - 1);
+      const f = new THREE.IcosahedronGeometry(0.11, 0);
+      f.translate(Math.sin(ph) * Math.cos(th) * 1.85, 3.9 + Math.cos(ph) * 1.7, Math.sin(ph) * Math.sin(th) * 1.85);
+      pinUV(f);
+      paintGeometry(f, fruitCol);
+      geos.push(toNonIndexedSafe(f));
+    }
   } else if (species === 'jacaranda') {
-    const jac1 = new THREE.Color().setRGB(0.56, 0.42, 0.78, THREE.SRGBColorSpace);
-    const jac2 = new THREE.Color().setRGB(0.48, 0.35, 0.68, THREE.SRGBColorSpace);
-    add(new THREE.CylinderGeometry(0.13, 0.2, 2.9, 5, 1, true), trunkCol, 0, 1.45, 0);
-    add(new THREE.IcosahedronGeometry(1.85, 0), jac1, 0, 4.3, 0);
-    add(new THREE.IcosahedronGeometry(1.3, 0), jac2, 0.85, 3.7, 0.4);
-    add(new THREE.IcosahedronGeometry(1.15, 0), jac1, -0.8, 3.8, -0.5);
+    addTrunk(0.12, 0.20, 3.0, 0, 0, 0);
+    addBranch(0, 2.4, 0, 1.2, 0.8, 1.8);
+    addBranch(0, 2.4, 0, 4.2, 0.8, 1.7);
+    // wide flat violet canopy — the spring bloom look
+    geos.push(leafCards(0, 4.5, 0, 2.4, 1.45, 2.4, 44, C(0.42, 0.28, 0.60), C(0.62, 0.48, 0.82), 202));
+    geos.push(leafCards(0.9, 4.0, 0.5, 1.3, 1.0, 1.3, 16, C(0.48, 0.34, 0.68), C(0.66, 0.54, 0.86), 203));
   } else if (species === 'ficus') {
-    add(new THREE.CylinderGeometry(0.22, 0.32, 2.9, 5, 1, true), trunkCol, 0, 1.45, 0);
-    add(new THREE.IcosahedronGeometry(2.05, 0), darkGreen, 0, 4.4, 0, 1, 0.85, 1);
-    add(new THREE.IcosahedronGeometry(1.5, 0), green, 1.25, 3.8, 0.6);
-    add(new THREE.IcosahedronGeometry(1.4, 0), darkGreen, -1.1, 3.9, -0.6);
+    // huge centenary fig: thick trunk, broad drooping dark canopy
+    addTrunk(0.22, 0.36, 3.2, 0, 0, 0);
+    addBranch(0, 2.8, 0, 0.8, 0.9, 2.2);
+    addBranch(0, 2.8, 0, 2.9, 0.9, 2.0);
+    addBranch(0, 2.8, 0, 5.0, 0.9, 2.1);
+    geos.push(leafCards(0, 4.9, 0, 3.0, 2.0, 3.0, 52, C(0.10, 0.24, 0.09), C(0.24, 0.44, 0.16), 303));
+    geos.push(leafCards(1.6, 4.0, 0.7, 1.5, 1.3, 1.5, 18, C(0.13, 0.28, 0.11), C(0.26, 0.46, 0.18), 304));
   } else if (species === 'cypress') {
-    const cyp = new THREE.Color().setRGB(0.15, 0.29, 0.15, THREE.SRGBColorSpace);
-    add(new THREE.CylinderGeometry(0.1, 0.16, 1.1, 5, 1, true), trunkCol, 0, 0.55, 0);
-    add(new THREE.ConeGeometry(0.85, 5.8, 7), cyp, 0, 3.9, 0);
+    addTrunk(0.09, 0.15, 1.2, 0, 0, 0);
+    // narrow dark column of cards
+    geos.push(leafCards(0, 4.1, 0, 0.85, 3.1, 0.85, 40, C(0.08, 0.19, 0.08), C(0.17, 0.33, 0.15), 404));
   } else if (species === 'pine') {
-    const pine = new THREE.Color().setRGB(0.19, 0.35, 0.19, THREE.SRGBColorSpace);
-    add(new THREE.CylinderGeometry(0.18, 0.28, 4.6, 5, 1, true), trunkCol, 0, 2.3, 0);
-    add(new THREE.IcosahedronGeometry(2.3, 0), pine, 0, 5.4, 0, 1, 0.45, 1);
-    add(new THREE.IcosahedronGeometry(1.5, 0), pine, 1.3, 5.0, -0.5, 1, 0.5, 1);
-    add(new THREE.IcosahedronGeometry(1.3, 0), pine, -1.1, 5.1, 0.6, 1, 0.5, 1);
+    // Aleppo/stone pine: tall trunk, wide flat umbrella canopy
+    addTrunk(0.16, 0.28, 4.8, 0, 0, 0, 0.08, 0.05);
+    addBranch(0.1, 4.3, 0.05, 0.9, 1.0, 2.4);
+    addBranch(0.1, 4.3, 0.05, 3.8, 1.0, 2.2);
+    geos.push(leafCards(0.15, 5.9, 0.1, 2.9, 1.15, 2.9, 46, C(0.13, 0.28, 0.13), C(0.26, 0.44, 0.20), 505));
+    geos.push(leafCards(1.6, 5.5, -0.4, 1.4, 0.85, 1.4, 14, C(0.15, 0.30, 0.14), C(0.28, 0.46, 0.22), 506));
+  } else if (species === 'olive') {
+    // gnarled short trunk, small silvery canopy
+    addTrunk(0.16, 0.26, 1.5, 0, 0, 0, 0.18, 0.1);
+    addTrunk(0.10, 0.16, 1.3, 0.35, 1.0, 0.1, -0.25, -0.15);
+    geos.push(leafCards(0.15, 2.9, 0.05, 1.55, 1.35, 1.55, 34, C(0.32, 0.38, 0.26), C(0.52, 0.58, 0.42), 606));
   } else {
-    add(new THREE.CylinderGeometry(0.13, 0.2, 2.6, 5, 1, true), trunkCol, 0, 1.3, 0);
-    add(new THREE.IcosahedronGeometry(1.75, 0), green, 0, 3.9, 0);
-    add(new THREE.IcosahedronGeometry(1.15, 0), darkGreen, 0.8, 3.4, 0.45);
+    // generic street tree
+    addTrunk(0.12, 0.19, 2.7, 0, 0, 0);
+    addBranch(0, 2.1, 0, 1.0, 0.75, 1.6);
+    addBranch(0, 2.1, 0, 4.0, 0.75, 1.5);
+    geos.push(leafCards(0, 4.1, 0, 2.0, 1.8, 2.0, 44, C(0.16, 0.34, 0.13), C(0.30, 0.52, 0.20), 707));
   }
   return mergeGeometries(geos, false);
 }
@@ -4335,14 +4517,14 @@ function pickStreetSpecies(x, z, rand) {
   const inCore = Math.hypot(x + 50, z + 80) < 520 && z > -520 && z < 360;
   const nearBeach = z < -650 && x > 650;
   const r = rand();
-  if (inCore) return r < 0.55 ? 'orange' : r < 0.78 ? 'jacaranda' : r < 0.9 ? 'green' : 'ficus';
-  if (nearBeach) return r < 0.28 ? 'cypress' : r < 0.55 ? 'jacaranda' : 'green';
-  return r < 0.42 ? 'green' : r < 0.62 ? 'jacaranda' : r < 0.8 ? 'orange' : r < 0.92 ? 'ficus' : 'cypress';
+  if (inCore) return r < 0.5 ? 'orange' : r < 0.72 ? 'jacaranda' : r < 0.84 ? 'green' : r < 0.95 ? 'ficus' : 'olive';
+  if (nearBeach) return r < 0.28 ? 'cypress' : r < 0.55 ? 'jacaranda' : r < 0.8 ? 'green' : 'olive';
+  return r < 0.38 ? 'green' : r < 0.58 ? 'jacaranda' : r < 0.74 ? 'orange' : r < 0.86 ? 'ficus' : r < 0.94 ? 'cypress' : 'olive';
 }
 
 function pickParkSpecies(rand) {
   const r = rand();
-  return r < 0.3 ? 'pine' : r < 0.5 ? 'ficus' : r < 0.68 ? 'jacaranda' : r < 0.82 ? 'orange' : r < 0.92 ? 'cypress' : 'green';
+  return r < 0.28 ? 'pine' : r < 0.46 ? 'ficus' : r < 0.62 ? 'jacaranda' : r < 0.74 ? 'orange' : r < 0.84 ? 'olive' : r < 0.93 ? 'cypress' : 'green';
 }
 
 let _contactTex = null;
@@ -4400,7 +4582,8 @@ const BILLBOARD_SPECIES = {
   jacaranda: { color: [0.60, 0.46, 0.84], w: 6.0, h: 7.4 },
   ficus: { color: [0.24, 0.42, 0.20], w: 6.8, h: 7.6 },
   cypress: { color: [0.18, 0.34, 0.18], w: 2.4, h: 7.6 },
-  pine: { color: [0.23, 0.40, 0.24], w: 6.6, h: 8.4 }
+  pine: { color: [0.23, 0.40, 0.24], w: 6.6, h: 8.4 },
+  olive: { color: [0.42, 0.48, 0.35], w: 4.4, h: 5.2 }
 };
 
 /**
@@ -5509,7 +5692,15 @@ export function buildParkGround(scene, naturalData, windTime, roadsData) {
       vertexColors: true,
       roughness: 0.9,
       metalness: 0.0,
-      envMapIntensity: 0.5
+      envMapIntensity: 0.5,
+      map: getLeafClusterTexture(),
+      alphaTest: 0.42,
+      side: THREE.DoubleSide
+    });
+    const treeDepthMat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: getLeafClusterTexture(),
+      alphaTest: 0.42
     });
     if (windTime) {
       treeMat.onBeforeCompile = (shader) => {
@@ -5558,6 +5749,7 @@ export function buildParkGround(scene, naturalData, windTime, roadsData) {
         blobSpots.push({ x: t.x, y: elev + 0.17, z: t.z, sx: 4.2 * sc, sz: 4.2 * sc });
       });
       mesh.castShadow = true;
+      mesh.customDepthMaterial = treeDepthMat;
       mesh.name = `malaga_park_trees_${sp}`;
       parkTrees.add(mesh);
     }

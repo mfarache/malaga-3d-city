@@ -496,6 +496,29 @@ before moving on. Commit after each milestone (one commit per phase works well).
 - **Gotcha:** a park polygon at `elev+0.14` sits **below** road ribbons
   (+0.15) — good, roads/paths stay on top.
 
+### 3.5b Card-foliage trees (the "real trees" upgrade)
+
+- **Replace icosahedron blob canopies with alpha-tested leaf cards**: ~35-55
+  quads scattered on an ellipsoid shell per canopy (~90-150 tris + trunk =
+  ~250 tris/tree, same as blobs). Normals point outward from canopy centre
+  → spherical volume lighting; vertex colours carry per-card jitter +
+  darker underside/interior AO. Looks like real foliage at blob prices.
+- **Texture**: one shared 128x128 canvas `getLeafClusterTexture()` — white
+  leaf-cluster alpha blobs; keep a 20px opaque-white corner at bottom-left
+  and pin `uv=(0.05,0.05)` on all non-card parts (trunks, fruit) so they
+  stay opaque. Material: `map` (not alphaMap — alphaMap reads the green
+  channel, canvas stores straight alpha) + `alphaTest 0.42` + `DoubleSide`.
+- **Shadows**: give the InstancedMesh a `customDepthMaterial`
+  (`MeshDepthMaterial` + same `map` + `alphaTest`) or the cards cast
+  quad-shaped shadows.
+- Species recipe (all `createSpeciesGeometry`): orange (round canopy +
+  fruit icosahedra), jacaranda (flat violet canopy), ficus (3 branches,
+  broad droop), cypress (narrow card column), Aleppo pine (umbrella discs
+  on tall trunk), olive (gnarled double trunk, silvery sage cards).
+  `BILLBOARD_SPECIES` needs an entry per new species.
+- Palm rework: 4 stacked leaning trunk segments, 14 V-fold fronds
+  (8 upright + 6 skirt + 5 dead brown hangers) + date clusters.
+
 ### 3.6 Street life: sidewalks, lamps, cars, moving traffic
 - **Do — sidewalks & lamps:** sidewalk ribbons (2 m wide, +0.12 m above road)
   along residential/secondary/primary/tertiary/pedestrian roads, one merged
