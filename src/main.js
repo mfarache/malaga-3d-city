@@ -9,6 +9,7 @@ import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, bu
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
 import { createGull } from './core/gull.js';
+import { createDog } from './core/dog.js';
 import { MalagaUI } from './ui/ui.js';
 import { projectToLocal, localToLonLat, getTerrainElevation, calculateRingArea, setTerrainGrid } from './geo/projection.js';
 
@@ -279,6 +280,7 @@ async function init() {
     if (on) {
       stopCinematic();
       closeGuide();
+      if (walkMode) toggleWalk(false);
       if (!gullRig) {
         gullRig = createGull();
         scene.add(gullRig.group);
@@ -286,9 +288,10 @@ async function init() {
       gullRig.group.visible = true;
       controls.enabled = false;
       camera.getWorldDirection(_camDir);
-      gullState.pos.copy(camera.position);
-      const minY = Math.max(getTerrainElevation(gullState.pos.x, gullState.pos.z), 0) + 22;
-      gullState.pos.y = Math.max(gullState.pos.y, minY);
+      // Spawn in the air above the area the user is browsing
+      gullState.pos.copy(controls.target);
+      const gElev = Math.max(getTerrainElevation(gullState.pos.x, gullState.pos.z), 0);
+      gullState.pos.y = Math.max(gElev + 45, controls.target.y + 25);
       gullState.yaw = Math.atan2(_camDir.x, _camDir.z);
       gullState.pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(_camDir.y, -1, 1)), -0.5, 0.5);
       gullState.roll = 0;
@@ -360,7 +363,129 @@ async function init() {
     controls.target.copy(gullState.pos).addScaledVector(_gFwd, 12);
   }
 
+  // --- Paseo walk mode: steer a dog on the ground with a chase camera ---
+  let walkMode = false;
+  let walkRig = null;
+  let walkDrag = null;
+  const walkKeys = new Set();
+  const walkState = {
+    pos: new THREE.Vector3(),
+    yaw: 0,
+    speed: 0,
+    phase: 0
+  };
+  const WALK_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
+  const _wFwd = new THREE.Vector3();
+  const _wUp = new THREE.Vector3();
+  const _wDesired = new THREE.Vector3();
+  const _wLook = new THREE.Vector3();
+
+  function toggleWalk(on) {
+    if (on === walkMode) return;
+    walkMode = on;
+    if (on) {
+      stopCinematic();
+      closeGuide();
+      if (gullMode) toggleGull(false);
+      if (!walkRig) {
+        walkRig = createDog();
+        scene.add(walkRig.group);
+      }
+      walkRig.group.visible = true;
+      controls.enabled = false;
+      // Spawn on the ground at the point the user is browsing
+      const bp = controls.target;
+      walkState.pos.set(
+        THREE.MathUtils.clamp(bp.x, -2300, 2300),
+        0,
+        THREE.MathUtils.clamp(bp.z, -2300, 2300)
+      );
+      // If the browse point is over the sea, pull back toward the camera until land
+      let elev = getTerrainElevation(walkState.pos.x, walkState.pos.z);
+      let t = 0;
+      while (elev < 0.3 && t < 0.9) {
+        t += 0.05;
+        walkState.pos.x = bp.x + (camera.position.x - bp.x) * t;
+        walkState.pos.z = bp.z + (camera.position.z - bp.z) * t;
+        elev = getTerrainElevation(walkState.pos.x, walkState.pos.z);
+      }
+      walkState.pos.y = Math.max(elev, 0.4);
+      camera.getWorldDirection(_camDir);
+      walkState.yaw = Math.atan2(_camDir.x, _camDir.z);
+      walkState.speed = 0;
+      walkState.phase = 0;
+      // put the camera behind the dog straight away
+      camera.position.set(
+        walkState.pos.x - Math.sin(walkState.yaw) * 4.5,
+        walkState.pos.y + 1.8,
+        walkState.pos.z - Math.cos(walkState.yaw) * 4.5
+      );
+      ui.setWalkMode(true);
+      if (renderer.domElement.requestPointerLock) {
+        try { renderer.domElement.requestPointerLock(); } catch (err) { /* ignore */ }
+      }
+    } else {
+      walkKeys.clear();
+      walkDrag = null;
+      if (document.pointerLockElement) document.exitPointerLock();
+      if (walkRig) walkRig.group.visible = false;
+      controls.enabled = true;
+      camera.getWorldDirection(_camDir);
+      controls.target.copy(camera.position).addScaledVector(_camDir, 30);
+      controls.update();
+      ui.setWalkMode(false);
+    }
+  }
+
+  function updateWalkMode(delta) {
+    const turn = (walkKeys.has('KeyA') || walkKeys.has('ArrowLeft') ? 1 : 0) - (walkKeys.has('KeyD') || walkKeys.has('ArrowRight') ? 1 : 0);
+    const move = (walkKeys.has('KeyW') || walkKeys.has('ArrowUp') ? 1 : 0) - (walkKeys.has('KeyS') || walkKeys.has('ArrowDown') ? 1 : 0);
+    const running = walkKeys.has('ShiftLeft') || walkKeys.has('ShiftRight');
+    walkState.yaw -= turn * 2.0 * delta;
+    const targetSpeed = move > 0 ? (running ? 4.4 : 1.8) : move < 0 ? -0.9 : 0;
+    walkState.speed += (targetSpeed - walkState.speed) * Math.min(1, delta * 6);
+
+    if (Math.abs(walkState.speed) > 0.01) {
+      const nx = walkState.pos.x + Math.sin(walkState.yaw) * walkState.speed * delta;
+      const nz = walkState.pos.z + Math.cos(walkState.yaw) * walkState.speed * delta;
+      if (getTerrainElevation(nx, nz) > 0.15) { // don't walk into the sea
+        walkState.pos.x = THREE.MathUtils.clamp(nx, -2300, 2300);
+        walkState.pos.z = THREE.MathUtils.clamp(nz, -2300, 2300);
+      } else {
+        walkState.speed = 0;
+      }
+    }
+    const elev = Math.max(getTerrainElevation(walkState.pos.x, walkState.pos.z), 0.3);
+    walkState.pos.y += (elev - walkState.pos.y) * Math.min(1, delta * 12);
+
+    // pitch to the slope ahead
+    const eAhead = getTerrainElevation(walkState.pos.x + Math.sin(walkState.yaw) * 0.6, walkState.pos.z + Math.cos(walkState.yaw) * 0.6);
+    const eBehind = getTerrainElevation(walkState.pos.x - Math.sin(walkState.yaw) * 0.6, walkState.pos.z - Math.cos(walkState.yaw) * 0.6);
+    const slopePitch = Math.atan2(eAhead - eBehind, 1.2);
+
+    walkState.phase += delta * Math.abs(walkState.speed) * 7;
+    walkRig.group.position.copy(walkState.pos);
+    walkRig.group.rotation.set(-slopePitch * 0.6, walkState.yaw, 0, 'YXZ');
+    walkRig.update(delta, walkState.phase, Math.abs(walkState.speed) / 4.4);
+
+    // chase camera behind & slightly above the dog
+    _wFwd.set(Math.sin(walkState.yaw), 0, Math.cos(walkState.yaw));
+    _wDesired.copy(walkState.pos)
+      .addScaledVector(_wFwd, -4.2)
+      .add(_wUp.set(0, 1.7, 0));
+    const k = 1 - Math.exp(-delta * 5.5);
+    camera.position.lerp(_wDesired, k);
+    _wLook.copy(walkState.pos).addScaledVector(_wFwd, 1.6);
+    _wLook.y += 0.55;
+    camera.lookAt(_wLook);
+    controls.target.copy(walkState.pos).addScaledVector(_wFwd, 6);
+  }
+
   document.addEventListener('mousemove', (e) => {
+    if (walkMode && document.pointerLockElement === renderer.domElement) {
+      walkState.yaw -= e.movementX * 0.0028;
+      return;
+    }
     if (!gullMode) return;
     if (document.pointerLockElement === renderer.domElement) {
       gullState.yaw -= e.movementX * 0.0022;
@@ -369,15 +494,22 @@ async function init() {
   });
   renderer.domElement.addEventListener('pointerdown', (e) => {
     if (gullMode && !document.pointerLockElement) gullDrag = { x: e.clientX, y: e.clientY };
+    if (walkMode && !document.pointerLockElement) walkDrag = { x: e.clientX, y: e.clientY };
   });
   window.addEventListener('pointermove', (e) => {
+    if (walkMode && walkDrag) {
+      walkState.yaw -= (e.clientX - walkDrag.x) * 0.004;
+      walkDrag.x = e.clientX;
+      walkDrag.y = e.clientY;
+      return;
+    }
     if (!gullMode || !gullDrag) return;
     gullState.yaw -= (e.clientX - gullDrag.x) * 0.004;
     gullState.pitch = THREE.MathUtils.clamp(gullState.pitch - (e.clientY - gullDrag.y) * 0.004, -1.0, 1.0);
     gullDrag.x = e.clientX;
     gullDrag.y = e.clientY;
   });
-  window.addEventListener('pointerup', () => { gullDrag = null; });
+  window.addEventListener('pointerup', () => { gullDrag = null; walkDrag = null; });
   window.addEventListener('keyup', (e) => { gullKeys.delete(e.code); });
 
   // --- Day/night cycle: interpolates between sun states, with throttled IBL ---
@@ -492,6 +624,7 @@ async function init() {
       togglePhotoMode(active);
     },
     onToggleGull: (active) => toggleGull(active),
+    onToggleWalk: (active) => toggleWalk(active),
     onToggleWireframe: (active) => {
       isWireframe = active;
       cityResult.wallsMeshes.forEach(m => { m.material.wireframe = active; });
@@ -864,6 +997,27 @@ async function init() {
         toggleGull(false);
         return;
       }
+      if (e.key === 'c' || e.key === 'C') {
+        toggleGull(false);
+        toggleWalk(true);
+        return;
+      }
+    }
+    if (walkMode) {
+      if (WALK_KEYS.has(e.code)) {
+        walkKeys.add(e.code);
+        e.preventDefault();
+        return;
+      }
+      if (e.key === 'Escape' || e.key === 'c' || e.key === 'C') {
+        toggleWalk(false);
+        return;
+      }
+      if (e.key === 'g' || e.key === 'G') {
+        toggleWalk(false);
+        toggleGull(true);
+        return;
+      }
     }
     if (e.key === 't' || e.key === 'T') {
       startShowReel();
@@ -871,6 +1025,8 @@ async function init() {
       togglePhotoMode(!photoMode);
     } else if (e.key === 'g' || e.key === 'G') {
       toggleGull(true);
+    } else if (e.key === 'c' || e.key === 'C') {
+      toggleWalk(true);
     } else if (e.key === 'Escape') {
       if (guideIndex >= 0) closeGuide();
       else stopCinematic();
@@ -883,7 +1039,7 @@ async function init() {
   });
 
   // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState };
+  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState };
 
   // Hide loading overlay
   setProgress(100, '¡Málaga 3D listo!');
@@ -943,6 +1099,8 @@ async function init() {
     // 2. Gaviota fly mode / show reel / free orbit or photo mode
     if (gullMode) {
       updateGullMode(delta);
+    } else if (walkMode) {
+      updateWalkMode(delta);
     } else if (showReel) {
       showReel.t += delta;
       const shot = showReel.shots[showReel.index];

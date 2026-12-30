@@ -655,6 +655,29 @@ before moving on. Commit after each milestone (one commit per phase works well).
 - Keep a procedural fallback added instantly; swap it out in the
   loader callback so fly mode never waits on the fetch.
 
+**Paseo walk mode (dog on the ground — mirror of gull mode):**
+
+- `src/core/dog.js` loads Gobkit's `Corgi.glb` (CC0, clips `idle`,
+  `attack`, `dead`, `walk`) + a procedural corgi fallback.
+  `DOG_SCALE = 0.004` (same skeleton-scale trap; bone span ~1.3 m).
+  Crossfade `idle`↔`walk` by `speedNorm`; `walkAction.timeScale`
+  scales with speed.
+- `main.js` mirrors the gull block: `walkState {pos, yaw, speed, phase}`,
+  `WALK_KEYS` (WASD/arrows/Shift), `toggleWalk`, `updateWalkMode`
+  (yaw turn, speed lerp walk 1.8 / run 4.4 / reverse −0.9 m/s,
+  terrain `getTerrainElevation` snap, sea block at elev < 0.15,
+  slope pitch from ahead/behind elevation diff, chase cam 4.2 m
+  back + 1.7 up). Mutual exclusion: `toggleWalk` exits gull and
+  vice-versa; `G`/`C` hot-swap between modes; Esc exits.
+- UI: `#btn-walk` paw icon + `.walk-hint` pill, `ui.setWalkMode`,
+  `callbacks.onToggleWalk` — same pattern as gull.
+- **Spawn where browsing (both modes):** dog spawns at
+  `controls.target` clamped to ±2300, `pos.y = terrainElev`; if the
+  target is over sea (elev < 0.3) march the point back toward the
+  camera in 5% steps until land. Gull spawns above
+  `controls.target` at `max(terrainElev + 45, target.y + 25)` with
+  the camera's yaw — never at the camera position itself.
+
 - **Do:** for every building also emit a cheap bbox box (walls tint sides,
   roof colour top, 30 verts) merged per tile → ~349k verts vs ~2M detail.
   Switch detail ↔ LOD1 at 1250/1450 m (hysteresis) per tile; hide street
