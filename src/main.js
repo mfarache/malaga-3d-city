@@ -563,6 +563,24 @@ async function init() {
       } else if (layerName === 'hospitals' || layerName === 'metro' || layerName === 'taxi' || layerName === 'bus') {
         if (serviceLayers[layerName]) serviceLayers[layerName].visible = visible;
       }
+    },
+    onServiceLayerChange: (key) => {
+      if (!key) return;
+      const group = serviceLayers[key];
+      if (group && !group.visible) {
+        group.visible = true;
+        const cb = appContainer.querySelector(`#toggle-${key}`);
+        if (cb) cb.checked = true;
+      }
+    },
+    onSelectService: (item) => {
+      stopCinematic();
+      closeGuide();
+      const [x, z] = projectToLocal(item.coordinates[0], item.coordinates[1]);
+      const elev = getTerrainElevation(x, z);
+      const dist = 140;
+      const camPos = new THREE.Vector3(x + dist * 0.6, elev + 80, z + dist * 0.6);
+      flyTo.flyTo(camPos, new THREE.Vector3(x, elev + 8, z), 2.0);
     }
   });
 
@@ -575,6 +593,7 @@ async function init() {
     flyTo.flyTo(camPos, targetPos, 2.2);
   };
   ui.setLandmarks(landmarks, flyToLandmark);
+  ui.setServices(servicesData);
 
   // --- Landmark pins (floating labels projected to screen) ---
   ui.initPins(landmarks, flyToLandmark);
