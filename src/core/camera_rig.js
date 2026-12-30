@@ -60,43 +60,43 @@ export const MALAGA_TOURS = {
   overview: {
     name: 'Panorámica Aérea de Málaga',
     description: 'Vista panorámica de la bahía, la Malagueta y la Alcazaba',
-    pos: new THREE.Vector3(600, 700, 1400),
-    target: new THREE.Vector3(0, 30, -200),
+    pos: new THREE.Vector3(600, 700, -1400),
+    target: new THREE.Vector3(0, 30, 200),
     duration: 3.0
   },
   gibralfaro: {
     name: 'Castillo de Gibralfaro & Mirador',
     description: 'El castillo nazarí con vistas espectaculares a la catedral y el mar',
-    pos: new THREE.Vector3(1180, 230, 430),
-    target: new THREE.Vector3(862, 140, 182),
+    pos: new THREE.Vector3(1180, 230, -430),
+    target: new THREE.Vector3(862, 140, -182),
     duration: 2.5
   },
   alcazaba: {
     name: 'La Alcazaba y el Teatro Romano',
     description: 'La fortaleza morisca y las ruinas romanas al pie de la colina',
-    pos: new THREE.Vector3(230, 100, 130),
-    target: new THREE.Vector3(488, 60, -76),
+    pos: new THREE.Vector3(230, 100, -130),
+    target: new THREE.Vector3(488, 60, 76),
     duration: 2.5
   },
   malagueta: {
     name: 'Playa de la Malagueta y Paseo Marítimo',
     description: 'El paseo costero, las palmeras y el bullicio de la costa',
-    pos: new THREE.Vector3(1380, 60, -400),
-    target: new THREE.Vector3(1150, 8, -640),
+    pos: new THREE.Vector3(1380, 60, 400),
+    target: new THREE.Vector3(1150, 8, 640),
     duration: 2.5
   },
   cathedral: {
     name: 'Catedral de Málaga (La Manquita)',
     description: 'La catedral gótica renacentista y sus torres gemelas',
-    pos: new THREE.Vector3(300, 78, -72),
-    target: new THREE.Vector3(160, 40, -181),
+    pos: new THREE.Vector3(300, 78, 72),
+    target: new THREE.Vector3(160, 40, 181),
     duration: 2.5
   },
   port: {
     name: 'Puerto de Málaga & Muelle Uno',
     description: 'La dársena, el puerto deportivo y el muelle cultural',
-    pos: new THREE.Vector3(260, 95, -520),
-    target: new THREE.Vector3(700, 8, -1000),
+    pos: new THREE.Vector3(260, 95, 520),
+    target: new THREE.Vector3(700, 8, 1000),
     duration: 2.5
   }
 };
@@ -152,17 +152,17 @@ export function createShowReel() {
 export function createCinematicTourPath() {
   const waypoints = [
     // 1. High aerial view over the bay & Malagueta beach
-    new THREE.Vector3(800, 600, 1000),
+    new THREE.Vector3(800, 600, -1000),
     // 2. Approach Gibralfaro Castle
-    new THREE.Vector3(1400, 220, 400),
+    new THREE.Vector3(1400, 220, -400),
     // 3. Descend towards Alcazaba & Roman Theatre
-    new THREE.Vector3(-200, 120, 450),
+    new THREE.Vector3(-200, 120, -450),
     // 4. Fly over Cathedral & Picasso Museum
-    new THREE.Vector3(-100, 70, -100),
+    new THREE.Vector3(-100, 70, 100),
     // 5. Low pass over Muelle Uno & Port
-    new THREE.Vector3(200, 45, -800),
+    new THREE.Vector3(200, 45, 800),
     // 6. Pull out over La Malagueta Beach
-    new THREE.Vector3(600, 180, -600)
+    new THREE.Vector3(600, 180, 600)
   ];
 
   const curve = new THREE.CatmullRomCurve3(waypoints, true, 'centripetal', 0.5);

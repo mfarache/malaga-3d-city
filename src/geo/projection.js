@@ -21,19 +21,20 @@ const projection = geoMercator()
   .translate([0, 0]);
 
 /**
- * Project geographical [lon, lat] to local 2D coordinates [x, y] in meters.
- * Note: d3-geo returns [x, y] where y increases southward.
+ * Project geographical [lon, lat] to local 2D coordinates [x, z] in meters.
+ * Right-handed map frame under Y-up: x = east, z = -north (south-positive),
+ * matching d3-geo's screen-space output (y increases southward).
  */
 export function projectToLocal(lon, lat) {
   const [x, y] = projection([lon, lat]);
-  return [x, -y]; // flip y so north is positive Y
+  return [x, y];
 }
 
 /**
- * Inverse projection: local [x, z=north] meters back to [lon, lat] degrees.
+ * Inverse projection: local [x, z=-north] meters back to [lon, lat] degrees.
  */
 export function localToLonLat(x, z) {
-  const [lon, lat] = projection.invert([x, -z]);
+  const [lon, lat] = projection.invert([x, z]);
   return [lon, lat];
 }
 
@@ -86,7 +87,8 @@ export function isClockwise(points) {
 }
 
 // Real elevation grid (from AWS Terrain Tiles / SRTM), loaded at runtime.
-// { minX, minZ, size, n, step, elev: [...] } — row 0 is south (z = minZ).
+// { minX, minZ, size, n, step, elev: [...] } — indexed by northing, row 0 is
+// the south edge (northing = minZ). getTerrainElevation takes local z = -north.
 let terrainGrid = null;
 
 export function setTerrainGrid(grid) {
@@ -94,11 +96,13 @@ export function setTerrainGrid(grid) {
 }
 
 /**
- * Compute terrain elevation in meters at local (x, y=north) coordinates.
- * Samples the real elevation grid bilinearly; falls back to an analytic
+ * Compute terrain elevation in meters at local (x, z=-north) coordinates.
+ * The stored grid is indexed by northing (row 0 = south edge), so the
+ * caller's z is negated before sampling. Falls back to an analytic
  * approximation before the grid has been loaded.
  */
-export function getTerrainElevation(x, y) {
+export function getTerrainElevation(x, z) {
+  const y = -z; // northing (grid convention)
   if (terrainGrid) {
     const { minX, minZ, n, step, elev } = terrainGrid;
     const fx = THREE.MathUtils.clamp((x - minX) / step, 0, n - 1);
@@ -142,13 +146,13 @@ export function createTerrainNormalTexture(xMin, xMax, zMin, zMax, size = 1024) 
   const strength = 1.6;          // exaggerate relief slightly for readability
 
   for (let py = 0; py < size; py++) {
-    const z = zMax - (py + 0.5) * dz; // canvas top row = north
+    const z = zMin + (py + 0.5) * dz; // canvas top row = north (z = -north)
     for (let px = 0; px < size; px++) {
       const x = xMin + (px + 0.5) * dx;
       const eL = getTerrainElevation(x - eps, z);
       const eR = getTerrainElevation(x + eps, z);
-      const eS = getTerrainElevation(x, z - eps);
-      const eN = getTerrainElevation(x, z + eps);
+      const eN = getTerrainElevation(x, z - eps); // -z is north
+      const eS = getTerrainElevation(x, z + eps); // +z is south
       const dhdx = (eR - eL) / (2 * eps);
       const dhdz = (eN - eS) / (2 * eps);
 

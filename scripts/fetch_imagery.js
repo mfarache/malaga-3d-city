@@ -135,7 +135,7 @@ async function fetchOrthophoto() {
     width,
     height,
     bounds: { minLon, maxLon, minLat, maxLat },
-    local: { xMin, xMax, zMin, zMax }
+    local: { xMin, xMax, zMin: -zMax, zMax: -zMin } // scene z = -north
   };
   fs.writeFileSync(path.join(DATA_DIR, 'ortho_meta.json'), JSON.stringify(meta, null, 2));
   console.log(`Ortho local bounds x:[${xMin.toFixed(0)}, ${xMax.toFixed(0)}] z:[${zMin.toFixed(0)}, ${zMax.toFixed(0)}]`);

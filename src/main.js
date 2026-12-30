@@ -105,8 +105,8 @@ async function init() {
   const { composer, ssrPass, heightFogPass, sunRaysPass, cinematicPass, resize: resizePostprocessing, setPostRatio } = createPostprocessing(renderer, scene, camera);
 
   // Set initial camera to a beautiful establishing aerial shot
-  camera.position.set(600, 700, 1400);
-  controls.target.set(0, 30, -200);
+  camera.position.set(600, 700, -1400);
+  controls.target.set(0, 30, 200);
   controls.update();
 
   // 2. Load Geospatial Datasets + real elevation + orthophoto metadata
@@ -531,7 +531,7 @@ async function init() {
   const CYCLE_FRAMES = [
     {
       preset: {
-        elevation: 5, azimuth: 88, sunColor: 0xff9d5c, sunIntensity: 1.7, exposure: 1.0,
+        elevation: 5, azimuth: 92, sunColor: 0xff9d5c, sunIntensity: 1.7, exposure: 1.0,
         fogColor: 0xe8b98f, fogDensity: 0.00012, rayleigh: 3.0, mieCoefficient: 0.008,
         cloudCoverage: 0.3, envIntensity: 0.4, skyScale: 0.5, emissiveIntensity: 0.5, haze: 0.0014
       },
@@ -756,13 +756,52 @@ async function init() {
   function updatePins() {
     if (!ui.pins) return;
     const w = appContainer.clientWidth, h = appContainer.clientHeight;
+    const vis = [];
     for (const pin of ui.pins) {
       _pinV.copy(pin.worldPos).project(camera);
       const inView = _pinV.z < 1 && _pinV.x > -1.05 && _pinV.x < 1.05 && _pinV.y > -1.05 && _pinV.y < 1.05;
       if (!inView) { pin.el.style.display = 'none'; continue; }
       pin.el.style.display = '';
-      pin.el.style.left = ((_pinV.x * 0.5 + 0.5) * w).toFixed(1) + 'px';
-      pin.el.style.top = ((-_pinV.y * 0.5 + 0.5) * h).toFixed(1) + 'px';
+      const sx = (_pinV.x * 0.5 + 0.5) * w;
+      const sy = (-_pinV.y * 0.5 + 0.5) * h;
+      pin.el.style.left = sx.toFixed(1) + 'px';
+      pin.el.style.top = sy.toFixed(1) + 'px';
+      const lbl = pin.labelEl || (pin.labelEl = pin.el.querySelector('.poi-pin-label'));
+      if (!pin._lw) {
+        pin._lw = (lbl && lbl.offsetWidth) || 80;
+        pin._lh = (lbl && lbl.offsetHeight) || 18;
+      }
+      vis.push({ pin, lbl, x: sx, y: sy - 14 - pin._lh * 0.5, ox: 0, oy: 0 });
+    }
+    // Resolve label overlaps: shift the label pill only, the dot stays anchored.
+    for (let it = 0; it < 5; it++) {
+      let moved = false;
+      for (let i = 0; i < vis.length; i++) {
+        for (let j = i + 1; j < vis.length; j++) {
+          const a = vis[i], b = vis[j];
+          const ax = a.x + a.ox, ay = a.y + a.oy;
+          const bx = b.x + b.ox, by = b.y + b.oy;
+          const gx = (a.pin._lw + b.pin._lw) * 0.5 + 6 - Math.abs(ax - bx);
+          const gy = (a.pin._lh + b.pin._lh) * 0.5 + 4 - Math.abs(ay - by);
+          if (gx <= 0 || gy <= 0) continue;
+          moved = true;
+          if (gy <= gx) {
+            const push = gy * 0.5 + 0.5;
+            if (ay <= by) { a.oy -= push; b.oy += push; } else { a.oy += push; b.oy -= push; }
+          } else {
+            const push = gx * 0.5 + 0.5;
+            if (ax <= bx) { a.ox -= push; b.ox += push; } else { a.ox += push; b.ox -= push; }
+          }
+        }
+      }
+      if (!moved) break;
+    }
+    for (const v of vis) {
+      if (!v.lbl) continue;
+      const ox = Math.max(-90, Math.min(90, v.ox));
+      const oy = Math.max(-90, Math.min(90, v.oy));
+      v.lbl.style.transform =
+        Math.abs(ox) + Math.abs(oy) < 1 ? '' : `translate(${ox.toFixed(0)}px, ${oy.toFixed(0)}px)`;
     }
   }
 
@@ -940,7 +979,7 @@ async function init() {
   function mmPoint(x, z) {
     return [
       (x - mmBounds.xMin) / (mmBounds.xMax - mmBounds.xMin) * MM_SIZE,
-      (mmBounds.zMax - z) / (mmBounds.zMax - mmBounds.zMin) * MM_SIZE
+      (z - mmBounds.zMin) / (mmBounds.zMax - mmBounds.zMin) * MM_SIZE
     ];
   }
   function drawMinimap() {
@@ -967,7 +1006,7 @@ async function init() {
     }
     // Camera position + view cone
     camera.getWorldDirection(_camDir);
-    const heading = Math.atan2(_camDir.x, _camDir.z); // 0 = north (+z)
+    const heading = Math.atan2(_camDir.x, -_camDir.z); // 0 = north (-z), +90 = east
     const [cx, cy] = mmPoint(camera.position.x, camera.position.z);
     const hfov = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
     const len = 26;

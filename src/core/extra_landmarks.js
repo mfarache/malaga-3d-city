@@ -182,9 +182,14 @@ function createMaterials(glassMats) {
 // ---------------------------------------------------------------------------
 
 function makeBuilder(cx, cz, rotY = 0) {
+  // Scene z = -north (right-handed). Authored landmark parts mirror back to
+  // real-world chirality via the outer z-mirror (inner group keeps the yaw).
+  const inner = new THREE.Group();
+  inner.rotation.y = rotY;
   const group = new THREE.Group();
   group.position.set(cx, getTerrainElevation(cx, cz), cz);
-  group.rotation.y = rotY;
+  group.scale.z = -1;
+  group.add(inner);
   const parts = new Map();
   const add = (key, geo) => {
     let arr = parts.get(key);
@@ -248,7 +253,7 @@ function makeBuilder(cx, cz, rotY = 0) {
       const mesh = new THREE.Mesh(merged, mat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      group.add(mesh);
+      inner.add(mesh);
     }
     return group;
   };

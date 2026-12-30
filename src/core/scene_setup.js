@@ -69,7 +69,7 @@ export function createCoreScene(container) {
   scene.fog = new THREE.FogExp2(0xbcd6e4, 0.00009);
 
   const camera = new THREE.PerspectiveCamera(55, width / height, 0.5, 30000);
-  camera.position.set(400, 550, 800);
+  camera.position.set(400, 550, -800);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -77,7 +77,7 @@ export function createCoreScene(container) {
   controls.maxPolarAngle = Math.PI * 0.49; // don't go below ground
   controls.minDistance = 25;
   controls.maxDistance = 9000;
-  controls.target.set(0, 40, 100);
+  controls.target.set(0, 40, -100);
 
   // --- Physical sky, sun & IBL rig (time-of-day aware) ---
   const sunDirection = new THREE.Vector3();
@@ -177,28 +177,28 @@ export function createCoreScene(container) {
  */
 export const SUN_PRESETS = {
   midday: {
-    elevation: 58, azimuth: 195,
+    elevation: 58, azimuth: 345,
     sunColor: 0xfff6e8, sunIntensity: 2.9, exposure: 0.72,
     fogColor: 0xbdd7e6, fogDensity: 0.00008,
     rayleigh: 2.1, mieCoefficient: 0.0025, cloudCoverage: 0.2,
     envIntensity: 0.34, skyScale: 0.19, emissiveIntensity: 0, haze: 0.00022
   },
   afternoon: {
-    elevation: 38, azimuth: 252,
+    elevation: 38, azimuth: 288,
     sunColor: 0xfff1dc, sunIntensity: 2.3, exposure: 0.82,
     fogColor: 0xbcd6e4, fogDensity: 0.00009,
     rayleigh: 2.8, mieCoefficient: 0.002, cloudCoverage: 0.22,
     envIntensity: 0.32, skyScale: 0.19, emissiveIntensity: 0, haze: 0.00032
   },
   sunset: {
-    elevation: 8, azimuth: 262,
+    elevation: 8, azimuth: 278,
     sunColor: 0xffa25a, sunIntensity: 2.4, exposure: 1.18,
     fogColor: 0xe8c2a0, fogDensity: 0.00011,
     rayleigh: 3.4, mieCoefficient: 0.006, cloudCoverage: 0.36,
     envIntensity: 0.45, skyScale: 0.55, emissiveIntensity: 0.45, haze: 0.00095
   },
   night: {
-    elevation: 14, azimuth: 240,
+    elevation: 14, azimuth: 300,
     sunColor: 0x9fb4ff, sunIntensity: 0.22, exposure: 1.15,
     fogColor: 0x0d1622, fogDensity: 0.00012,
     rayleigh: 0.6, mieCoefficient: 0.001, cloudCoverage: 0.22,
@@ -1001,7 +1001,7 @@ function createTerrainGeometry({ xMin, xMax, zMin, zMax, segX, segZ, elevOffset 
 
       if (withUV) {
         uvs[u++] = (x - xMin) / (xMax - xMin);
-        uvs[u++] = (z - zMin) / (zMax - zMin);
+        uvs[u++] = 1 - (z - zMin) / (zMax - zMin); // v=1 at north edge (z=-north)
       } else {
         if (elev < 1.5) cTemp.copy(colorSeaFloor);
         else if (elev < 6) cTemp.lerpColors(colorSand, colorSeaFloor, (6 - elev) / 5);
@@ -1057,9 +1057,9 @@ function createGroundAO(orthoMeta, buildingsData, size = 2048) {
     const ring = b.ring;
     if (!ring || ring.length < 4) continue;
     const pts = projectRing(ring);
-    ctx.moveTo((pts[0].x - xMin) * sx, (zMax - pts[0].y) * sz);
+    ctx.moveTo((pts[0].x - xMin) * sx, (pts[0].y - zMin) * sz);
     for (let i = 1; i < pts.length; i++) {
-      ctx.lineTo((pts[i].x - xMin) * sx, (zMax - pts[i].y) * sz);
+      ctx.lineTo((pts[i].x - xMin) * sx, (pts[i].y - zMin) * sz);
     }
     ctx.closePath();
   }
@@ -1205,7 +1205,7 @@ export function buildSea(scene, sunDirection = new THREE.Vector3(0.5, 0.6, -0.5)
     fog: true
   });
   water.rotation.x = -Math.PI / 2;
-  water.position.set(0, 0.2, -10000); // spans z -20000..0 (south to horizon)
+  water.position.set(0, 0.2, 10000); // spans z 0..20000 (south to horizon; z=-north)
   water.name = 'malaga_sea';
   scene.add(water);
 
@@ -1559,9 +1559,9 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
   function estimateHeight(b, area, cx, cy) {
     let base, range;
     const dCenter = Math.hypot(cx, cy);
-    if (Math.hypot(cx + 500, cy - 50) < 420) { base = 12; range = 6; }      // Centro Histórico
+    if (Math.hypot(cx + 500, cy + 50) < 420) { base = 12; range = 6; }      // Centro Histórico
     else if (dCenter < 1100) { base = 16; range = 9; }                      // Ensanche / Soho
-    else if (cy < -700) { base = 14; range = 9; }                           // Malagueta / beachfront
+    else if (cy > 700) { base = 14; range = 9; }                           // Malagueta / beachfront
     else { base = 8.5; range = 7; }                                         // periphery
     let h = base + hash01(b.id) * range;
     if (area > 900) h += 4;
@@ -1579,12 +1579,12 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
     cathedral: { r: 55, minArea: 2500 },
     // Alcazaba uses its real wall footprint — suppress any footprint inside it
     alcazaba: { r: 30, minArea: 400, poly: [
-      [-95, -15], [-108, 8], [-72, 44], [-12, 52], [72, 36], [115, 12],
-      [92, -28], [12, -48], [-48, -38]
+      [-95, 15], [-108, -8], [-72, -44], [-12, -52], [72, -36], [115, -12],
+      [92, 28], [12, 48], [-48, 38]
     ] },
     gibralfaro: { r: 30, minArea: 400, poly: [
-      [-62, -8], [-58, 14], [-38, 24], [-8, 26], [22, 24], [48, 18],
-      [64, 4], [58, -14], [34, -22], [4, -26], [-28, -22], [-52, -16]
+      [-62, 8], [-58, -14], [-38, -24], [-8, -26], [22, -24], [48, -18],
+      [64, -4], [58, 14], [34, 22], [4, 26], [-28, 22], [-52, 16]
     ] },
     la_farola: { r: 18, minArea: 150 },
     roman_theatre: { r: 30, minArea: 400 },
@@ -1789,7 +1789,7 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
     // Facade variant: whitewash / ochre / brick / modern concrete / glass
     // curtain-wall tower / industrial brick. Historic core is checked first so
     // tall old buildings (churches, palaces) never become glass towers.
-    const inHistoricCore = Math.hypot(centroid.x + 50, centroid.y + 80) < 520;
+    const inHistoricCore = Math.hypot(centroid.x + 50, centroid.y - 80) < 520;
     const vRand = hash01(b.id * 3.31);
     let variant;
     if (inHistoricCore) variant = vRand < 0.55 ? 0 : (vRand < 0.85 ? 1 : 2);
@@ -2392,7 +2392,7 @@ export function buildRoadNetwork(scene, roadsData, riverGuide = null) {
 
       if (i > 0) {
         const idx = i * 2;
-        indices.push(idx - 2, idx - 1, idx, idx - 1, idx + 1, idx);
+        indices.push(idx, idx - 1, idx - 2, idx, idx + 1, idx - 1);
       }
     }
 
@@ -2423,7 +2423,7 @@ export function buildRoadNetwork(scene, roadsData, riverGuide = null) {
 
         if (lineVertices.length >= 12) {
           const idx = (lineVertices.length / 3 - 4);
-          lineIndices.push(idx, idx + 1, idx + 2, idx + 1, idx + 3, idx + 2);
+          lineIndices.push(idx + 2, idx + 1, idx, idx + 2, idx + 3, idx + 1);
         }
       }
 
@@ -2459,10 +2459,10 @@ export function buildVegetation(scene, parksData, landmarksList) {
   const greenPositions = [];
 
   // 1. Palm trees along La Malagueta Beach & Paseo Marítimo Pablo Ruiz Picasso
-  // Beach promenade runs along the southern coast around y = -1200
+  // Beach promenade runs along the southern coast around z = +1200
   for (let x = -1400; x <= 1200; x += 45) {
     // Add palms along the beachfront promenade
-    const yBeach = -1200 + Math.sin(x * 0.005) * 40;
+    const yBeach = 1200 + Math.sin(x * 0.005) * 40;
     palmPositions.push([x + (Math.random() - 0.5) * 15, yBeach + (Math.random() - 0.5) * 15]);
   }
 
@@ -2471,7 +2471,7 @@ export function buildVegetation(scene, parksData, landmarksList) {
     const angle = (i / 60) * Math.PI * 2;
     const r = 180 + Math.random() * 120;
     const px = -550 + Math.cos(angle) * r;
-    const py = 50 + Math.sin(angle) * r;
+    const py = -50 + Math.sin(angle) * r;
     palmPositions.push([px, py]);
   }
 
@@ -2480,7 +2480,7 @@ export function buildVegetation(scene, parksData, landmarksList) {
     const angle = Math.random() * Math.PI * 2;
     const r = Math.random() * 450;
     const gx = 1150 + Math.cos(angle) * r;
-    const gy = 180 + Math.sin(angle) * r;
+    const gy = -180 + Math.sin(angle) * r;
     greenPositions.push([gx, gy]);
   }
 
@@ -2983,7 +2983,7 @@ function buildGuadalmedina(scene, naturalData, waterMat, roadsData = null) {
     if (i > 0) {
       const b = i * 4;
       for (let k = 0; k < 3; k++) {
-        idx.push(b - 4 + k, b - 4 + k + 1, b + k, b - 4 + k + 1, b + k + 1, b + k);
+        idx.push(b + k, b - 4 + k + 1, b - 4 + k, b + k, b + k + 1, b - 4 + k + 1);
       }
     }
   }
@@ -3006,7 +3006,7 @@ function buildGuadalmedina(scene, naturalData, waterMat, roadsData = null) {
     wpos.push(p.x + p.nx * 4.5, p.bedY + 0.32, p.z + p.nz * 4.5);
     if (i > 0) {
       const b = i * 2;
-      widx.push(b - 2, b - 1, b, b - 1, b + 1, b);
+      widx.push(b, b - 1, b - 2, b, b + 1, b - 1);
     }
   }
   const wGeo = new THREE.BufferGeometry();
@@ -3140,6 +3140,19 @@ function buildGuadalmedina(scene, naturalData, waterMat, roadsData = null) {
 export function buildLandmarks(scene, landmarksList) {
   const landmarksGroup = new THREE.Group();
   landmarksGroup.name = 'malaga_landmarks';
+
+  // Landmarks were authored while the map used z = +north; the scene now uses
+  // z = -north (right-handed under Y-up). Wrapping each authored group in a
+  // z-mirror about its own anchor restores real-world chirality and compass
+  // placement (Three.js corrects triangle winding for negative-scale groups).
+  const mirrored = (g) => {
+    const wrap = new THREE.Group();
+    wrap.position.copy(g.position);
+    wrap.scale.z = -1;
+    g.position.set(0, 0, 0);
+    wrap.add(g);
+    return wrap;
+  };
 
   const stoneMat = new THREE.MeshStandardMaterial({
     color: 0xb59a78,
@@ -3364,7 +3377,7 @@ export function buildLandmarks(scene, landmarksList) {
     vane.position.y = 41.4;
     towerGroup.add(vane);
 
-    landmarksGroup.add(towerGroup);
+    landmarksGroup.add(mirrored(towerGroup));
   }
 
   // --- 2. Alcazaba: walled citadel climbing the hillside ---------------------
@@ -3384,7 +3397,7 @@ export function buildLandmarks(scene, landmarksList) {
       [92, -28], [12, -48], [-48, -38]
     ];
 
-    const elevAt = (dx, dz) => getTerrainElevation(ax + dx, ay + dz);
+    const elevAt = (dx, dz) => getTerrainElevation(ax + dx, ay - dz); // -dz: group is z-mirrored
 
     // Perimeter walls: 14 m runs, top = local elev + 8, sunk 4 m into ground
     const wallGeos = [];
@@ -3491,7 +3504,7 @@ export function buildLandmarks(scene, landmarksList) {
     const hedgeMesh = mergedBoxes(hedgeGeos, hedgeMat);
     if (hedgeMesh) fortGroup.add(hedgeMesh);
 
-    landmarksGroup.add(fortGroup);
+    landmarksGroup.add(mirrored(fortGroup));
   }
 
   // --- 3. Castillo de Gibralfaro: weathered double-walled enclosure on the ridge ---
@@ -3510,7 +3523,7 @@ export function buildLandmarks(scene, landmarksList) {
     const gibStoneDark = new THREE.MeshStandardMaterial({ color: 0x847052, roughness: 0.95 });
     const gibDirt = new THREE.MeshStandardMaterial({ color: 0x9a8a6f, roughness: 1.0 });
 
-    const gElevAt = (dx, dz) => getTerrainElevation(gx + dx, gy + dz);
+    const gElevAt = (dx, dz) => getTerrainElevation(gx + dx, gy - dz); // -dz: group is z-mirrored
 
     // Elongated irregular footprint along the ridge (~130 × 45 m, axis ENE)
     const G_FP = [
@@ -3641,7 +3654,7 @@ export function buildLandmarks(scene, landmarksList) {
     flag.position.set(-66 + 1.7, te + 20 + 7.5, -6);
     castleGroup.add(flag);
 
-    landmarksGroup.add(castleGroup);
+    landmarksGroup.add(mirrored(castleGroup));
   }
 
   // --- 4. Cathedral of Málaga (La Manquita) — detailed Gothic-Renaissance model ---
@@ -4130,7 +4143,7 @@ export function buildLandmarks(scene, landmarksList) {
     addMerged(tileBoxes, cathRoof);
     addMerged(goldBoxes, cathGold, false);
 
-    landmarksGroup.add(cathGroup);
+    landmarksGroup.add(mirrored(cathGroup));
   }
 
   // --- 5. Roman Theatre: stepped cavea, stage wall, columns -------------------
@@ -4193,7 +4206,7 @@ export function buildLandmarks(scene, landmarksList) {
     entablature.position.set(0, 14.8, -15.5);
     theatreGroup.add(entablature);
 
-    landmarksGroup.add(theatreGroup);
+    landmarksGroup.add(mirrored(theatreGroup));
   }
 
   scene.add(landmarksGroup);
@@ -5182,8 +5195,8 @@ function createSpeciesGeometry(species) {
 }
 
 function pickStreetSpecies(x, z, rand) {
-  const inCore = Math.hypot(x + 50, z + 80) < 520 && z > -520 && z < 360;
-  const nearBeach = z < -650 && x > 650;
+  const inCore = Math.hypot(x + 50, z - 80) < 520 && z > -360 && z < 520;
+  const nearBeach = z > 650 && x > 650;
   const r = rand();
   if (inCore) return r < 0.5 ? 'orange' : r < 0.72 ? 'jacaranda' : r < 0.84 ? 'green' : r < 0.95 ? 'ficus' : 'olive';
   if (nearBeach) return r < 0.28 ? 'cypress' : r < 0.55 ? 'jacaranda' : r < 0.8 ? 'green' : 'olive';
@@ -5448,7 +5461,7 @@ export function buildHarborLife(scene, landmarksList) {
   }
 
   const sailGeo = createSailboatGeometry();
-  const sailCount = scatterSpots(14, 900, 1500, -1750, -850) + scatterSpots(6, 150, 560, -1250, -760);
+  const sailCount = scatterSpots(14, 900, 1500, 850, 1750) + scatterSpots(6, 150, 560, 760, 1250);
   if (sailCount > 0) {
     const sails = new THREE.InstancedMesh(sailGeo, boatMat, sailCount);
     const dummy = new THREE.Object3D();
@@ -5467,7 +5480,7 @@ export function buildHarborLife(scene, landmarksList) {
   }
 
   const yachtGeo = createYachtGeometry();
-  const yachtCount = scatterSpots(8, 650, 1200, -1250, -700) + scatterSpots(4, 100, 500, -1050, -700);
+  const yachtCount = scatterSpots(8, 650, 1200, 700, 1250) + scatterSpots(4, 100, 500, 700, 1050);
   if (yachtCount > 0) {
     const yachts = new THREE.InstancedMesh(yachtGeo, boatMat, yachtCount);
     const dummy = new THREE.Object3D();
@@ -5489,7 +5502,7 @@ export function buildHarborLife(scene, landmarksList) {
   let shipSpot = null;
   for (let t = 0; t < 300 && !shipSpot; t++) {
     const x = 1150 + rand() * 550;
-    const z = -1500 + rand() * 420;
+    const z = 1080 + rand() * 420;
     if (waterAt(x, z) && waterAt(x + 70, z) && waterAt(x - 70, z) && waterAt(x, z + 15) && waterAt(x, z - 15)) {
       shipSpot = { x, z };
     }
@@ -5511,7 +5524,7 @@ export function buildHarborLife(scene, landmarksList) {
     // Deterministic scan of the port platform for land cells
     const landCells = [];
     for (let x = mx - 540; x <= mx - 140; x += 25) {
-      for (let z = mz - 520; z <= mz - 40; z += 25) {
+      for (let z = mz + 40; z <= mz + 520; z += 25) {
         const e = getTerrainElevation(x, z);
         if (e >= 0.8 && e <= 7.0) landCells.push({ x, z, e });
       }
@@ -5576,7 +5589,7 @@ export function buildHarborLife(scene, landmarksList) {
     // place parasols on the inland side in three loose rows.
     const level = 0.26;
     const step = 25;
-    const bx0 = 700, bx1 = 1450, bz0 = -1400, bz1 = -420;
+    const bx0 = 700, bx1 = 1450, bz0 = 420, bz1 = 1400;
     const cols = Math.floor((bx1 - bx0) / step) + 1;
     const rows = Math.floor((bz1 - bz0) / step) + 1;
     const h = new Float32Array(cols * rows);
@@ -5603,7 +5616,7 @@ export function buildHarborLife(scene, landmarksList) {
       }
     }
     // Keep contour points along the Malagueta beach (east of the port, south of center)
-    const beachPts = contourPts.filter(([x, z]) => x > 780 && x < 1420 && z > -1320 && z < -470);
+    const beachPts = contourPts.filter(([x, z]) => x > 780 && x < 1420 && z > 470 && z < 1320);
     let lastPlaced = null;
     for (const [cx, cz] of beachPts) {
       // inland direction = uphill gradient
@@ -5673,6 +5686,9 @@ export function buildHarborLife(scene, landmarksList) {
 export function buildWaterfrontPromenade(scene) {
   const group = new THREE.Group();
   group.name = 'malaga_waterfront';
+  // All positions below were authored in the old z = +north frame — the group
+  // is z-mirrored on add, so terrain is sampled at the mirrored position.
+  const elevWF = (x, z) => getTerrainElevation(x, -z);
   let seed = 975318;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
@@ -5717,7 +5733,7 @@ export function buildWaterfrontPromenade(scene) {
     const wave = Math.sin(t * Math.PI * 7.0 + 0.6) * 2.8;
     const nlx = -tan.z, nlz = tan.x;
     const bx = p.x + nlx * wave, bz = p.z + nlz * wave;
-    const elev = Math.max(getTerrainElevation(bx, bz), 0.5);
+    const elev = Math.max(elevWF(bx, bz), 0.5);
 
     // Slat: thin 14 m blade cantilevering seaward, drooping 2-10 deg
     const sx = tan.z, sz = -tan.x; // seaward normal
@@ -5747,7 +5763,7 @@ export function buildWaterfrontPromenade(scene) {
       const ox = seaSide ? sx * (SLAT_LEN - 1.2) : 0;
       const oz = seaSide ? sz * (SLAT_LEN - 1.2) : 0;
       const supH = seaSide ? BEAM_Y - 1.1 : BEAM_Y + 0.6;
-      const sElev = Math.max(getTerrainElevation(bx + ox, bz + oz), 0.5);
+      const sElev = Math.max(elevWF(bx + ox, bz + oz), 0.5);
       for (const [jx, jz] of [[-0.45, -0.3], [0.4, -0.45], [-0.15, 0.5], [0.5, 0.35]]) {
         const col = new THREE.CylinderGeometry(0.13, 0.16, supH, 6);
         col.translate(bx + ox + jx * 0.8, sElev + supH / 2, bz + oz + jz * 0.8);
@@ -5766,7 +5782,7 @@ export function buildWaterfrontPromenade(scene) {
   // ============================================================
   // Two low glazed pavilions (Alborania / maritime-station type volumes)
   for (const [px, pz, w, d, h, yaw] of [[336, -490, 17, 11, 6.5, 0.5], [452, -470, 13, 10, 5.5, 0.35]]) {
-    const e = Math.max(getTerrainElevation(px, pz), 0.5);
+    const e = Math.max(elevWF(px, pz), 0.5);
     const body = new THREE.BoxGeometry(w, h, d);
     body.rotateY(yaw); body.translate(px, e + h / 2, pz);
     geos.push(painted(body, glassCol));
@@ -5783,7 +5799,7 @@ export function buildWaterfrontPromenade(scene) {
   }
   // Shallow water sheet near the west end (lámina de agua)
   {
-    const e = Math.max(getTerrainElevation(276, -520), 0.5);
+    const e = Math.max(elevWF(276, -520), 0.5);
     const sheet = new THREE.BoxGeometry(26, 0.12, 15);
     sheet.rotateY(0.35);
     sheet.translate(276, e + 0.22, -511);
@@ -5801,7 +5817,7 @@ export function buildWaterfrontPromenade(scene) {
     const off = 5 + rand() * 22;
     const px = p.x - tan.z * off + (rand() - 0.5) * 4;
     const pz = p.z + tan.x * off + (rand() - 0.5) * 4;
-    const e = getTerrainElevation(px, pz);
+    const e = elevWF(px, pz);
     if (e < 0.4 || e > 4) continue;
     const bench = new THREE.BoxGeometry(2.6, 0.42, 0.62);
     bench.rotateY(Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.5);
@@ -5826,7 +5842,7 @@ export function buildWaterfrontPromenade(scene) {
     const tan = muelleCurve.getTangentAt(t);
     const lx = -tan.z, lz = tan.x; // landward (east)
     const ax = p.x + lx * 27, az = p.z + lz * 27;
-    const e = Math.max(getTerrainElevation(ax, az), 0.5);
+    const e = Math.max(elevWF(ax, az), 0.5);
     const awn = new THREE.BoxGeometry(10.5, 0.14, 4.4);
     awn.rotateX(0.18);
     awn.rotateY(Math.atan2(-tan.z, tan.x));
@@ -5853,7 +5869,7 @@ export function buildWaterfrontPromenade(scene) {
       const ox = 12 + k * 4.5 + rand() * 1.5;
       const px = p.x + lx * ox + tan.x * (rand() - 0.5) * 14;
       const pz = p.z + lz * ox + tan.z * (rand() - 0.5) * 14;
-      const e = getTerrainElevation(px, pz);
+      const e = elevWF(px, pz);
       if (e < -0.5 || e > 4) continue; // deep water only; quay flats ~0-2 m
       const y0 = Math.max(e, 1.3);
       const tent = new THREE.ConeGeometry(2.4, 1.5, 4, 1);
@@ -5888,7 +5904,7 @@ export function buildWaterfrontPromenade(scene) {
     for (const off of [5.5, 13, 21, 30]) {
       const px = p.x - tan.z * off + (rand() - 0.5) * 7;
       const pz = p.z + tan.x * off + (rand() - 0.5) * 7;
-      const e = getTerrainElevation(px, pz);
+      const e = elevWF(px, pz);
       if (e < 0.4 || e > 3.6) continue;
       palmSpots.push([px, pz, e]);
     }
@@ -5900,7 +5916,7 @@ export function buildWaterfrontPromenade(scene) {
     const lx = -tan.z, lz = tan.x;
     const px = p.x + lx * 6.5 + (rand() - 0.5) * 3;
     const pz = p.z + lz * 6.5 + (rand() - 0.5) * 3;
-    const e = getTerrainElevation(px, pz);
+    const e = elevWF(px, pz);
     if (e < 0.4 || e > 3.6) continue;
     palmSpots.push([px, pz, e]);
   }
@@ -5936,7 +5952,7 @@ export function buildWaterfrontPromenade(scene) {
       const ox = 9 + rand() * 9;
       const px = p.x + lx * ox + tan.x * (rand() - 0.5) * 16;
       const pz = p.z + lz * ox + tan.z * (rand() - 0.5) * 16;
-      const e = getTerrainElevation(px, pz);
+      const e = elevWF(px, pz);
       if (e < -0.5 || e > 4) continue;
       parasolSpots.push([px, pz, Math.max(e, 1.3)]);
     }
@@ -5976,13 +5992,13 @@ export function buildWaterfrontPromenade(scene) {
     const tan = pergCurve.getTangentAt(s / pergLen);
     const sx = tan.z, sz = -tan.x;
     const px = p.x + sx * (SLAT_LEN + 1.0), pz = p.z + sz * (SLAT_LEN + 1.0);
-    const e = getTerrainElevation(px, pz);
+    const e = elevWF(px, pz);
     if (e < -0.5 || e > 4) continue;
     bollardSpots.push([px, pz, Math.max(e, 1.3)]);
   }
   for (let s = 4; s < muelleLen; s += 14) {
     const p = muelleCurve.getPointAt(s / muelleLen);
-    const e = getTerrainElevation(p.x, p.z);
+    const e = elevWF(p.x, p.z);
     if (e < -0.5 || e > 4) continue;
     bollardSpots.push([p.x, p.z, Math.max(e, 1.3)]);
   }
@@ -6028,7 +6044,7 @@ export function buildWaterfrontPromenade(scene) {
     const tan = pergCurve.getTangentAt(s / pergLen);
     const sx = tan.z, sz = -tan.x;
     const px = p.x + sx * (SLAT_LEN + 7), pz = p.z + sz * (SLAT_LEN + 7);
-    if (getTerrainElevation(px, pz) > 0.2) continue; // must sit in water
+    if (elevWF(px, pz) > 0.2) continue; // must sit in water
     yachtSpots.push([px, pz, Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.2]);
   }
   if (yachtSpots.length > 0) {
@@ -6046,6 +6062,7 @@ export function buildWaterfrontPromenade(scene) {
     group.add(yachts);
   }
 
+  group.scale.z = -1; // undo the old z-mirror so the promenade lands correctly
   scene.add(group);
   console.log(`Waterfront: palms=${palmSpots.length} parasols=${parasolSpots.length} bollards=${bollardSpots.length} yachts=${yachtSpots.length}`);
   return { group };
@@ -6092,7 +6109,7 @@ function createShorelineFoam() {
   const level = 0.26;
   const step = 25;
   const xMin = -2500, xMax = 2500;
-  const zMin = -2500, zMax = 0;
+  const zMin = 0, zMax = 2500;
   const cols = Math.floor((xMax - xMin) / step) + 1;
   const rows = Math.floor((zMax - zMin) / step) + 1;
   const h = new Float32Array(cols * rows);
@@ -6125,7 +6142,7 @@ function createShorelineFoam() {
       p2[0] - nx * w, y, p2[1] - nz * w
     );
     uvs.push(0, 0, 0, 1, 1, 0, 1, 1);
-    indices.push(vCount, vCount + 1, vCount + 2, vCount + 1, vCount + 3, vCount + 2);
+    indices.push(vCount + 2, vCount + 1, vCount, vCount + 2, vCount + 3, vCount + 1);
     vCount += 4;
   }
 
@@ -6204,9 +6221,9 @@ export function buildBirds(scene) {
     return seed / 4294967296;
   };
   const flocks = [
-    { cx: 862, cy: 175, cz: 182, rMin: 60, rMax: 190 },   // around Gibralfaro
-    { cx: 520, cy: 55, cz: -780, rMin: 90, rMax: 260 },   // over the bay
-    { cx: 150, cy: 70, cz: -200, rMin: 70, rMax: 180 }    // over the center
+    { cx: 862, cy: 175, cz: -182, rMin: 60, rMax: 190 },  // around Gibralfaro
+    { cx: 520, cy: 55, cz: 780, rMin: 90, rMax: 260 },    // over the bay
+    { cx: 150, cy: 70, cz: 200, rMin: 70, rMax: 180 }     // over the center
   ];
   const birds = [];
   for (let i = 0; i < COUNT; i++) {
