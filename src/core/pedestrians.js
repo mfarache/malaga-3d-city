@@ -217,12 +217,12 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
 
   // ---------- async assets ------------------------------------------------
   const loader = new GLTFLoader();
-  const base = '/models/humans/';
+  const base = 'models/humans/';
   const load = (f) => loader.loadAsync(base + f + '.glb').catch(() => null);
   const ready = Promise.all([
     ...BODY_FILES.map(load),
     ...CLIP_FILES.map(load),
-    loader.loadAsync('/models/border-collie.glb').catch(() => null)
+    loader.loadAsync('models/border-collie.glb').catch(() => null)
   ]).then((results) => {
     const bodyDefs = [];
     for (let i = 0; i < BODY_FILES.length; i++) {

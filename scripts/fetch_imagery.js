@@ -129,7 +129,7 @@ async function fetchOrthophoto() {
   const [xMax, zMax] = projectToLocal(maxLon, maxLat);
 
   const meta = {
-    file: '/data/malaga_ortho.jpg',
+    file: 'data/malaga_ortho.jpg',
     zoom: ORTHO_ZOOM,
     tileSize: TILE,
     width,

@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-const GULL_MODEL_URL = '/models/flying_seagull.glb';
+const GULL_MODEL_URL = 'models/flying_seagull.glb';
 const GULL_SCALE = 4.0; // GLB skeleton bakes ~0.1 scale: rendered wingspan ends up ~3.8 m
 
 function createProceduralGull() {

@@ -113,14 +113,14 @@ async function init() {
   setProgress(25, 'Descargando datos geoespaciales de Málaga...');
 
   const [buildingsData, roadsData, naturalData, poisData, terrainData, orthoMeta, terrainGrid, servicesData] = await Promise.all([
-    fetchJSON('/data/malaga_buildings_compact.json'),
-    fetchJSON('/data/malaga_roads_compact.json'),
-    fetchJSON('/data/malaga_natural_compact.json'),
-    fetchJSON('/data/pois.json'),
-    fetchJSON('/data/terrain.json'),
-    fetchJSON('/data/ortho_meta.json').catch(() => null),
-    fetchJSON('/data/terrain_grid.json').catch(() => null),
-    fetchJSON('/data/services.json').catch(() => null)
+    fetchJSON('data/malaga_buildings_compact.json'),
+    fetchJSON('data/malaga_roads_compact.json'),
+    fetchJSON('data/malaga_natural_compact.json'),
+    fetchJSON('data/pois.json'),
+    fetchJSON('data/terrain.json'),
+    fetchJSON('data/ortho_meta.json').catch(() => null),
+    fetchJSON('data/terrain_grid.json').catch(() => null),
+    fetchJSON('data/services.json').catch(() => null)
   ]);
 
   if (terrainGrid) setTerrainGrid(terrainGrid);

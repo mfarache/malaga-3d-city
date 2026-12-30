@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-const DOG_MODEL_URL = '/models/border-collie.glb';
+const DOG_MODEL_URL = 'models/border-collie.glb';
 const DOG_SCALE = 1.7; // 0.67 m shoulder → ~1.1 m rendered: readable in chase cam
 
 // gait bands (m/s) and the clip's nominal speed for timeScale
