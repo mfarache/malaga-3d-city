@@ -738,6 +738,19 @@ before moving on. Commit after each milestone (one commit per phase works well).
 - `frustumCulled=false`, `castShadow=false` (frozen shadow map can't track
   movers anyway) + a cheap dark circle blob under each person.
 
+- **GLB vehicles** (`src/core/vehicles.js`): poly.pizza `/m/{id}` pages
+  carry direct `static.poly.pizza/{uuid}.glb` links + license in HTML
+  (CC0 or "Poly by Google" CC-BY). Merge each GLB's primitives into ONE
+  BufferGeometry with material colors baked into vertex colors (keeps
+  windows/lights paint), drop uv unless textured, rotate so front → +X
+  to match the procedural car convention, scale to real length.
+  Check facing via Headlights-vs-TailLights primitive z-ranges (front=+Z
+  for these). Flat-shaded models barely simplify (weld can't merge) —
+  ~2.7–3k tris is the floor; Google Poly texture models go to ~600.
+  Swap procedurally-built InstancedMeshes on load (one per model), and
+  chunk parked cars into ~450 m spatial cells toggled by focus distance
+  (<700 m) — 2600 GLB parked cars otherwise cost ~7M tris/frame.
+
 - **Do:** for every building also emit a cheap bbox box (walls tint sides,
   roof colour top, 30 verts) merged per tile → ~349k verts vs ~2M detail.
   Switch detail ↔ LOD1 at 1250/1450 m (hysteresis) per tile; hide street

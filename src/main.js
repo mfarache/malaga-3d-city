@@ -180,6 +180,13 @@ async function init() {
     if (streetLife) {
       if (streetLife.streetTrees) streetLife.streetTrees.visible = treesVisible && !farTrees;
       if (streetLife.treeBillboards) streetLife.treeBillboards.visible = treesVisible && farTrees;
+      if (streetLife.parkedCells) {
+        const fx = controls.target.x, fz = controls.target.z;
+        for (const cell of streetLife.parkedCells) {
+          const dx = cell.x - fx, dz = cell.z - fz;
+          cell.group.visible = dx * dx + dz * dz < 700 * 700;
+        }
+      }
     }
     if (parkGround) {
       if (parkGround.parkTrees) parkGround.parkTrees.visible = treesVisible && !farTrees;

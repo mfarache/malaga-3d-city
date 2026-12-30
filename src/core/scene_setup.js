@@ -14,6 +14,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { loadVehicles, pickCarModel, VEHICLE_DEFS } from './vehicles.js';
 import {
   projectToLocal,
   projectRing,
@@ -3940,6 +3941,7 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
 
   // --- Parked cars: two-part instanced car/van groups (body tinted + details) ---
   const maxCars = 2600;
+  const parkedCells = [];
   let cars = null;
   let carDetails = null;
   let carBlobs = null;
@@ -4006,6 +4008,72 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
     scene.add(carDetails);
     carBlobs = createContactBlobs(blobSpots, 'malaga_car_blobs');
     if (carBlobs) scene.add(carBlobs);
+
+    // Swap to real GLB cars once loaded, chunked into 450 m cells for distance LOD
+    loadVehicles().then((models) => {
+      if (!Object.keys(models).length) return;
+      const CELL = 450;
+      const cellMap = new Map();
+      for (const t of Object.keys(groups)) {
+        for (const s of groups[t]) {
+          const key = `${Math.floor(s.x / CELL)}_${Math.floor(s.z / CELL)}`;
+          if (!cellMap.has(key)) cellMap.set(key, []);
+          cellMap.get(key).push({ ...s, vtype: t });
+        }
+      }
+      const col = new THREE.Color();
+      const tintPalette = [
+        [1, 1, 1], [0.92, 0.92, 0.94], [0.7, 0.72, 0.75], [0.45, 0.47, 0.5],
+        [0.85, 0.6, 0.55], [0.55, 0.68, 0.8], [0.85, 0.82, 0.7]
+      ];
+      const dummy = new THREE.Object3D();
+      const modelMats = {};
+      for (const [key, spots] of cellMap) {
+        const cellGroup = new THREE.Group();
+        cellGroup.name = `malaga_parked_cell_${key}`;
+        const buckets = new Map();
+        for (const s of spots) {
+          const m = s.vtype === 'van' && models.van ? 'van' : pickCarModel(rand());
+          const name = models[m] ? m : 'sedan';
+          if (!buckets.has(name)) buckets.set(name, []);
+          buckets.get(name).push(s);
+        }
+        for (const [name, list] of buckets) {
+          const def = models[name];
+          if (!modelMats[name]) {
+            modelMats[name] = new THREE.MeshStandardMaterial({
+              vertexColors: true,
+              map: def.map || null,
+              roughness: 0.32,
+              metalness: 0.45,
+              envMapIntensity: 1.0
+            });
+          }
+          const im = new THREE.InstancedMesh(def.geo, modelMats[name], list.length);
+          list.forEach((s, i) => {
+            dummy.position.set(s.x, s.y, s.z);
+            dummy.rotation.set(0, s.yaw, 0);
+            dummy.scale.setScalar(1);
+            dummy.updateMatrix();
+            im.setMatrixAt(i, dummy.matrix);
+            const p = tintPalette[Math.floor(rand() * tintPalette.length)];
+            col.setRGB(p[0], p[1], p[2]);
+            im.setColorAt(i, col);
+          });
+          im.castShadow = true;
+          cellGroup.add(im);
+        }
+        const cx = spots.reduce((a, s) => a + s.x, 0) / spots.length;
+        const cz = spots.reduce((a, s) => a + s.z, 0) / spots.length;
+        parkedCells.push({ group: cellGroup, x: cx, z: cz });
+        cars.add(cellGroup);
+      }
+      for (const m of [...cars.children]) {
+        if (/^malaga_parked_cars_(car|van)$/.test(m.name)) { cars.remove(m); m.geometry.dispose(); }
+      }
+      carDetails.clear();
+      console.log(`Parked cars: GLB swap in ${parkedCells.length} LOD cells.`);
+    });
   }
 
   // --- Night light pools under the lamps (additive ground glow) ---
@@ -4039,7 +4107,7 @@ export function buildStreetLife(scene, roadsData, poisData, windTime) {
 
   console.log(`Street life: ${svIndices.length / 3} sidewalk tris, ${lampSpots.length} lamps, ${treeSpots.length} OSM trees, ${parkedCarCount} cars.`);
 
-  return { sidewalksMesh, lampPoles, lampHeads, lampHeadMat, lampPools, lampPoolMat, streetTrees, treeBlobs, treeBillboards, treePits, cars, carDetails, carBlobs };
+  return { sidewalksMesh, lampPoles, lampHeads, lampHeadMat, lampPools, lampPoolMat, streetTrees, treeBlobs, treeBillboards, treePits, cars, carDetails, carBlobs, parkedCells };
 }
 
 /**
@@ -4113,6 +4181,7 @@ export function buildTraffic(scene, roadsData) {
     if (tr < 0.1 && (lane.highway === 'primary' || lane.highway === 'secondary')) type = 'bus';
     else if (tr < 0.28) type = 'van';
     const info = CAR_TYPE_INFO[type];
+    const model = type === 'car' ? pickCarModel(rand()) : type;
     cars.push({
       lane,
       s: rand() * lane.len,
@@ -4120,6 +4189,7 @@ export function buildTraffic(scene, roadsData) {
       dir: rand() < 0.5 ? 1 : -1,
       seg: 0,
       type,
+      model,
       len: info.len,
       nextS: 0
     });
@@ -4249,7 +4319,8 @@ export function buildTraffic(scene, roadsData) {
       car.mesh.setMatrixAt(car.gi, dummy.matrix);
       car.detail.setMatrixAt(car.gi, dummy.matrix);
       const info = CAR_TYPE_INFO[car.type];
-      const ls = info.len / 4.24, ws = info.width / 1.74;
+      const vlen = car.vlen || info.len, vw = car.vwidth || info.width;
+      const ls = vlen / 4.24, ws = vw / 1.74;
       dummy.scale.set(ls, 1, ws);
       dummy.updateMatrix();
       heads.setMatrixAt(i, dummy.matrix);
@@ -4274,6 +4345,52 @@ export function buildTraffic(scene, roadsData) {
   scene.add(heads);
   scene.add(tails);
   if (blobs) scene.add(blobs);
+
+  // Swap procedural bodies for real GLB models once loaded (one InstancedMesh per model)
+  loadVehicles().then((models) => {
+    if (!Object.keys(models).length) return;
+    const col = new THREE.Color();
+    const tintPalette = [
+      [1, 1, 1], [0.92, 0.92, 0.94], [0.7, 0.72, 0.75], [0.45, 0.47, 0.5],
+      [0.85, 0.6, 0.55], [0.55, 0.68, 0.8], [0.85, 0.82, 0.7]
+    ];
+    const byModel = new Map();
+    for (const car of cars) {
+      const m = models[car.model] ? car.model : 'sedan';
+      if (!byModel.has(m)) byModel.set(m, []);
+      byModel.get(m).push(car);
+    }
+    for (const [name, list] of byModel) {
+      const def = models[name];
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: def.map || null,
+        roughness: 0.32,
+        metalness: 0.45,
+        envMapIntensity: 1.0
+      });
+      const im = new THREE.InstancedMesh(def.geo, mat, list.length);
+      im.name = `malaga_traffic_glb_${name}`;
+      im.castShadow = true;
+      list.forEach((car, gi) => {
+        car.mesh = im;
+        car.gi = gi;
+        car.vlen = def.len;
+        car.vwidth = def.width;
+        const p = name === 'bus' || name === 'taxi'
+          ? [1, 1, 1]
+          : tintPalette[Math.floor(rand() * tintPalette.length)];
+        col.setRGB(p[0], p[1], p[2]);
+        im.setColorAt(gi, col);
+      });
+      mesh.add(im);
+    }
+    for (const m of [...mesh.children]) {
+      if (/^malaga_traffic_(car|van|bus)$/.test(m.name)) { mesh.remove(m); m.geometry.dispose(); }
+    }
+    details.clear();
+    update(0);
+  });
 
   const typeCounts = Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, v.length]));
   console.log(`Traffic: ${cars.length} moving vehicles (${JSON.stringify(typeCounts)}) on ${lanes.length} road lanes.`);
