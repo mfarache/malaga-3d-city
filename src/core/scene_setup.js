@@ -1582,7 +1582,10 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
       [-95, -15], [-108, 8], [-72, 44], [-12, 52], [72, 36], [115, 12],
       [92, -28], [12, -48], [-48, -38]
     ] },
-    gibralfaro: { r: 50, minArea: 800 },
+    gibralfaro: { r: 30, minArea: 400, poly: [
+      [-62, -8], [-58, 14], [-38, 24], [-8, 26], [22, 24], [48, 18],
+      [64, 4], [58, -14], [34, -22], [4, -26], [-28, -22], [-52, -16]
+    ] },
     la_farola: { r: 18, minArea: 150 },
     roman_theatre: { r: 30, minArea: 400 },
     plaza_toros: { r: 42, minArea: 1200 },
@@ -3184,69 +3187,151 @@ export function buildLandmarks(scene, landmarksList) {
     landmarksGroup.add(fortGroup);
   }
 
-  // --- 3. Gibralfaro Castle: keep, corner towers, lower walls -----------------
+  // --- 3. Castillo de Gibralfaro: weathered double-walled enclosure on the ridge ---
+  // The real castle is an elongated irregular ring (~130×45 m) hugging the
+  // crest — outer low wall + taller inner wall, square towers, mostly open
+  // parade ground. We age it: collapsed wall stretches, irregular merlons,
+  // ruined tower stumps and rubble, in weathered ochre tapial stone.
   const gibralfaro = landmarksList.find(l => l.id === 'gibralfaro');
   if (gibralfaro) {
     const [gx, gy] = projectToLocal(gibralfaro.lon, gibralfaro.lat);
-    const elev = getTerrainElevation(gx, gy);
 
     const castleGroup = new THREE.Group();
-    castleGroup.position.set(gx, elev, gy);
+    castleGroup.position.set(gx, 0, gy);
 
-    // Main Keep
-    const keep = new THREE.Mesh(new THREE.BoxGeometry(28, 22, 28), darkStoneMat);
-    keep.position.y = 11;
-    keep.castShadow = true;
-    keep.receiveShadow = true;
-    castleGroup.add(keep);
+    const gibStone = new THREE.MeshStandardMaterial({ color: 0xa8916e, roughness: 0.92 });
+    const gibStoneDark = new THREE.MeshStandardMaterial({ color: 0x847052, roughness: 0.95 });
+    const gibDirt = new THREE.MeshStandardMaterial({ color: 0x9a8a6f, roughness: 1.0 });
 
-    // Keep battlements
-    const keepMerlons = [];
-    merlonsRect(keepMerlons, 0, 0, 28, 28, 22, 4.2, 1.9, 2.2, 1.3);
-    const keepMerlonMesh = mergedBoxes(keepMerlons, stoneMat);
-    if (keepMerlonMesh) castleGroup.add(keepMerlonMesh);
+    const gElevAt = (dx, dz) => getTerrainElevation(gx + dx, gy + dz);
 
-    // Corner towers (cylindrical) with conical caps
-    const cornerPositions = [[-14, -14], [14, -14], [-14, 14], [14, 14]];
-    const towerMeshGeos = [];
-    const capGeos = [];
-    for (const [tx, tz] of cornerPositions) {
-      const t = new THREE.CylinderGeometry(4.6, 5.0, 26, 12);
-      t.translate(tx, 13, tz);
-      towerMeshGeos.push(t.toNonIndexed());
-      const cap = new THREE.ConeGeometry(5.4, 5.5, 12);
-      cap.translate(tx, 26 + 2.75, tz);
-      capGeos.push(cap.toNonIndexed());
+    // Elongated irregular footprint along the ridge (~130 × 45 m, axis ENE)
+    const G_FP = [
+      [-62, -8], [-58, 14], [-38, 24], [-8, 26], [22, 24], [48, 18],
+      [64, 4], [58, -14], [34, -22], [4, -26], [-28, -22], [-52, -16]
+    ];
+    // inner wall ring = footprint shrunk toward centroid
+    const G_IN = G_FP.map(([x, z]) => [x * 0.82, z * 0.72]);
+
+    const outerGeos = [], innerGeos = [], merlonGeos = [], ruinGeos = [];
+    let runIdx = 0;
+    const gWallRun = (x1, z1, x2, z2, h, th, geos, ruined = false) => {
+      const L = Math.hypot(x2 - x1, z2 - z1);
+      const n = Math.max(1, Math.round(L / 13));
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n, t1 = (k + 1) / n;
+        const sx1 = x1 + (x2 - x1) * t0, sz1 = z1 + (z2 - z1) * t0;
+        const sx2 = x1 + (x2 - x1) * t1, sz2 = z1 + (z2 - z1) * t1;
+        const e0 = gElevAt(sx1, sz1), e1 = gElevAt(sx2, sz2);
+        // ruined stretch: wall top drops and steps unevenly
+        const wob = ruined ? (((runIdx * 7 + k * 13) % 5) - 1.5) : 0;
+        const top = Math.max(e0, e1) + h + wob;
+        const bot = Math.min(e0, e1) - 4;
+        const mx = (sx1 + sx2) / 2, mz = (sz1 + sz2) / 2;
+        const len = Math.hypot(sx2 - sx1, sz2 - sz1) + 0.5;
+        const yaw = Math.atan2(sx2 - sx1, sz2 - sz1);
+        pushBox(ruined ? ruinGeos : geos, th, top - bot, len, mx, (top + bot) / 2, mz, yaw);
+        if (!ruined) {
+          // ragged crenellation: skip ~30% of merlons, heights vary a bit
+          const nM = Math.max(1, Math.floor(len / 3.4));
+          for (let m = 0; m < nM; m++) {
+            if (((runIdx * 11 + k * 7 + m * 5) % 10) < 3) continue;
+            const tt = (m + 0.5) / nM;
+            const mh = 1.2 + ((m + k) % 3) * 0.3;
+            pushBox(merlonGeos, th * 0.55, mh, 1.3,
+              sx1 + (sx2 - sx1) * tt, top + mh / 2, sz1 + (sz2 - sz1) * tt, yaw);
+          }
+        }
+      }
+      runIdx++;
+    };
+
+    // Outer low ring + taller inner ring; a few runs are collapsed (ruined)
+    const RUINED_RUNS = new Set([3, 8]);
+    for (let i = 0; i < G_FP.length; i++) {
+      const [x1, z1] = G_FP[i], [x2, z2] = G_FP[(i + 1) % G_FP.length];
+      gWallRun(x1, z1, x2, z2, 6, 2.6, outerGeos, RUINED_RUNS.has(i));
+      const [u1, v1] = G_IN[i], [u2, v2] = G_IN[(i + 1) % G_IN.length];
+      gWallRun(u1, v1, u2, v2, 9.5, 3.0, innerGeos, RUINED_RUNS.has(i) && i === 8);
     }
-    const towersMesh = new THREE.Mesh(mergeGeometries(towerMeshGeos, false), stoneMat);
-    towersMesh.castShadow = true;
-    castleGroup.add(towersMesh);
-    const capsMesh = new THREE.Mesh(mergeGeometries(capGeos, false), roofMat);
-    capsMesh.castShadow = true;
-    castleGroup.add(capsMesh);
 
-    // Lower curtain wall ring (46 x 46) with merlons
-    const curtainGeos = [];
-    pushBox(curtainGeos, 46, 7, 1.8, 0, 3.5, -23);
-    pushBox(curtainGeos, 46, 7, 1.8, 0, 3.5, 23);
-    pushBox(curtainGeos, 1.8, 7, 46, -23, 3.5, 0);
-    pushBox(curtainGeos, 1.8, 7, 46, 23, 3.5, 0);
-    const curtainMesh = mergedBoxes(curtainGeos, darkStoneMat);
-    if (curtainMesh) castleGroup.add(curtainMesh);
-    const curtainMerlons = [];
-    merlonsRect(curtainMerlons, 0, 0, 46, 46, 7, 5.5, 1.8, 2.0, 1.2);
-    const curtainMerlonMesh = mergedBoxes(curtainMerlons, stoneMat);
-    if (curtainMerlonMesh) castleGroup.add(curtainMerlonMesh);
+    // Square towers at the vertices — heights vary; two are ruined stumps
+    const towerGeos = [], ruinTowerGeos = [], towerMerlons = [];
+    G_FP.forEach(([tx, tz], i) => {
+      const e = gElevAt(tx, tz);
+      const ruined = i === 2 || i === 9;            // broken stumps
+      const th = ruined ? 9 + (i * 3) % 4 : 15 + (i * 5) % 5;
+      pushBox(ruined ? ruinTowerGeos : towerGeos, 11, th + 4, 11, tx, e + th / 2 - 2, tz, (i * 0.31) % 0.6);
+      if (!ruined) {
+        for (let m = 0; m < 4; m++) {
+          if ((i + m) % 5 === 0) continue;           // missing merlons
+          const a = (m / 4) * Math.PI * 2;
+          pushBox(towerMerlons, 1.6, 1.3, 1.6, tx + Math.cos(a) * 4.3, e + th - 2 + 0.65, tz + Math.sin(a) * 4.3, 0);
+        }
+      }
+    });
+    // Torre Mayor — biggest tower at the west end (entrance side)
+    const te = gElevAt(-62, -8);
+    pushBox(towerGeos, 15, 24, 15, -66, te + 8, -6, 0.2);
+    for (let m = 0; m < 5; m++) {
+      const a = (m / 5) * Math.PI * 2;
+      pushBox(towerMerlons, 1.8, 1.4, 1.8, -66 + Math.cos(a) * 6.0, te + 20.7, -6 + Math.sin(a) * 6.0, 0);
+    }
 
-    // Flagpole on the keep
+    for (const [geos, mat, shadow] of [
+      [outerGeos, gibStoneDark, true], [innerGeos, gibStone, true],
+      [towerGeos, gibStone, true], [ruinGeos, gibStoneDark, true],
+      [ruinTowerGeos, gibStoneDark, true], [merlonGeos, gibStoneDark, false],
+      [towerMerlons, gibStoneDark, false]
+    ]) {
+      const m = mergedBoxes(geos, mat, shadow);
+      if (m) castleGroup.add(m);
+    }
+
+    // Interior: open parade ground (dirt), ruined barracks stubs, cistern
+    const ce = gElevAt(0, 0);
+    const patio = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 0.8, 18), gibDirt);
+    patio.scale.z = 0.62;
+    patio.position.set(0, ce + 0.3, 0);
+    castleGroup.add(patio);
+    // ruined barracks — low broken wall stubs with varying heights
+    const ruinStubGeos = [];
+    const stubRuns = [
+      [[14, 8], [34, 8], 3.4], [[34, 8], [34, 14], 2.2], [[14, 14], [34, 14], 4.1],
+      [[-38, -2], [-24, -2], 2.8], [[-24, -2], [-24, 6], 1.6]
+    ];
+    for (const [[x1, z1], [x2, z2], h] of stubRuns) {
+      const e = gElevAt((x1 + x2) / 2, (z1 + z2) / 2);
+      const L = Math.hypot(x2 - x1, z2 - z1);
+      const yaw = Math.atan2(x2 - x1, z2 - z1);
+      pushBox(ruinStubGeos, 1.6, h, L, (x1 + x2) / 2, e + h / 2 - 0.4, (z1 + z2) / 2, yaw);
+    }
+    const stubsMesh = mergedBoxes(ruinStubGeos, gibStoneDark);
+    if (stubsMesh) castleGroup.add(stubsMesh);
+    // aljibe (cistern) — small octagonal structure
+    const cist = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 2.6, 8), gibStone);
+    const cistE = gElevAt(22, -6);
+    cist.position.set(22, cistE + 1.0, -6);
+    castleGroup.add(cist);
+    // scattered rubble blocks inside the walls
+    const rubbleGeos = [];
+    const rubbleSpots = [[-8, 6], [18, -14], [-46, -8], [42, 10], [-18, -14], [8, 16]];
+    rubbleSpots.forEach(([rx, rz], i) => {
+      const e = gElevAt(rx, rz);
+      pushBox(rubbleGeos, 2.5 + (i % 3), 1.2 + (i % 2) * 0.8, 2 + (i % 2), rx, e + 0.5, rz, i * 0.7);
+    });
+    const rubbleMesh = mergedBoxes(rubbleGeos, gibStoneDark);
+    if (rubbleMesh) castleGroup.add(rubbleMesh);
+
+    // Flagpole on Torre Mayor
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 6), darkStoneMat);
-    pole.position.y = 22 + 4.5;
+    pole.position.set(-66, te + 20 + 4.5, -6);
     castleGroup.add(pole);
     const flag = new THREE.Mesh(
       new THREE.PlaneGeometry(3.2, 2.0),
       new THREE.MeshStandardMaterial({ color: 0xc0392b, side: THREE.DoubleSide, roughness: 0.9 })
     );
-    flag.position.set(1.7, 22 + 7.5, 0);
+    flag.position.set(-66 + 1.7, te + 20 + 7.5, -6);
     castleGroup.add(flag);
 
     landmarksGroup.add(castleGroup);
