@@ -755,9 +755,8 @@ export class MalagaUI {
             <div class="malaga-title-group">
               <h1>
                 <span>Málaga 3D</span>
-                <span style="font-size: 11px; font-weight: 600; background: rgba(212, 175, 55, 0.2); color: #facc15; padding: 2px 6px; border-radius: 4px;">DIGITAL TWIN</span>
               </h1>
-              <p>Gemelo Digital Interactivo • Costa del Sol, Andalucía, España</p>
+              <p>Experiencia 3D interactiva • Costa del Sol, Andalucía, España</p>
             </div>
           </div>
 
