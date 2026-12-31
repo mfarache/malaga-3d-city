@@ -18,7 +18,10 @@ export const VEHICLE_DEFS = {
   taxi:      { len: 4.30, width: 1.80, flip: false },
   suv:       { len: 4.40, width: 1.90, flip: false },
   van:       { len: 4.70, width: 1.90, flip: false },
-  bus:       { len: 10.6, width: 2.50, flip: false, fit: { width: 2.55, height: 3.15 } }
+  bus:       { len: 10.6, width: 2.50, flip: false, fit: { width: 2.55, height: 3.15 } },
+  'yacht':        { len: 13,  width: 4.0, flip: false },
+  'cruise-ship':  { len: 220, width: 30,  flip: false, fit: { width: 30, height: 55 } },
+  'cargo-ship':   { len: 180, width: 30,  flip: false, fit: { width: 30, height: 50 } }
 };
 
 export const CAR_MODELS = ['sedan', 'hatchback', 'taxi', 'suv'];

@@ -1319,7 +1319,8 @@ async function init() {
       if (ls.busAge != null) {
         const age = t('live.age', { age: ls.busAge < 90 ? Math.max(1, Math.round(ls.busAge)) + ' s' : Math.round(ls.busAge / 60) + ' min' });
         const retry = ls.pollAge != null && ls.pollAge > 160 ? t('live.retry') : '';
-        ui.updateLive(t('live.status', { n: ls.buses, age, retry }));
+        const ships = ls.ships ? t('live.ships', { n: ls.ships }) : '';
+        ui.updateLive(t('live.status', { n: ls.buses, age, retry, ships }));
       } else {
         ui.updateLive('');
       }

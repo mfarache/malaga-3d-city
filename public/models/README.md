@@ -25,4 +25,7 @@
 - `vehicles/bus.glb` — "City Transit Bus" by Mint
   (https://mint.gg/free-3d-models/city-transit-bus). License: CC0 1.0
   (https://creativecommons.org/publicdomain/zero/1.0/).
+- `vehicles/yacht.glb`, `vehicles/cruise-ship.glb`, `vehicles/cargo-ship.glb` —
+  "Yacht", "Cruise Ship" and "Cargo Container Ship" by Mint
+  (https://mint.gg/free-3d-models). License: CC0 1.0.
   All simplified with gltf-transform for real-time use.

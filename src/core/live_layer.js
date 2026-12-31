@@ -12,6 +12,10 @@
  *   2. the upstream URL directly (works if CORS is ever enabled)
  *   3. public CORS relays (allorigins / codetabs) — best-effort fallback
  *   4. the bundled public/data/live snapshot (npm run fetch-live)
+ *
+ * Also live vessels from Open Waters AIS (aisstream-compatible REST, keyless,
+ * open CORS) — dead-reckoned along COG at SOG, classed yacht/cruise/cargo by
+ * AIS ship type. Attribution: Open Waters AIS + AISHub.
  */
 import * as THREE from 'three';
 import { loadVehicles } from './vehicles.js';
@@ -27,6 +31,14 @@ const BUS_SOURCES = [
 ];
 const BUS_POLL_MS = 75_000;
 const MAX_BUSES = 240;
+// Live vessels — Open Waters AIS (aisstream-compatible), keyless + CORS-open
+const AIS_URL = 'https://ais.openwaters.io/v1/vessels?bbox=36.45,-4.75,36.75,-4.10&limit=400';
+const SHIP_POLL_MS = 60_000;
+const SHIP_PREDICT_MS = 15 * 60_000; // dead-reckon cap past the last fix
+const SHIP_STALE_MS = 45 * 60_000;
+const SEA_Y = 0.2;                   // sea surface (buildSea water.position.y)
+const SHIP_CLASSES = ['yacht', 'cruise-ship', 'cargo-ship'];
+const MAX_SHIPS = 160;
 const SNAP_MAX_M = 150;        // fixes further than this from the route = detour → lerp
 const BUS_SPEED = 4.5;         // m/s crawl along the route between polls (~16 km/h)
 const PREDICT_CAP_MS = 90_000; // cap dead reckoning past the last fix
@@ -43,6 +55,30 @@ export function buildLiveLayer(scene, opts = {}) {
   let busCount = 0;
   const headMat = new THREE.MeshStandardMaterial({ color: 0x2a2a28, emissive: 0xfff0c8, emissiveIntensity: 0 });
   const tailMat = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2a1a, emissiveIntensity: 0 });
+
+  // ---------- ships ----------
+  const ships = new Map(); // mmsi -> {x,z,cx,cz,vx,vz,yaw,yawT,y,sc,len,cls,missing,tPos,name}
+  const shipMeshes = {};   // cls -> InstancedMesh
+  const shipDefs = {};     // cls -> vehicle def (len, geo height)
+  let shipLastPoll = -Infinity, shipLastOk = 0;
+
+  loadVehicles().then((models) => {
+    for (const cls of SHIP_CLASSES) {
+      const def = models[cls];
+      if (!def) continue;
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true, map: def.map || null,
+        roughness: 0.45, metalness: 0.35, envMapIntensity: 0.9
+      });
+      const m = new THREE.InstancedMesh(def.geo, mat, MAX_SHIPS);
+      m.name = `malaga_live_ships_${cls}`;
+      m.castShadow = true;
+      m.count = 0;
+      shipMeshes[cls] = m;
+      shipDefs[cls] = def;
+      group.add(m);
+    }
+  });
 
   loadVehicles().then((models) => {
     const def = models.bus;
@@ -273,6 +309,65 @@ export function buildLiveLayer(scene, opts = {}) {
     busCount = data.buses.length;
   }
 
+  // AIS ship type → model class: big passenger → cruise, big cargo/tanker →
+  // cargo; anything under ~50 m (tour boats, fishing, sail, workboats) → yacht.
+  function shipClass(type, len) {
+    const t = +type;
+    if (len < 50 && t > 0) return 'yacht';
+    if (t >= 60 && t <= 69) return 'cruise-ship';
+    if ((t >= 70 && t <= 89) || len > 60) return 'cargo-ship';
+    return 'yacht';
+  }
+
+  // Vessels dead-reckon along COG at SOG — no route constraint; moored,
+  // anchored and aground (nav_status 1/5/6) or drifting (<0.3 kn) hold still.
+  async function pollShips() {
+    shipLastPoll = Date.now();
+    const json = await fetchJson(AIS_URL);
+    const feats = json?.features;
+    if (!Array.isArray(feats)) return;
+    shipLastOk = Date.now();
+    const now = Date.now();
+    for (const s of ships.values()) s.missing = (s.missing || 0) + 1;
+    for (const f of feats) {
+      const p = f.properties || {};
+      const lon = f.geometry?.coordinates?.[0], lat = f.geometry?.coordinates?.[1];
+      if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+      const id = String(p.mmsi ?? '');
+      if (!id || /^(00|99)/.test(id)) continue; // base stations & aids-to-nav, not vessels
+      const [x, z] = projectToLocal(lon, lat);
+      const st = +p.nav_status;
+      const v = Math.max(0, +p.sog || 0) * 0.5144; // kn → m/s
+      const still = (Number.isFinite(st) && (st === 1 || st === 5 || st === 6)) || v < 0.15;
+      const cog = +p.cog, head = +p.heading;
+      const dirDeg = cog >= 0 && cog < 360 ? cog : (head >= 0 && head < 360 ? head : null);
+      const rad = dirDeg == null ? 0 : dirDeg * Math.PI / 180;
+      let s = ships.get(id);
+      if (!s) {
+        s = { cx: x, cz: z, yaw: 0, yawT: null, newYaw: true, missing: 0 };
+        ships.set(id, s);
+      }
+      s.x = x; s.z = z; s.missing = 0;
+      s.vx = still ? 0 : v * Math.sin(rad);
+      s.vz = still ? 0 : -v * Math.cos(rad);
+      s.tPos = Date.parse(p.position_at || '') || now;
+      s.name = (p.shipname || p.name || '').trim() || s.name;
+      s.len = +p.length || 0;
+      s.cls = shipClass(p.type, s.len);
+      // true heading beats COG for yaw when reported (511 = n/a)
+      const yawDeg = head >= 0 && head < 360 ? head : (still ? null : dirDeg);
+      if (yawDeg != null) {
+        const r = yawDeg * Math.PI / 180;
+        s.yawT = Math.atan2(Math.cos(r), Math.sin(r)); // heading-from-north → +X model yaw
+      }
+      if (s.yawT == null) s.yawT = s.yaw;
+      if (s.newYaw) { s.yaw = s.yawT; s.newYaw = false; }
+    }
+    for (const [id, s] of ships) {
+      if (s.missing > 8 || now - s.tPos > SHIP_STALE_MS) ships.delete(id);
+    }
+  }
+
   // Beacon ring that pings a clicked bus (follows it for a few seconds)
   const pingRing = new THREE.Mesh(
     new THREE.RingGeometry(5, 6.5, 40),
@@ -406,6 +501,36 @@ export function buildLiveLayer(scene, opts = {}) {
       busHeads.instanceMatrix.needsUpdate = true;
       busTails.instanceMatrix.needsUpdate = true;
     }
+    if (now - shipLastPoll > SHIP_POLL_MS) pollShips();
+    if (ships.size) {
+      const chase = 1 - Math.exp(-delta / 6); // slower water easing than buses
+      for (const s of ships.values()) {
+        const def = shipDefs[s.cls];
+        if (!s.sized && def) {
+          s.sc = s.len > 4 ? Math.min(2.5, Math.max(0.4, s.len / def.len)) : 1;
+          s.y = SEA_Y - 0.3 * (def.geo.boundingBox?.max.y || 8) * s.sc;
+          s.sized = true;
+        }
+        const age = Math.min(Math.max(0, now - s.tPos), SHIP_PREDICT_MS);
+        const px = s.x + s.vx * age / 1000, pz = s.z + s.vz * age / 1000;
+        s.cx += (px - s.cx) * chase;
+        s.cz += (pz - s.cz) * chase;
+        let dy = (s.yawT - s.yaw) % (Math.PI * 2);
+        if (dy > Math.PI) dy -= Math.PI * 2; else if (dy < -Math.PI) dy += Math.PI * 2;
+        s.yaw += dy * chase;
+      }
+      for (const m of Object.values(shipMeshes)) m.count = 0;
+      for (const s of ships.values()) {
+        const m = shipMeshes[s.cls];
+        if (!m || m.count >= MAX_SHIPS) continue;
+        dummy.position.set(s.cx, s.sized ? s.y : SEA_Y - 2, s.cz);
+        dummy.rotation.set(0, s.yaw, 0);
+        dummy.scale.setScalar(s.sized ? s.sc : 1);
+        dummy.updateMatrix();
+        m.setMatrixAt(m.count++, dummy.matrix);
+      }
+      for (const m of Object.values(shipMeshes)) m.instanceMatrix.needsUpdate = true;
+    }
     if (ping.id != null) {
       const b = buses.get(ping.id);
       if (!b || Date.now() > ping.until) { ping.id = null; pingRing.visible = false; }
@@ -429,6 +554,8 @@ export function buildLiveLayer(scene, opts = {}) {
       pingRing.visible = v && ping.id != null;
       if (routeMesh) routeMesh.visible = v;
       if (labelSprite) labelSprite.visible = v;
+    } else if (part === 'ships') {
+      for (const m of Object.values(shipMeshes)) m.visible = v;
     }
   }
 
@@ -437,9 +564,11 @@ export function buildLiveLayer(scene, opts = {}) {
       buses: busCount,
       busAge: busFetchedAt ? Math.max(0, (Date.now() - busFetchedAt) / 1000) : null,
       pollAge: busLastOk ? Math.max(0, (Date.now() - busLastOk) / 1000) : null,
-      source: busSrcLogged >= 0 ? BUS_SOURCES[busSrcLogged] : null
+      source: busSrcLogged >= 0 ? BUS_SOURCES[busSrcLogged] : null,
+      ships: ships.size,
+      shipPollAge: shipLastOk ? Math.max(0, (Date.now() - shipLastOk) / 1000) : null
     };
   }
 
-  return { group, update, status, setVisible, pingBus, focusBus, clearBusFocus, headMat, tailMat, buses, setRoutes };
+  return { group, update, status, setVisible, pingBus, focusBus, clearBusFocus, headMat, tailMat, buses, ships, setRoutes };
 }
