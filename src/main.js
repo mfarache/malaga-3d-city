@@ -243,7 +243,6 @@ async function init() {
   // 9. Initialize Interactive UI
   setProgress(98, 'Activando interfaz de usuario y controles de vuelo...');
 
-  let isWireframe = false;
   let photoMode = false;
   let showReel = null; // { shots, index, t }
 
@@ -649,12 +648,6 @@ async function init() {
     },
     onToggleGull: (active) => toggleGull(active),
     onToggleWalk: (active) => toggleWalk(active),
-    onToggleWireframe: (active) => {
-      isWireframe = active;
-      cityResult.wallsMeshes.forEach(m => { m.material.wireframe = active; });
-      cityResult.roofsMeshes.forEach(m => { m.material.wireframe = active; });
-      cityResult.flatRoofMeshes.forEach(m => { m.material.wireframe = active; });
-    },
     onSelectTour: (tourKey) => {
       stopCinematic();
       closeGuide();

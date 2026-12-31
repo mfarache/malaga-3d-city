@@ -696,10 +696,6 @@ export class MalagaUI {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
               Vista General
             </button>
-            <button class="malaga-btn" id="btn-wireframe" title="Alternar alambre">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-              Mallas
-            </button>
             <button class="malaga-btn" id="btn-cinematic" title="Modo cine (P)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               Cine
@@ -897,7 +893,6 @@ export class MalagaUI {
     const toggleBtn = this.container.querySelector('#btn-toggle-sidebar');
     const searchInput = this.container.querySelector('#poi-search-input');
     const resetBtn = this.container.querySelector('#btn-reset-view');
-    const wireframeBtn = this.container.querySelector('#btn-wireframe');
 
     // Sidebar toggle
     toggleBtn.addEventListener('click', () => {
@@ -914,14 +909,6 @@ export class MalagaUI {
     // Reset view
     resetBtn.addEventListener('click', () => {
       if (this.callbacks.onResetView) this.callbacks.onResetView();
-    });
-
-    // Wireframe toggle
-    wireframeBtn.addEventListener('click', () => {
-      wireframeBtn.classList.toggle('active');
-      if (this.callbacks.onToggleWireframe) {
-        this.callbacks.onToggleWireframe(wireframeBtn.classList.contains('active'));
-      }
     });
 
     // Cinematic mode toggle

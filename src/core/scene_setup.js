@@ -545,9 +545,9 @@ const CinematicShader = {
     uNear: { value: 0.5 },
     uFar: { value: 30000 },
     uFocus: { value: 500 },
-    uDofStrength: { value: 2.2 },
-    uVignette: { value: 0.6 },
-    uGrain: { value: 0.035 },
+    uDofStrength: { value: 1.0 },
+    uVignette: { value: 0.4 },
+    uGrain: { value: 0.018 },
     uWarmth: { value: 0.12 },
     uTime: { value: 0 }
   },
@@ -586,11 +586,13 @@ const CinematicShader = {
       vec3 rgb = color.rgb;
 
       // --- Depth of field ---
-      float raw = texture2D(tDepth, vUv).x;
+      float raw = texture2D(tDepth, vUv).a;
       if (raw < 0.9999) {
         float lin = linearDepth(raw);
-        float coc = clamp(abs(lin - uFocus) / max(lin, 1.0) * uDofStrength, 0.0, 1.0);
-        float radius = coc * 13.0 * (uResolution.y / 800.0);
+        // relative depth gap with a free in-focus zone; far field blurs gently
+        float rel = abs(lin - uFocus) / max(lin, uFocus);
+        float coc = clamp((rel - 0.18) * uDofStrength, 0.0, 1.0);
+        float radius = coc * 6.0 * (uResolution.y / 800.0);
         if (radius > 0.6) {
           vec3 sum = rgb;
           float wsum = 1.0;
@@ -635,7 +637,8 @@ class CinematicPass extends ShaderPass {
   }
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
-    this.uniforms.tDepth.value = readBuffer.depthTexture;
+    // Depth packed in the SSAO target's alpha (composer depth is clobbered)
+    this.uniforms.tDepth.value = this.ssaoPass.aoTarget.texture;
     this.uniforms.uResolution.value.set(readBuffer.width, readBuffer.height);
     this.uniforms.uNear.value = this.camera.near;
     this.uniforms.uFar.value = this.camera.far;
@@ -675,7 +678,7 @@ const SSRShader = {
     varying vec2 vUv;
 
     vec3 getViewPos(vec2 uv) {
-      float d = texture2D(tDepth, uv).x;
+      float d = texture2D(tDepth, uv).a;
       vec4 clip = vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
       vec4 v = uInverseProjectionMatrix * clip;
       return v.xyz / v.w;
@@ -693,7 +696,7 @@ const SSRShader = {
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
       if (uWet <= 0.01) { gl_FragColor = color; return; }
-      float d = texture2D(tDepth, vUv).x;
+      float d = texture2D(tDepth, vUv).a;
       if (d >= 0.9999) { gl_FragColor = color; return; }
       vec3 P = getViewPos(vUv);
       vec3 N = getViewNormal(vUv);
@@ -738,11 +741,13 @@ class SSRPass extends ShaderPass {
   }
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
-    this.uniforms.tDepth.value = readBuffer.depthTexture;
+    // Scene depth survives only in the SSAO target's alpha — the composer
+    // depth attachments get overwritten by every fullscreen-quad pass
+    this.uniforms.tDepth.value = this.ssaoPass.aoTarget.texture;
     this.uniforms.uInverseProjectionMatrix.value.copy(this.camera.projectionMatrixInverse);
     this.uniforms.uProjectionMatrix.value.copy(this.camera.projectionMatrix);
     this.uniforms.uUpView.value.set(0, 1, 0).transformDirection(this.camera.matrixWorldInverse);
-    this.uniforms.uResolution.value.set(readBuffer.width, readBuffer.height);
+    this.uniforms.uResolution.value.set(this.ssaoPass.aoTarget.width, this.ssaoPass.aoTarget.height);
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
   }
 }
@@ -785,7 +790,7 @@ const HeightFogShader = {
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
       if (uFogDensity <= 0.000001) { gl_FragColor = color; return; }
-      float d = texture2D(tDepth, vUv).x;
+      float d = texture2D(tDepth, vUv).a;
       vec4 clip = vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
       vec4 v = uInverseProjectionMatrix * clip;
       vec3 viewPos = v.xyz / v.w;
@@ -825,7 +830,8 @@ class HeightFogPass extends ShaderPass {
   }
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
-    this.uniforms.tDepth.value = readBuffer.depthTexture;
+    // Depth packed in the SSAO target's alpha (composer depth is clobbered)
+    this.uniforms.tDepth.value = this.ssaoPass.aoTarget.texture;
     this.uniforms.uInverseProjectionMatrix.value.copy(this.camera.projectionMatrixInverse);
     this.uniforms.uCameraWorldMatrix.value.copy(this.camera.matrixWorld);
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
