@@ -119,20 +119,24 @@ async function init() {
   controls.target.set(0, 30, 200);
   controls.update();
 
-  // 2. Load Geospatial Datasets + real elevation + orthophoto metadata
+  // 2. Load Geospatial Datasets + real elevation + orthophoto metadata.
+  // Roads and the EMT line geometries stream in the background — they're
+  // only needed by layers that build after the city is already visible.
   setProgress(25, t('load.data'));
 
-  const [buildingsData, roadsData, naturalData, poisData, terrainData, orthoMeta, terrainGrid, servicesData, emtLines] = await Promise.all([
+  const [buildingsData, naturalData, poisData, terrainData, orthoMeta, terrainGrid, servicesData] = await Promise.all([
     fetchJSON('data/malaga_buildings_compact.json'),
-    fetchJSON('data/malaga_roads_compact.json'),
     fetchJSON('data/malaga_natural_compact.json'),
     fetchJSON('data/pois.json'),
     fetchJSON('data/terrain.json'),
     fetchJSON('data/ortho_meta.json').catch(() => null),
     fetchJSON('data/terrain_grid.json').catch(() => null),
-    fetchJSON('data/services.json').catch(() => null),
-    fetchJSON('data/live/emt_lines.json').catch(() => null)
+    fetchJSON('data/services.json').catch(() => null)
   ]);
+  const roadsPromise = fetchJSON('data/malaga_roads_compact.json');
+  const emtPromise = fetchJSON('data/live/emt_lines.json').catch(() => null);
+  let roadsData = null;
+  let emtLines = null;
 
   if (terrainGrid) setTerrainGrid(terrainGrid);
 
@@ -154,24 +158,44 @@ async function init() {
   buildTerrain(scene, orthoMeta, orthoTexture, buildingsData);
   const seaMesh = buildSea(scene, sunDirection);
 
-  // 4. Build City Buildings (12,130 footprints, LiDAR heights, chunked tiles)
-  setProgress(55, t('load.buildings'));
-  const cityResult = buildCityBuildings(buildingsData, landmarks);
-  cityResult.wallsMeshes.forEach(m => scene.add(m));
-  cityResult.roofsMeshes.forEach(m => scene.add(m));
-  cityResult.flatRoofMeshes.forEach(m => scene.add(m));
-  cityResult.clutterMeshes.forEach(m => scene.add(m));
-  cityResult.lodMeshes.forEach(m => scene.add(m));
-  if (cityResult.streetDetail) scene.add(cityResult.streetDetail);
+  // --- Progressive subsystem slots ----------------------------------------
+  // The render loop starts right after the terrain: every layer below fills
+  // in asynchronously, one slice per frame, so the city materializes while
+  // the user is already orbiting.
+  let cityResult = null;
+  let cityTiles = [];
+  let roadResult = null;
+  let vegResult = null;
+  let parkGround = null;
+  let streetLife = null;
+  let traffic = null;
+  let beachSand = null;
+  let landmarksGroup = null;
+  let harborLife = null;
+  let birds = null;
+  let serviceLayers = {};
+  let pedestrians = null;
+  let liveLayer = null;
+  let buildingIndex = null;
+  let totalVertices = 0;
+
+  const riverGuide = getGuadalmedinaLine(naturalData);
+
+  // Layer visibility is recorded rather than applied directly — toggles the
+  // user hits while a subsystem is still building take effect when it lands.
+  const wantedLayers = {
+    buildings: true, roads: true, trees: true, landmarks: true,
+    people: true, hospitals: true, metro: true, taxi: true, bus: true, emtLive: true
+  };
+  let buildingsVisible = true;
+  let treesVisible = true;
 
   // Distance-based LOD: near tiles render full detail, far tiles render the
   // merged LOD1 boxes (with hysteresis to avoid flicker at the threshold)
-  let buildingsVisible = true;
-  let treesVisible = true;
   const LOD_NEAR = 1250;
   const LOD_FAR = 1450;
   function updateBuildingLod() {
-    for (const tile of cityResult.tiles) {
+    for (const tile of cityTiles) {
       const dx = camera.position.x - tile.cx;
       const dz = camera.position.z - tile.cz;
       const dist = Math.hypot(dx, dz);
@@ -183,7 +207,7 @@ async function init() {
       if (tile.lod) tile.lod.visible = buildingsVisible && !showDetail;
     }
     const focusDist = camera.position.distanceTo(controls.target);
-    if (cityResult.streetDetail) {
+    if (cityResult?.streetDetail) {
       cityResult.streetDetail.visible = buildingsVisible && focusDist < 950;
     }
     // Tree LOD: detailed species meshes when close, crossed billboards far away
@@ -205,50 +229,55 @@ async function init() {
     }
   }
 
-  // 5. Build Road Network (13,298 calles, avenidas y paseos)
-  setProgress(70, t('load.roads'));
-  const riverGuide = getGuadalmedinaLine(naturalData);
-  const roadResult = buildRoadNetwork(scene, roadsData, riverGuide);
-
-  // 6. Build Vegetation (Palmeras de la Malagueta, parques y arbolado)
-  setProgress(80, t('load.trees'));
-  const vegResult = buildVegetation(scene, naturalData, landmarks);
-
-  // 6a. Park ground cover (grass patches, paths, benches, lamps, fountains, trees)
-  const parkGround = buildParkGround(scene, naturalData, vegResult.windTime, roadsData);
-
-  // 6b. Street life (sidewalks, OSM trees & lamps, parked cars)
-  setProgress(84, t('load.street'));
-  const streetLife = buildStreetLife(scene, roadsData, poisData, vegResult.windTime, riverGuide);
-
-  // 6c. Living traffic along the road network
-  const traffic = buildTraffic(scene, roadsData, riverGuide);
-
-  // 7. Build Water Features (Puerto, Guadalmedina, dársenas y espigones)
-  setProgress(88, t('load.port'));
-  buildWaterFeatures(scene, naturalData, roadsData);
-  const beachSand = buildBeachSand(scene, naturalData);
-  buildQuaySurfaces(scene, naturalData);
-
-  // 8. Build Iconic Landmarks (Alcazaba, Gibralfaro, Catedral, La Farola)
-  setProgress(94, t('load.landmarks'));
-  const landmarksGroup = buildLandmarks(scene, landmarks);
-  buildExtraLandmarks(landmarks, landmarksGroup);
-
-  // 8b. Harbor & beach life (boats, cruise ship, cranes, parasols, foam) + birds
-  const harborLife = buildHarborLife(scene, landmarks, beachSand.userData.sandSpots);
-  buildWaterfrontPromenade(scene);
-  const birds = buildBirds(scene);
-
-  // 8c. Services & transport layers (hospitals, metro, taxi ranks, bus stops)
-  const serviceLayers = buildServiceLayers(scene, servicesData);
-
-  // 8d. Animated pedestrians (rigged GLB people on footpaths, stops & beach)
-  const pedestrians = buildPedestrians(scene, roadsData, servicesData, poisData);
-
-  // 8e. Live city layer — real EMT bus positions, dead-reckoned along line routes
-  const liveLayer = buildLiveLayer(scene);
-  liveLayer.setRoutes(emtLines?.lines);
+  // Applies the recorded layer toggles to whatever exists right now — runs
+  // after every progressive build step and from the layer checkboxes.
+  function applyWantedLayers() {
+    buildingsVisible = wantedLayers.buildings;
+    treesVisible = wantedLayers.trees;
+    updateBuildingLod();
+    const r = wantedLayers.roads;
+    if (roadResult) {
+      if (roadResult.roadsMesh) roadResult.roadsMesh.visible = r;
+      if (roadResult.pavingMesh) roadResult.pavingMesh.visible = r;
+      if (roadResult.dirtMesh) roadResult.dirtMesh.visible = r;
+      if (roadResult.markingsMesh) roadResult.markingsMesh.visible = r;
+    }
+    if (streetLife) {
+      if (streetLife.sidewalksMesh) streetLife.sidewalksMesh.visible = r;
+      if (streetLife.lampPoles) streetLife.lampPoles.visible = r;
+      if (streetLife.lampHeads) streetLife.lampHeads.visible = r;
+      if (streetLife.lampPools) streetLife.lampPools.visible = r;
+      if (streetLife.cars) streetLife.cars.visible = r;
+      if (streetLife.carDetails) streetLife.carDetails.visible = r;
+      if (streetLife.carBlobs) streetLife.carBlobs.visible = r;
+      if (streetLife.treeBlobs) streetLife.treeBlobs.visible = treesVisible;
+      if (streetLife.treePits) streetLife.treePits.visible = treesVisible;
+    }
+    if (traffic) {
+      traffic.mesh.visible = r;
+      if (traffic.details) traffic.details.visible = r;
+      traffic.heads.visible = r;
+      traffic.tails.visible = r;
+      if (traffic.blobs) traffic.blobs.visible = r;
+    }
+    if (parkGround) {
+      if (parkGround.parkTreeBlobs) parkGround.parkTreeBlobs.visible = treesVisible;
+      if (parkGround.parkFurniture) parkGround.parkFurniture.visible = treesVisible;
+    }
+    if (vegResult) {
+      if (vegResult.palmMesh) vegResult.palmMesh.visible = treesVisible;
+      if (vegResult.greenMesh) vegResult.greenMesh.visible = treesVisible;
+    }
+    if (landmarksGroup) landmarksGroup.visible = wantedLayers.landmarks;
+    if (pedestrians) pedestrians.setVisible(wantedLayers.people);
+    for (const k of ['hospitals', 'metro', 'taxi', 'bus']) {
+      if (serviceLayers[k]) serviceLayers[k].visible = wantedLayers[k];
+    }
+    if (liveLayer) liveLayer.setVisible('buses', wantedLayers.emtLive);
+    // Freshly landed materials need the current night-lighting state
+    applyAuxLighting({ emissiveIntensity: currentEmissive });
+    _shadowForce = true;
+  }
 
   // 9. Initialize Interactive UI
   setProgress(98, t('load.ui'));
@@ -581,22 +610,22 @@ async function init() {
   function applyAuxLighting(preset) {
     const em = preset.emissiveIntensity ?? 0;
     currentEmissive = em;
-    if (cityResult.wallMats) {
+    if (cityResult?.wallMats) {
       for (const m of cityResult.wallMats) m.emissiveIntensity = em;
     }
-    if (streetLife.lampHeadMat) {
+    if (streetLife?.lampHeadMat) {
       streetLife.lampHeadMat.emissiveIntensity = Math.min(1, em * 1.3) * 2.4;
     }
-    if (streetLife.lampPoolMat) {
+    if (streetLife?.lampPoolMat) {
       streetLife.lampPoolMat.opacity = Math.min(1, em * 1.25) * 0.55;
     }
-    if (parkGround.parkLampMat) {
+    if (parkGround?.parkLampMat) {
       parkGround.parkLampMat.emissiveIntensity = Math.min(1, em * 1.3) * 2.0;
     }
-    if (landmarksGroup.userData?.glassMat) {
+    if (landmarksGroup?.userData?.glassMat) {
       landmarksGroup.userData.glassMat.emissiveIntensity = Math.min(1, em * 1.2) * 0.9;
     }
-    const glassMats = landmarksGroup.userData?.glassMats;
+    const glassMats = landmarksGroup?.userData?.glassMats;
     if (glassMats) {
       for (const gm of glassMats) gm.emissiveIntensity = Math.min(1, em * 1.2) * 0.9;
     }
@@ -606,10 +635,12 @@ async function init() {
       heightFogPass.uniforms.uFogColor.value.copy(scene.fog.color);
       heightFogPass.uniforms.uFogDensity.value = preset.haze ?? 0.0003;
     }
+    const k = Math.min(1, em * 1.5);
     if (traffic) {
-      const k = Math.min(1, em * 1.5);
       traffic.headMat.emissiveIntensity = k * 3.0;
       traffic.tailMat.emissiveIntensity = k * 2.2;
+    }
+    if (liveLayer) {
       liveLayer.headMat.emissiveIntensity = k * 3.0;
       liveLayer.tailMat.emissiveIntensity = k * 2.2;
     }
@@ -714,52 +745,17 @@ async function init() {
       applyAuxLighting(preset);
     },
     onToggleLayer: (layerName, visible) => {
-      if (layerName === 'buildings') {
-        buildingsVisible = visible; _shadowForce = true;
-        updateBuildingLod();
-      } else if (layerName === 'roads') {
-        if (roadResult.roadsMesh) roadResult.roadsMesh.visible = visible;
-        if (roadResult.pavingMesh) roadResult.pavingMesh.visible = visible;
-        if (roadResult.dirtMesh) roadResult.dirtMesh.visible = visible;
-        if (roadResult.markingsMesh) roadResult.markingsMesh.visible = visible;
-        if (streetLife.sidewalksMesh) streetLife.sidewalksMesh.visible = visible;
-        if (streetLife.lampPoles) streetLife.lampPoles.visible = visible;
-        if (streetLife.lampHeads) streetLife.lampHeads.visible = visible;
-        if (streetLife.lampPools) streetLife.lampPools.visible = visible;
-        if (streetLife.cars) streetLife.cars.visible = visible;
-        if (streetLife.carDetails) streetLife.carDetails.visible = visible;
-        if (streetLife.carBlobs) streetLife.carBlobs.visible = visible;
-        if (traffic) {
-          traffic.mesh.visible = visible;
-          if (traffic.details) traffic.details.visible = visible;
-          traffic.heads.visible = visible;
-          traffic.tails.visible = visible;
-          if (traffic.blobs) traffic.blobs.visible = visible;
-        }
-      } else if (layerName === 'trees') {
-        treesVisible = visible; _shadowForce = true;
-        if (vegResult.palmMesh) vegResult.palmMesh.visible = visible;
-        if (vegResult.greenMesh) vegResult.greenMesh.visible = visible;
-        if (streetLife.treeBlobs) streetLife.treeBlobs.visible = visible;
-        if (streetLife.treePits) streetLife.treePits.visible = visible;
-        if (parkGround.parkTreeBlobs) parkGround.parkTreeBlobs.visible = visible;
-        if (parkGround.parkFurniture) parkGround.parkFurniture.visible = visible;
-        updateBuildingLod();
-      } else if (layerName === 'landmarks') {
-        landmarksGroup.visible = visible;
-      } else if (layerName === 'people') {
-        pedestrians.setVisible(visible);
-      } else if (layerName === 'hospitals' || layerName === 'metro' || layerName === 'taxi' || layerName === 'bus') {
-        if (serviceLayers[layerName]) serviceLayers[layerName].visible = visible;
-      } else if (layerName === 'emtLive') {
-        liveLayer.setVisible('buses', visible);
-      }
+      if (!(layerName in wantedLayers)) return;
+      wantedLayers[layerName] = visible;
+      _shadowForce = true;
+      applyWantedLayers();
     },
     onServiceLayerChange: (key) => {
       if (!key) return;
-      const group = serviceLayers[key];
-      if (group && !group.visible) {
-        group.visible = true;
+      wantedLayers[key] = true;
+      const needsCheck = serviceLayers[key] && !serviceLayers[key].visible;
+      applyWantedLayers();
+      if (needsCheck) {
         const cb = appContainer.querySelector(`#toggle-${key}`);
         if (cb) cb.checked = true;
       }
@@ -774,7 +770,7 @@ async function init() {
       flyTo.flyTo(camPos, new THREE.Vector3(x, elev + 8, z), 2.0);
     },
     getLiveFrame: (filter) => {
-      const st = liveLayer.status();
+      const st = liveLayer ? liveLayer.status() : { busAge: null };
       const L = filter?.line && emtLines?.lines?.[filter.line];
       return {
         img: orthoTexture?.image,
@@ -796,12 +792,13 @@ async function init() {
             })
           }))
           .filter((r) => r.stops.length > 1) : null,
-        buses: [...liveLayer.buses.entries()]
+        buses: liveLayer ? [...liveLayer.buses.entries()]
           .filter(([, b]) => b.cx != null)
-          .map(([id, b]) => ({ id: String(id), line: b.line, dir: b.dir, x: b.cx, z: b.cz }))
+          .map(([id, b]) => ({ id: String(id), line: b.line, dir: b.dir, x: b.cx, z: b.cz })) : []
       };
     },
     onSelectLiveBus: (bus) => {
+      if (!liveLayer) return;
       stopCinematic();
       closeGuide();
       ui.toggleLiveMap(false);
@@ -820,9 +817,10 @@ async function init() {
       img: orthoTexture?.image,
       ortho: mmBounds,
       coast: shipCoast(),
-      ships: [...liveLayer.ships.entries()].map(([id, s]) => toShipView(id, s))
+      ships: liveLayer ? [...liveLayer.ships.entries()].map(([id, s]) => toShipView(id, s)) : []
     }),
     onSelectLiveShip: (ship) => {
+      if (!liveLayer) return;
       stopCinematic();
       closeGuide();
       ui.toggleShipMap(false);
@@ -951,8 +949,7 @@ async function init() {
     ui.hideGuide();
   }
 
-  // --- Click-to-inspect buildings ---
-  const buildingIndex = buildBuildingIndex(buildingsData);
+  // --- Click-to-inspect buildings (index built in the progressive queue) ---
   const raycaster = new THREE.Raycaster();
   const _ndc = new THREE.Vector2();
   const highlightGroup = new THREE.Group();
@@ -1028,7 +1025,7 @@ async function init() {
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(_ndc, camera);
-    const shipTargets = liveLayer.getShipMeshes().filter((m) => m.visible && m.count > 0);
+    const shipTargets = liveLayer ? liveLayer.getShipMeshes().filter((m) => m.visible && m.count > 0) : [];
     if (shipTargets.length) {
       const shipHit = raycaster.intersectObjects(shipTargets, false)[0];
       if (shipHit?.instanceId != null) {
@@ -1042,9 +1039,11 @@ async function init() {
       }
     }
     const targets = [];
-    for (const m of cityResult.wallsMeshes) if (m.visible) targets.push(m);
-    for (const m of cityResult.lodMeshes) if (m.visible) targets.push(m);
-    const hits = raycaster.intersectObjects(targets, false);
+    if (cityResult && buildingIndex) {
+      for (const m of cityResult.wallsMeshes) if (m.visible) targets.push(m);
+      for (const m of cityResult.lodMeshes) if (m.visible) targets.push(m);
+    }
+    const hits = targets.length ? raycaster.intersectObjects(targets, false) : [];
     if (hits.length > 0) {
       const p = hits[0].point;
       const found = buildingIndex.findAt(p.x, p.z);
@@ -1216,17 +1215,6 @@ async function init() {
     startShowReel();
   });
 
-  // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, getTerrainElevation, projectToLocal, startGuidedTour };
-
-  // Hide loading overlay
-  setProgress(100, t('load.done'));
-  setTimeout(() => {
-    loadingOverlay.classList.add('hidden');
-    // Queued from the landing's "Recorrido guiado" CTA during loading
-    if (window.__malagaPendingTour) { window.__malagaPendingTour = false; startGuidedTour(); }
-  }, 400);
-
   // Handle window resize
   window.addEventListener('resize', () => {
     const w = appContainer.clientWidth;
@@ -1237,9 +1225,6 @@ async function init() {
     resizePostprocessing(w, h);
   });
 
-  const totalVertices = cityResult.wallsMeshes.reduce(
-    (sum, m) => sum + m.geometry.attributes.position.count, 0
-  );
   const waterTime = seaMesh.material.uniforms?.time;
 
   // Sun screen position for god rays / lens flare
@@ -1329,7 +1314,7 @@ async function init() {
     }
 
     // 3c. Vegetation wind sway
-    if (vegResult.windTime) vegResult.windTime.value = elapsed;
+    if (vegResult?.windTime) vegResult.windTime.value = elapsed;
 
     // 3d. Distance-based LOD for building tiles
     updateBuildingLod();
@@ -1339,10 +1324,10 @@ async function init() {
 
     // 3f. Living city: traffic, birds, shoreline foam, drifting clouds
     if (traffic) traffic.update(delta);
-    liveLayer.update(delta);
+    if (liveLayer) liveLayer.update(delta);
     if (pedestrians) pedestrians.update(delta, camera, controls.target);
     if (birds) birds.update(elapsed);
-    if (harborLife.foamMat?.map) harborLife.foamMat.map.offset.x -= delta * 0.035;
+    if (harborLife?.foamMat?.map) harborLife.foamMat.map.offset.x -= delta * 0.035;
     if (sky?.material?.uniforms?.time) sky.material.uniforms.time.value += delta * 30;
 
     // 3g. God rays / lens flare toward the sun
@@ -1371,7 +1356,7 @@ async function init() {
     if (fpsTime >= 1.0) {
       const fps = frameCount / fpsTime;
       ui.updateStats(t('stats.text', { fps: Math.round(fps), verts: totalVertices }));
-      const ls = liveLayer.status();
+      const ls = liveLayer ? liveLayer.status() : { buses: 0, busAge: null, pollAge: null, ships: 0 };
       if (ls.busAge != null) {
         const age = t('live.age', { age: ls.busAge < 90 ? Math.max(1, Math.round(ls.busAge)) + ' s' : Math.round(ls.busAge / 60) + ' min' });
         const retry = ls.pollAge != null && ls.pollAge > 160 ? t('live.retry') : '';
@@ -1394,6 +1379,95 @@ async function init() {
   }
 
   animate();
+
+  // First interactive frame reached — fade the loader and stream the rest
+  // of the city in live, one slice per rendered frame.
+  setTimeout(() => loadingOverlay.classList.add('hidden'), 250);
+  streamCity();
+
+  // Each build step yields at least one rendered frame so orbiting, tours
+  // and buttons stay responsive while districts materialize.
+  async function streamCity() {
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    try {
+      // Buildings: chunked accumulation, then per-tile merges streamed
+      // near-camera-first so the opening district appears first.
+      setProgress(55, t('load.buildings'));
+      const task = buildCityBuildings(buildingsData, landmarks, { x: controls.target.x, z: controls.target.z });
+      while (!task.step(24)) await frame();
+      for (;;) {
+        const res = task.merge(16);
+        for (const m of res.meshes) {
+          scene.add(m);
+          totalVertices += m.geometry.attributes.position?.count || 0;
+        }
+        cityTiles = task.tiles;
+        updateBuildingLod();
+        if (res.done) break;
+        await frame();
+      }
+      cityResult = task.finish();
+      cityTiles = cityResult.tiles;
+      if (cityResult.streetDetail) scene.add(cityResult.streetDetail);
+      applyWantedLayers();
+
+      setProgress(70, t('load.roads'));
+      await frame();
+      roadsData = await roadsPromise.catch(() => null);
+      if (roadsData) {
+        roadResult = buildRoadNetwork(scene, roadsData, riverGuide);
+        applyWantedLayers();
+      }
+
+      setProgress(80, t('load.trees'));
+      await frame();
+      vegResult = buildVegetation(scene, naturalData, landmarks);
+      if (roadsData) parkGround = buildParkGround(scene, naturalData, vegResult.windTime, roadsData);
+      applyWantedLayers();
+
+      setProgress(84, t('load.street'));
+      await frame();
+      if (roadsData) {
+        streetLife = buildStreetLife(scene, roadsData, poisData, vegResult.windTime, riverGuide);
+        traffic = buildTraffic(scene, roadsData, riverGuide);
+        applyWantedLayers();
+      }
+
+      setProgress(88, t('load.port'));
+      await frame();
+      buildWaterFeatures(scene, naturalData, roadsData);
+      beachSand = buildBeachSand(scene, naturalData);
+      buildQuaySurfaces(scene, naturalData);
+
+      setProgress(94, t('load.landmarks'));
+      await frame();
+      landmarksGroup = buildLandmarks(scene, landmarks);
+      buildExtraLandmarks(landmarks, landmarksGroup);
+      harborLife = buildHarborLife(scene, landmarks, beachSand.userData.sandSpots);
+      buildWaterfrontPromenade(scene);
+      birds = buildBirds(scene);
+      applyWantedLayers();
+
+      await frame();
+      serviceLayers = buildServiceLayers(scene, servicesData);
+      if (roadsData) pedestrians = buildPedestrians(scene, roadsData, servicesData, poisData);
+      emtLines = await emtPromise;
+      liveLayer = buildLiveLayer(scene);
+      liveLayer.setRoutes(emtLines?.lines);
+      applyWantedLayers();
+
+      await frame();
+      buildingIndex = buildBuildingIndex(buildingsData);
+
+      setProgress(100, t('load.done'));
+      // Debug handle for inspection / tooling
+      window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, getTerrainElevation, projectToLocal, startGuidedTour };
+      // Queued from the landing's "Recorrido guiado" CTA during loading
+      if (window.__malagaPendingTour) { window.__malagaPendingTour = false; startGuidedTour(); }
+    } catch (err) {
+      console.error('Progressive build failed:', err);
+    }
+  }
 }
 
 // Boot the application

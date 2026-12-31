@@ -1240,7 +1240,7 @@ export function buildSea(scene, sunDirection = new THREE.Vector3(0.5, 0.6, -0.5)
  * Merges thousands of building footprints into clean BufferGeometry with UV-mapped
  * procedural stucco facades and terracotta tiled gabled roofs.
  */
-export function buildCityBuildings(buildingsData, landmarksList = []) {
+export function buildCityBuildings(buildingsData, landmarksList = [], focus = null) {
   const FACADE_VARIANT_COUNT = 6;
   const facadeSets = [];
   for (let i = 0; i < FACADE_VARIANT_COUNT; i++) facadeSets.push(createFacadeTextureSet(i));
@@ -1659,7 +1659,14 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
     return false;
   };
 
-  for (let i = 0; i < buildings.length; i++) {
+  // Accumulation phase — extrudes footprints within a millisecond budget per
+  // call so the boot can stream districts in instead of blocking on one pass.
+  let cursor = 0;
+  function step(budgetMs = 24) {
+    if (!buildings.length) return true;
+    const deadline = performance.now() + budgetMs;
+    do {
+      const i = cursor++;
     const b = buildings[i];
     const ring = b.ring;
     if (!ring || ring.length < 4) continue;
@@ -1948,6 +1955,8 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
         area: area
       });
     }
+    } while (cursor < buildings.length && performance.now() < deadline);
+    return cursor >= buildings.length;
   }
 
   // Shared wall materials per facade variant (vertex colors carry per-building
@@ -2094,108 +2103,167 @@ export function buildCityBuildings(buildingsData, landmarksList = []) {
   let mergedClutter = 0;
   let mergedLod = 0;
 
-  for (const [key, geos] of wallTiles) {
-    const merged = safeMergeGeometries(geos, `walls tile ${key}`);
-    if (!merged) continue;
-    const variant = parseInt(key.split('|')[0], 10);
-    const mesh = new THREE.Mesh(merged, wallMats[variant] || wallMats[0]);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = `malaga_walls_${key}`;
-    wallsMeshes.push(mesh);
-    tileEntry(key.split('|')[1]).detail.push(mesh);
-    mergedBuildings += geos.length;
+  // Merge phase — one job per tile so merged meshes can stream into the
+  // scene over several frames instead of a single blocking pass. The job
+  // list is built lazily on the first merge() call, once step() has filled
+  // the tile maps.
+  let mergeJobs = null;
+  function buildMergeJobs() {
+    const mergeJobs = [];
+    for (const [key, geos] of wallTiles) {
+    mergeJobs.push({ key: key.split('|')[1], run: () => {
+      const merged = safeMergeGeometries(geos, `walls tile ${key}`);
+      if (!merged) return null;
+      const variant = parseInt(key.split('|')[0], 10);
+      const mesh = new THREE.Mesh(merged, wallMats[variant] || wallMats[0]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = `malaga_walls_${key}`;
+      wallsMeshes.push(mesh);
+      tileEntry(key.split('|')[1]).detail.push(mesh);
+      mergedBuildings += geos.length;
+      return mesh;
+    }});
   }
 
   for (const [key, geos] of roofTiles) {
-    const merged = safeMergeGeometries(geos, `roofs tile ${key}`);
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, roofMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = `malaga_roofs_${key}`;
-    roofsMeshes.push(mesh);
-    tileEntry(key).detail.push(mesh);
-    mergedRoofs += geos.length;
+    mergeJobs.push({ key, run: () => {
+      const merged = safeMergeGeometries(geos, `roofs tile ${key}`);
+      if (!merged) return null;
+      const mesh = new THREE.Mesh(merged, roofMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = `malaga_roofs_${key}`;
+      roofsMeshes.push(mesh);
+      tileEntry(key).detail.push(mesh);
+      mergedRoofs += geos.length;
+      return mesh;
+    }});
   }
 
   for (const [key, geos] of flatTiles) {
-    const merged = safeMergeGeometries(geos, `flat roofs tile ${key}`);
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, flatRoofMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = `malaga_flatroofs_${key}`;
-    flatRoofMeshes.push(mesh);
-    tileEntry(key).detail.push(mesh);
-    mergedFlat += geos.length;
+    mergeJobs.push({ key, run: () => {
+      const merged = safeMergeGeometries(geos, `flat roofs tile ${key}`);
+      if (!merged) return null;
+      const mesh = new THREE.Mesh(merged, flatRoofMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = `malaga_flatroofs_${key}`;
+      flatRoofMeshes.push(mesh);
+      tileEntry(key).detail.push(mesh);
+      mergedFlat += geos.length;
+      return mesh;
+    }});
   }
 
   for (const [key, geos] of clutterTiles) {
-    const merged = safeMergeGeometries(geos, `roof clutter tile ${key}`);
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, clutterMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = `malaga_clutter_${key}`;
-    clutterMeshes.push(mesh);
-    tileEntry(key).detail.push(mesh);
-    mergedClutter += geos.length;
+    mergeJobs.push({ key, run: () => {
+      const merged = safeMergeGeometries(geos, `roof clutter tile ${key}`);
+      if (!merged) return null;
+      const mesh = new THREE.Mesh(merged, clutterMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = `malaga_clutter_${key}`;
+      clutterMeshes.push(mesh);
+      tileEntry(key).detail.push(mesh);
+      mergedClutter += geos.length;
+      return mesh;
+    }});
   }
 
   for (const [key, geos] of lodTiles) {
-    const merged = safeMergeGeometries(geos, `LOD tile ${key}`);
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, lodMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = `malaga_lod_${key}`;
-    mesh.visible = false;
-    lodMeshes.push(mesh);
-    tileEntry(key).lod = mesh;
-    mergedLod += geos.length;
+    mergeJobs.push({ key, run: () => {
+      const merged = safeMergeGeometries(geos, `LOD tile ${key}`);
+      if (!merged) return null;
+      const mesh = new THREE.Mesh(merged, lodMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = `malaga_lod_${key}`;
+      mesh.visible = false;
+      lodMeshes.push(mesh);
+      tileEntry(key).lod = mesh;
+      mergedLod += geos.length;
+      return mesh;
+    }});
   }
 
-  // Instanced street-level details (unit box scaled per instance)
-  let streetDetail = null;
-  if (streetDetailInstances.length > 0) {
-    const unitBox = new THREE.BoxGeometry(1, 1, 1);
-    const detailMat = new THREE.MeshStandardMaterial({
-      roughness: 0.72,
-      metalness: 0.12,
-      envMapIntensity: 0.6
-    });
-    streetDetail = new THREE.InstancedMesh(unitBox, detailMat, streetDetailInstances.length);
-    const dummy = new THREE.Object3D();
-    dummy.rotation.order = 'YXZ';
-    const col = new THREE.Color();
-    streetDetailInstances.forEach((d, i) => {
-      dummy.position.set(d.x, d.y, d.z);
-      dummy.rotation.set(d.tilt || 0, d.yaw || 0, 0);
-      dummy.scale.set(d.sx, d.sy, d.sz);
-      dummy.updateMatrix();
-      streetDetail.setMatrixAt(i, dummy.matrix);
-      col.copy(d.color);
-      streetDetail.setColorAt(i, col);
-    });
-    streetDetail.castShadow = true;
-    streetDetail.receiveShadow = true;
-    streetDetail.name = 'malaga_street_detail';
-    streetDetail.frustumCulled = false;
+    // Near-camera tiles merge first so the district under the opening shot
+    // materializes before the outskirts.
+    if (focus) {
+      for (const job of mergeJobs) {
+        const tc = tileCenters.get(job.key);
+        const cx = tc ? tc.x / tc.n : 0;
+        const cz = tc ? tc.z / tc.n : 0;
+        job.d = (cx - focus.x) * (cx - focus.x) + (cz - focus.z) * (cz - focus.z);
+      }
+      mergeJobs.sort((a, b) => a.d - b.d);
+    }
+    return mergeJobs;
   }
 
-  console.log(`Merged ${mergedBuildings} building bodies, ${mergedRoofs} gabled roofs, ${mergedFlat} flat roofs, ${mergedClutter} clutter pieces, ${streetDetailInstances.length} street details and ${mergedLod} LOD boxes into ${wallsMeshes.length} spatial tiles.`);
+  let mergeCursor = 0;
+  function merge(budgetMs = 16) {
+    if (mergeJobs === null) mergeJobs = buildMergeJobs();
+    const meshes = [];
+    if (!mergeJobs.length) return { done: true, meshes };
+    const deadline = performance.now() + budgetMs;
+    do {
+      const mesh = mergeJobs[mergeCursor++].run();
+      if (mesh) meshes.push(mesh);
+    } while (mergeCursor < mergeJobs.length && performance.now() < deadline);
+    return { done: mergeCursor >= mergeJobs.length, meshes };
+  }
+
+  function finish() {
+    // Instanced street-level details (unit box scaled per instance)
+    let streetDetail = null;
+    if (streetDetailInstances.length > 0) {
+      const unitBox = new THREE.BoxGeometry(1, 1, 1);
+      const detailMat = new THREE.MeshStandardMaterial({
+        roughness: 0.72,
+        metalness: 0.12,
+        envMapIntensity: 0.6
+      });
+      streetDetail = new THREE.InstancedMesh(unitBox, detailMat, streetDetailInstances.length);
+      const dummy = new THREE.Object3D();
+      dummy.rotation.order = 'YXZ';
+      const col = new THREE.Color();
+      streetDetailInstances.forEach((d, i) => {
+        dummy.position.set(d.x, d.y, d.z);
+        dummy.rotation.set(d.tilt || 0, d.yaw || 0, 0);
+        dummy.scale.set(d.sx, d.sy, d.sz);
+        dummy.updateMatrix();
+        streetDetail.setMatrixAt(i, dummy.matrix);
+        col.copy(d.color);
+        streetDetail.setColorAt(i, col);
+      });
+      streetDetail.castShadow = true;
+      streetDetail.receiveShadow = true;
+      streetDetail.name = 'malaga_street_detail';
+      streetDetail.frustumCulled = false;
+    }
+
+    console.log(`Merged ${mergedBuildings} building bodies, ${mergedRoofs} gabled roofs, ${mergedFlat} flat roofs, ${mergedClutter} clutter pieces, ${streetDetailInstances.length} street details and ${mergedLod} LOD boxes into ${wallsMeshes.length} spatial tiles.`);
+
+    return {
+      wallsMeshes,
+      roofsMeshes,
+      flatRoofMeshes,
+      clutterMeshes,
+      lodMeshes,
+      streetDetail,
+      tiles: Array.from(tileMap.values()),
+      wallMats,
+      landmarks: landmarkBuildings
+    };
+  }
 
   return {
-    wallsMeshes,
-    roofsMeshes,
-    flatRoofMeshes,
-    clutterMeshes,
-    lodMeshes,
-    streetDetail,
-    tiles: Array.from(tileMap.values()),
-    wallMats,
-    landmarks: landmarkBuildings
+    total: buildings.length,
+    step,
+    merge,
+    finish,
+    get tiles() { return Array.from(tileMap.values()); }
   };
 }
 
