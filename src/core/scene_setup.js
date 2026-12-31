@@ -6752,11 +6752,11 @@ export function buildWaterfrontPromenade(scene) {
   // ============================================================
   // 1. PALMERAL PERGOLA — wavy box beam + hanging slats + supports
   // ============================================================
-  // Path hugging the Muelle 2 quay edge (~15-20 m inland from the waterline,
-  // sampled from terrain), from Plaza de la Marina to the Pompidou corner.
+  // Path along the Muelle 2 promenade strip, ~15-20 m landward of the probed
+  // waterline, from Plaza de la Marina to the Pompidou corner.
   const pergPts = [
-    [262, -528], [295, -508], [340, -501], [385, -499],
-    [432, -503], [479, -463], [526, -441], [573, -420], [602, -404]
+    [270, -505], [320, -495], [400, -475], [480, -430],
+    [560, -410], [620, -385]
   ].map(([x, z]) => new THREE.Vector3(x, 0, z));
   const pergCurve = new THREE.CatmullRomCurve3(pergPts);
   const pergLen = pergCurve.getLength();
@@ -6764,10 +6764,81 @@ export function buildWaterfrontPromenade(scene) {
   const geos = [];
 
   // ============================================================
+  // 1b. PALMERAL PERGOLA — rebuilt after the real structure:
+  // sinuous spine beam on sparse paired columns carrying ~230 white
+  // slats cantilevered ~9 m landward with varied droop
+  // ============================================================
+  {
+    const seg = (a, b, w, h, color) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+      const len = Math.hypot(dx, dy, dz);
+      if (len < 0.01) return;
+      const g = new THREE.BoxGeometry(len, h, w);
+      g.rotateZ(Math.asin(dy / len));
+      g.rotateY(Math.atan2(-dz, dx));
+      g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+      geos.push(painted(g, color));
+    };
+    const TOP = 5.6, STEP = 1.5;
+    let prevSpine = null;
+    for (let i = 0, s = 0; s <= pergLen; i++, s = i * STEP) {
+      const t = Math.min(s / pergLen, 1);
+      const p = pergCurve.getPointAt(t);
+      const tan = pergCurve.getTangentAt(t);
+      const nx = -tan.z, nz = tan.x;               // landward normal (authored frame)
+      const wave = 3.0 * Math.sin((Math.PI * 2 * s) / 42);
+      const cx = p.x + nx * wave, cz = p.z + nz * wave;
+      const e = Math.max(elevWF(cx, cz), 0.4);
+      const y = e + TOP;
+      // spine beam: 1.6 m deep box, segmented along the sine
+      const spine = [cx, y - 0.95, cz];
+      if (prevSpine) seg(prevSpine, spine, 0.85, 1.6, whiteCol);
+      prevSpine = spine;
+      // slat: 11 m blade perpendicular to the spine, long cantilever landward
+      const droop = 0.03 + 0.12 * Math.sin(i * 1.9 + 0.6);
+      const slat = new THREE.BoxGeometry(0.42, 0.12, 11.0);
+      slat.rotateX(droop);
+      slat.rotateY(Math.atan2(-tan.z, tan.x) + 0.10 * Math.sin(i * 0.7));
+      slat.translate(cx + nx * 1.9, y, cz + nz * 1.9);
+      geos.push(painted(slat, whiteCol));
+      // paired columns every ~13.5 m, splayed slightly into a shallow V
+      if (i % 9 === 0 && s > 2 && s < pergLen - 2) {
+        for (const sd of [-0.9, 0.9]) {
+          const col = new THREE.BoxGeometry(0.26, TOP + 0.4, 0.26);
+          col.rotateZ(sd * 0.06);
+          col.rotateY(Math.atan2(-tan.z, tan.x));
+          col.translate(cx + tan.x * sd + nx * 1.6, e + (TOP + 0.4) / 2, cz + tan.z * sd + nz * 1.6);
+          geos.push(painted(col, whiteCol));
+        }
+      }
+    }
+    // Leaning white light pylons along the quay edge (the Palmeral masts)
+    for (let s = 16; s < pergLen - 8; s += 38) {
+      const t = s / pergLen;
+      const p = pergCurve.getPointAt(t);
+      const tan = pergCurve.getTangentAt(t);
+      const wx = tan.z, wz = -tan.x;               // seaward normal
+      const px = p.x + wx * 13, pz = p.z + wz * 13;
+      const e = elevWF(px, pz);
+      if (e < 0.35 || e > 4) continue;             // stay on the apron
+      const yaw = Math.atan2(-tan.z, tan.x);
+      const plinth = new THREE.BoxGeometry(2.0, 0.7, 1.4);
+      plinth.rotateY(yaw);
+      plinth.translate(px, e + 0.35, pz);
+      geos.push(painted(plinth, whiteCol));
+      const pyl = new THREE.BoxGeometry(0.5, 9.5, 0.5);
+      pyl.rotateX(-0.16);                          // lean toward the water
+      pyl.rotateY(yaw);
+      pyl.translate(px + wx * 0.9, e + 5.1, pz + wz * 0.9);
+      geos.push(painted(pyl, whiteCol));
+    }
+  }
+
+  // ============================================================
   // 2. PAVILIONS, WATER SHEET, BENCHES on the Palmeral
   // ============================================================
   // Two low glazed pavilions (Alborania / maritime-station type volumes)
-  for (const [px, pz, w, d, h, yaw] of [[336, -490, 17, 11, 6.5, 0.5], [452, -470, 13, 10, 5.5, 0.35]]) {
+  for (const [px, pz, w, d, h, yaw] of [[336, -466, 17, 11, 6.5, 0.5], [452, -420, 13, 10, 5.5, 0.35]]) {
     const e = Math.max(elevWF(px, pz), 0.5);
     const body = new THREE.BoxGeometry(w, h, d);
     body.rotateY(yaw); body.translate(px, e + h / 2, pz);
