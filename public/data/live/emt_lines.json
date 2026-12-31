@@ -1,240 +1,11613 @@
 {
- "fetchedAt": "2026-12-31T09:54:28.571Z",
+ "fetchedAt": "2026-12-31T09:59:10.060Z",
  "lines": {
   "1": {
    "name": "Parque del Sur - Alameda Principal - San Andrés",
    "s1": "San Andrés",
-   "s2": "Parque del Sur"
+   "s2": "Parque del Sur",
+   "r1": [
+    [
+     -4.4222507,
+     36.737835,
+     "Postas - Lorenza Correa"
+    ],
+    [
+     -4.4235854,
+     36.73573,
+     "Emilio Díaz"
+    ],
+    [
+     -4.422321,
+     36.734028,
+     "San Juan Bosco - Albéniz"
+    ],
+    [
+     -4.4218493,
+     36.732384,
+     "San Juan Bosco - Segalerva"
+    ],
+    [
+     -4.4214997,
+     36.730183,
+     "Eduardo Domínguez Ávila"
+    ],
+    [
+     -4.4204803,
+     36.72956,
+     "Plaza de Capuchinos"
+    ],
+    [
+     -4.419164,
+     36.73055,
+     "Alameda Capuchinos"
+    ],
+    [
+     -4.417219,
+     36.73202,
+     "Alameda Capuchinos - Olletas"
+    ],
+    [
+     -4.4155602,
+     36.732513,
+     "Cristo Epidemia - Fuente Olletas"
+    ],
+    [
+     -4.4147544,
+     36.72929,
+     "Cristo de la Epidemia - Tejeros"
+    ],
+    [
+     -4.4140153,
+     36.72701,
+     "Plaza de la Victoria"
+    ],
+    [
+     -4.416717,
+     36.723293,
+     "Plaza de la Merced"
+    ],
+    [
+     -4.4133034,
+     36.72041,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4162693,
+     36.71953,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.418946,
+     36.71878,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.422057,
+     36.717865,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.4267535,
+     36.716938,
+     "Av. Andalucía - Hacienda"
+    ],
+    [
+     -4.426784,
+     36.71526,
+     "Cuarteles - Perchel"
+    ],
+    [
+     -4.429303,
+     36.71278,
+     "Cuarteles - Eslava"
+    ],
+    [
+     -4.4314823,
+     36.711132,
+     "Héroe de Sostoa - Estación"
+    ],
+    [
+     -4.434483,
+     36.70874,
+     "Héroe de Sostoa - La Isla"
+    ],
+    [
+     -4.437131,
+     36.70665,
+     "Héroe de Sostoa - Jardín Abadía"
+    ],
+    [
+     -4.439438,
+     36.70484,
+     "Héroe de Sostoa - Obras Públicas"
+    ],
+    [
+     -4.44196,
+     36.703667,
+     "Europa - Mercadillo"
+    ],
+    [
+     -4.4466333,
+     36.7024,
+     "Europa - Dos Hermanas"
+    ],
+    [
+     -4.449624,
+     36.70149,
+     "Europa - El Torcal"
+    ],
+    [
+     -4.451877,
+     36.70044,
+     "Europa - San Andrés"
+    ],
+    [
+     -4.4542956,
+     36.699062,
+     "Europa - Vistafranca"
+    ],
+    [
+     -4.45557,
+     36.69834,
+     "Europa - La Luz"
+    ],
+    [
+     -4.45684,
+     36.697647,
+     "Europa - Isaac Peral"
+    ],
+    [
+     -4.4584746,
+     36.69678,
+     "Europa - Churriana"
+    ],
+    [
+     -4.4610763,
+     36.69521,
+     "Europa - Santa Bárbara"
+    ]
+   ],
+   "r2": [
+    [
+     -4.463751,
+     36.692966,
+     "Hermanos Lumière"
+    ],
+    [
+     -4.460172,
+     36.695618,
+     "Europa - Santa Bárbara"
+    ],
+    [
+     -4.4581833,
+     36.69668,
+     "Europa - Churriana"
+    ],
+    [
+     -4.4563174,
+     36.697674,
+     "Europa - Isaac Peral"
+    ],
+    [
+     -4.454258,
+     36.69883,
+     "Europa - Vistafranca"
+    ],
+    [
+     -4.451703,
+     36.700253,
+     "Europa - San Andrés"
+    ],
+    [
+     -4.4487414,
+     36.701595,
+     "Europa - El Torcal"
+    ],
+    [
+     -4.445263,
+     36.702087,
+     "Paloma - Europa"
+    ],
+    [
+     -4.442686,
+     36.70094,
+     "Paloma - Girón"
+    ],
+    [
+     -4.4383025,
+     36.7026,
+     "La Hoz - Mercado de Huelin"
+    ],
+    [
+     -4.4361143,
+     36.705757,
+     "Ayala - Jardín de la Abadía"
+    ],
+    [
+     -4.4344482,
+     36.70729,
+     "Ayala - Iglesia"
+    ],
+    [
+     -4.431534,
+     36.709717,
+     "Ayala - Los Arcos"
+    ],
+    [
+     -4.4289823,
+     36.711807,
+     "Salitre - Jacinto Verdaguer"
+    ],
+    [
+     -4.426588,
+     36.71419,
+     "Salitre - Pasillo del Matadero"
+    ],
+    [
+     -4.42704,
+     36.71586,
+     "Av. Aurora - Correos"
+    ],
+    [
+     -4.42142,
+     36.717876,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4190254,
+     36.718536,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4155726,
+     36.7195,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.413638,
+     36.720043,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.416318,
+     36.723602,
+     "Victoria- Plaza de la Merced"
+    ],
+    [
+     -4.4146047,
+     36.725758,
+     "Victoria"
+    ],
+    [
+     -4.413547,
+     36.7274,
+     "Compás de la Victoria"
+    ],
+    [
+     -4.4137077,
+     36.729034,
+     "Fernando el Católico"
+    ],
+    [
+     -4.415068,
+     36.731037,
+     "Cristo Epidemia - Colegio"
+    ],
+    [
+     -4.416382,
+     36.732986,
+     "Plaza Fuente Olletas"
+    ],
+    [
+     -4.418102,
+     36.732,
+     "Alameda Barceló - San Miguel"
+    ],
+    [
+     -4.420457,
+     36.731308,
+     "Alameda Barceló - Monserrat"
+    ],
+    [
+     -4.4217486,
+     36.73255,
+     "San Juan Bosco - Segalerva"
+    ],
+    [
+     -4.4222836,
+     36.734287,
+     "San Juan Bosco - Albéniz"
+    ],
+    [
+     -4.4225698,
+     36.737026,
+     "San Juan Bosco - Padre Manjón"
+    ],
+    [
+     -4.4210634,
+     36.737507,
+     "Florencia"
+    ]
+   ]
   },
   "2": {
    "name": "Alameda Principal - Alegría de la Huerta",
    "s1": "Kennedy",
-   "s2": "Alameda Principal"
+   "s2": "Alameda Principal",
+   "r1": [
+    [
+     -4.4246693,
+     36.717873,
+     "Atarazanas"
+    ],
+    [
+     -4.4250216,
+     36.72018,
+     "Pasillo de Santa Isabel"
+    ],
+    [
+     -4.425257,
+     36.7223,
+     "Puente de la Aurora"
+    ],
+    [
+     -4.425604,
+     36.727066,
+     "Huerto de los Claveles"
+    ],
+    [
+     -4.4250317,
+     36.732082,
+     "Jorge Silvela - Cruz Roja"
+    ],
+    [
+     -4.4247518,
+     36.735397,
+     "Jorge Silvela - Loring"
+    ],
+    [
+     -4.4241014,
+     36.738297,
+     "Ramón y Cajal - Cristo Rey"
+    ],
+    [
+     -4.4232445,
+     36.741043,
+     "Ramón y Cajal - El Carmen"
+    ],
+    [
+     -4.422925,
+     36.74324,
+     "Ramón y Cajal - Sagrada Familia"
+    ],
+    [
+     -4.4225507,
+     36.745785,
+     "Ramón y Cajal - Mercado"
+    ],
+    [
+     -4.4235425,
+     36.74897,
+     "Jacinto Benavente"
+    ],
+    [
+     -4.4218583,
+     36.74888,
+     "Thuillier - Jardín de Málaga"
+    ],
+    [
+     -4.4218535,
+     36.746677,
+     "Thuillier - Mercado"
+    ],
+    [
+     -4.4213305,
+     36.745888,
+     "Jerez Perchet - Emilio Thuiller"
+    ],
+    [
+     -4.4185815,
+     36.7446,
+     "Jerez Perchet - Los Casinis"
+    ],
+    [
+     -4.417679,
+     36.745926,
+     "Jerez Perchet - Cortijo Bazán"
+    ],
+    [
+     -4.415524,
+     36.745365,
+     "Málaga Oloroso"
+    ],
+    [
+     -4.4145913,
+     36.74565,
+     "Lágrima - Soleares"
+    ],
+    [
+     -4.416338,
+     36.746284,
+     "Lágrima - Arroyo Quintana"
+    ],
+    [
+     -4.4175797,
+     36.748013,
+     "Hacienda Los Montes"
+    ],
+    [
+     -4.4191227,
+     36.74826,
+     "Sancho de Miranda"
+    ],
+    [
+     -4.420137,
+     36.748886,
+     "Pasaje A. Nicolás Maroto"
+    ],
+    [
+     -4.418174,
+     36.749184,
+     "Alcalde Nicolás Maroto"
+    ],
+    [
+     -4.416841,
+     36.749878,
+     "Jardín de Málaga"
+    ],
+    [
+     -4.417927,
+     36.75028,
+     "Marques de Mantua"
+    ],
+    [
+     -4.4180403,
+     36.75117,
+     "Borde Alegre"
+    ],
+    [
+     -4.418964,
+     36.752464,
+     "Pastora Imperio - Pepa Flores"
+    ],
+    [
+     -4.4203067,
+     36.755234,
+     "Pastora Imperio"
+    ],
+    [
+     -4.418772,
+     36.75459,
+     "Pepa Flores \"Marisol\""
+    ],
+    [
+     -4.4196653,
+     36.750458,
+     "Maríano Benlliure"
+    ],
+    [
+     -4.419941,
+     36.75131,
+     "Alegría de la Huerta"
+    ],
+    [
+     -4.421899,
+     36.751377,
+     "Quintanar de la Orden"
+    ]
+   ],
+   "r2": [
+    [
+     -4.423705,
+     36.75007,
+     "Plaza John F. Kennedy"
+    ],
+    [
+     -4.4237776,
+     36.74889,
+     "Jacinto Benavente"
+    ],
+    [
+     -4.4227376,
+     36.745804,
+     "Ramón y Cajal - Mercado"
+    ],
+    [
+     -4.423113,
+     36.74333,
+     "Ramón y Cajal - Sagrada Familia"
+    ],
+    [
+     -4.4234753,
+     36.740932,
+     "Ramón y Cajal - El Carmen"
+    ],
+    [
+     -4.424136,
+     36.738686,
+     "Ramón y Cajal - Cristo Rey"
+    ],
+    [
+     -4.425061,
+     36.73516,
+     "Jorge Silvela - Loring"
+    ],
+    [
+     -4.427085,
+     36.729572,
+     "Paseo de Martiricos"
+    ],
+    [
+     -4.426643,
+     36.72561,
+     "Fátima - Regente"
+    ],
+    [
+     -4.4261913,
+     36.72329,
+     "Fátima - Trinidad"
+    ],
+    [
+     -4.425751,
+     36.720303,
+     "Santo Domingo - Perchel"
+    ]
+   ]
   },
   "3": {
    "name": "Puerta Blanca - Alameda Principal - El Palo (Olias)",
    "s1": "El Palo (Olias)",
-   "s2": "Puerta Blanca"
+   "s2": "Puerta Blanca",
+   "r1": [
+    [
+     -4.4532385,
+     36.691048,
+     "Gregorio Diego - Mercado"
+    ],
+    [
+     -4.45487,
+     36.69185,
+     "Gregorio Diego - Puerta Blanca"
+    ],
+    [
+     -4.4528813,
+     36.694046,
+     "Velázquez - Los Guindos"
+    ],
+    [
+     -4.450407,
+     36.695988,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4484353,
+     36.69754,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.445117,
+     36.700157,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.442686,
+     36.70094,
+     "Paloma - Girón"
+    ],
+    [
+     -4.4383025,
+     36.7026,
+     "La Hoz - Mercado de Huelin"
+    ],
+    [
+     -4.4361143,
+     36.705757,
+     "Ayala - Jardín de la Abadía"
+    ],
+    [
+     -4.4344482,
+     36.70729,
+     "Ayala - Iglesia"
+    ],
+    [
+     -4.431534,
+     36.709717,
+     "Ayala - Los Arcos"
+    ],
+    [
+     -4.4289823,
+     36.711807,
+     "Salitre - Jacinto Verdaguer"
+    ],
+    [
+     -4.426588,
+     36.71419,
+     "Salitre - Pasillo del Matadero"
+    ],
+    [
+     -4.42704,
+     36.71586,
+     "Av. Aurora - Correos"
+    ],
+    [
+     -4.4217043,
+     36.717796,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.419235,
+     36.71848,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4149218,
+     36.71969,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.410435,
+     36.720894,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4076843,
+     36.720882,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4029794,
+     36.7215,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.400857,
+     36.721977,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.397927,
+     36.722946,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.3963275,
+     36.7234,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.3941636,
+     36.7235,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.3888707,
+     36.722538,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.382356,
+     36.721436,
+     "Bolivia - Baños del Carmen"
+    ],
+    [
+     -4.3794246,
+     36.721943,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3771143,
+     36.72224,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.373613,
+     36.722347,
+     "Elcano - Los Galanes"
+    ],
+    [
+     -4.3697443,
+     36.722355,
+     "Elcano - Las Acacias"
+    ],
+    [
+     -4.3669906,
+     36.72231,
+     "Elcano - Arroyo Jaboneros"
+    ],
+    [
+     -4.3649726,
+     36.721996,
+     "Elcano - Enrique Florido"
+    ],
+    [
+     -4.362197,
+     36.721184,
+     "Elcano - Echeverría"
+    ],
+    [
+     -4.360335,
+     36.721066,
+     "Elcano - Iglesia"
+    ],
+    [
+     -4.3560867,
+     36.72052,
+     "Ctra. Almería - Padre Coloma"
+    ],
+    [
+     -4.3531413,
+     36.720474,
+     "Ctra. de Olías - Olivo"
+    ],
+    [
+     -4.3514147,
+     36.720913,
+     "Ctra. de Olías - Colegio"
+    ]
+   ],
+   "r2": [
+    [
+     -4.348503,
+     36.721794,
+     "Ctra. de Olías - El Palo"
+    ],
+    [
+     -4.351482,
+     36.72101,
+     "Ctra. de Olías - Colegio"
+    ],
+    [
+     -4.3545985,
+     36.72041,
+     "Ctra. Almería - Chanquete"
+    ],
+    [
+     -4.35657,
+     36.72074,
+     "Ctra. Almería - Edif. Bahía"
+    ],
+    [
+     -4.3604484,
+     36.72117,
+     "Elcano - Iglesia"
+    ],
+    [
+     -4.3634067,
+     36.7217,
+     "Elcano - Echeverría"
+    ],
+    [
+     -4.367691,
+     36.722473,
+     "Elcano - Arroyo Jaboneros"
+    ],
+    [
+     -4.3694906,
+     36.72247,
+     "Elcano - Las Acacias"
+    ],
+    [
+     -4.3723936,
+     36.72247,
+     "Elcano - Los Galanes"
+    ],
+    [
+     -4.376829,
+     36.722374,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.378956,
+     36.722122,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3824854,
+     36.722008,
+     "Elcano - Cerrado Calderón"
+    ],
+    [
+     -4.387556,
+     36.72247,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.3941283,
+     36.723587,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.396371,
+     36.723484,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.398424,
+     36.72288,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.4016066,
+     36.72179,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.403737,
+     36.721626,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.4070935,
+     36.72113,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4106708,
+     36.721058,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4164677,
+     36.719475,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.419112,
+     36.71874,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4223237,
+     36.717793,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.4267535,
+     36.716938,
+     "Av. Andalucía - Hacienda"
+    ],
+    [
+     -4.426784,
+     36.71526,
+     "Cuarteles - Perchel"
+    ],
+    [
+     -4.429303,
+     36.71278,
+     "Cuarteles - Eslava"
+    ],
+    [
+     -4.4314823,
+     36.711132,
+     "Héroe de Sostoa - Estación"
+    ],
+    [
+     -4.434483,
+     36.70874,
+     "Héroe de Sostoa - La Isla"
+    ],
+    [
+     -4.437131,
+     36.70665,
+     "Héroe de Sostoa - Jardín Abadía"
+    ],
+    [
+     -4.439438,
+     36.70484,
+     "Héroe de Sostoa - Obras Públicas"
+    ],
+    [
+     -4.442713,
+     36.702293,
+     "Héroe de Sostoa - Girón"
+    ],
+    [
+     -4.445392,
+     36.700245,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.4489284,
+     36.697483,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.450863,
+     36.695942,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4537954,
+     36.69366,
+     "Velázquez - Belén"
+    ],
+    [
+     -4.4535556,
+     36.69297,
+     "Los Guindos"
+    ],
+    [
+     -4.450364,
+     36.69128,
+     "Cmno. del Pato"
+    ],
+    [
+     -4.451798,
+     36.6901,
+     "Gregorio Diego - Edificio Jazmín"
+    ]
+   ]
   },
   "4": {
    "name": "Paseo del Parque - Cruz Humilladero - Cortijo Alto",
    "s1": "Cortijo Alto",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.4133196,
+     36.72012,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4156237,
+     36.71971,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.418946,
+     36.71878,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.423234,
+     36.71754,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428832,
+     36.716938,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.430447,
+     36.71498,
+     "Callejones del Perchel"
+    ],
+    [
+     -4.433711,
+     36.71356,
+     "Los Tilos - Estación Autobuses"
+    ],
+    [
+     -4.4377885,
+     36.713028,
+     "Los Tilos - Calatrava"
+    ],
+    [
+     -4.4401,
+     36.712173,
+     "Los Tilos - Humilladero"
+    ],
+    [
+     -4.442166,
+     36.712116,
+     "Ortega y Gasset - Humilladero"
+    ],
+    [
+     -4.4450393,
+     36.711582,
+     "Ortega y Gasset - Sta. Julia"
+    ],
+    [
+     -4.448095,
+     36.711033,
+     "Ortega y Gasset - El Carmen"
+    ],
+    [
+     -4.451025,
+     36.71053,
+     "Ortega y Gasset - La Rosa"
+    ],
+    [
+     -4.453221,
+     36.71006,
+     "Ortega y Gasset - Tiro Pichón"
+    ],
+    [
+     -4.4561462,
+     36.709404,
+     "Ortega y Gasset - Sta. Cristina"
+    ],
+    [
+     -4.4619303,
+     36.708508,
+     "Max Estrella - FYCMA"
+    ],
+    [
+     -4.4627748,
+     36.710396,
+     "Mefistófeles - Cortijo Alto"
+    ],
+    [
+     -4.4627624,
+     36.71352,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.4633465,
+     36.71615,
+     "Gregorio Prieto - Franz Kafka"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4638724,
+     36.71718,
+     "Gregorio Prieto - Metro"
+    ],
+    [
+     -4.46363,
+     36.716038,
+     "Gregorio Prieto - Franz Kafka"
+    ],
+    [
+     -4.463148,
+     36.713665,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.463113,
+     36.709892,
+     "Mefistofeles - Cortijo Alto"
+    ],
+    [
+     -4.462015,
+     36.708427,
+     "Max Estrella - Cortijo Alto"
+    ],
+    [
+     -4.4602447,
+     36.707386,
+     "FYCMA"
+    ],
+    [
+     -4.4546146,
+     36.709538,
+     "Ortega y Gasset - Sta. Cristina"
+    ],
+    [
+     -4.45228,
+     36.710056,
+     "Ortega y Gasset - Tiro Pichón"
+    ],
+    [
+     -4.4507856,
+     36.710346,
+     "Ortega y Gasset - La Rosa"
+    ],
+    [
+     -4.448463,
+     36.710766,
+     "Ortega y Gasset - Periana"
+    ],
+    [
+     -4.447045,
+     36.71097,
+     "Ortega y Gasset - El Carmen"
+    ],
+    [
+     -4.444248,
+     36.711506,
+     "Ortega y Gasset - Sta. Julia"
+    ],
+    [
+     -4.440938,
+     36.711742,
+     "Cruz de Humilladero"
+    ],
+    [
+     -4.439308,
+     36.710987,
+     "La Unión - Sta. Marta"
+    ],
+    [
+     -4.4361615,
+     36.711967,
+     "La Unión - Edisson"
+    ],
+    [
+     -4.433936,
+     36.71333,
+     "Los Tilos - Estación Autobuses"
+    ],
+    [
+     -4.4297657,
+     36.715267,
+     "Callejones del Perchel"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.422859,
+     36.71748,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4187913,
+     36.718605,
+     "Parque - Pl. Marina"
+    ]
+   ]
   },
   "5": {
    "name": "Alameda Principal - Guadalmar - Parque de Ocio",
    "s1": "Parque Ocio",
-   "s2": "Alameda Principal"
+   "s2": "Alameda Principal",
+   "r1": [
+    [
+     -4.422043,
+     36.716545,
+     "Córdoba"
+    ],
+    [
+     -4.4267535,
+     36.716938,
+     "Av. Andalucía - Hacienda"
+    ],
+    [
+     -4.426784,
+     36.71526,
+     "Cuarteles - Perchel"
+    ],
+    [
+     -4.429303,
+     36.71278,
+     "Cuarteles - Eslava"
+    ],
+    [
+     -4.4314823,
+     36.711132,
+     "Héroe de Sostoa - Estación"
+    ],
+    [
+     -4.434483,
+     36.70874,
+     "Héroe de Sostoa - La Isla"
+    ],
+    [
+     -4.437131,
+     36.70665,
+     "Héroe de Sostoa - Jardín Abadía"
+    ],
+    [
+     -4.439438,
+     36.70484,
+     "Héroe de Sostoa - Obras Públicas"
+    ],
+    [
+     -4.442713,
+     36.702293,
+     "Héroe de Sostoa - Girón"
+    ],
+    [
+     -4.445392,
+     36.700245,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.4489284,
+     36.697483,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.450863,
+     36.695942,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4537954,
+     36.69366,
+     "Velázquez - Belén"
+    ],
+    [
+     -4.4555326,
+     36.692284,
+     "Velázquez - Puerta Blanca"
+    ],
+    [
+     -4.467793,
+     36.682682,
+     "Velázquez - Azucarera"
+    ],
+    [
+     -4.4769626,
+     36.67413,
+     "Velázquez - Villa Rosa"
+    ],
+    [
+     -4.475053,
+     36.667236,
+     "San Julián - Plaza"
+    ],
+    [
+     -4.4718256,
+     36.668182,
+     "San Julián - Centro Vecinal"
+    ],
+    [
+     -4.468793,
+     36.668983,
+     "San Julián - Centro Comercial"
+    ],
+    [
+     -4.46423,
+     36.668545,
+     "Curros Enríquez - Rotonda"
+    ],
+    [
+     -4.46159,
+     36.66764,
+     "Curros Enríquez - Rotonda"
+    ],
+    [
+     -4.4581714,
+     36.66631,
+     "Castellón de la Plana"
+    ],
+    [
+     -4.460632,
+     36.664,
+     "Rogelio Oliva - Hotel"
+    ],
+    [
+     -4.4633703,
+     36.66552,
+     "Rogelio Oliva - Wilkinson"
+    ],
+    [
+     -4.4661093,
+     36.666786,
+     "Rogelio Oliva - Campo de Golf"
+    ],
+    [
+     -4.472805,
+     36.659206,
+     "Campo de Golf - Arraijanal"
+    ],
+    [
+     -4.474203,
+     36.65761,
+     "Campo de Golf - Vega de Oro"
+    ],
+    [
+     -4.4778347,
+     36.65337,
+     "Campo de Golf - Parador"
+    ],
+    [
+     -4.480288,
+     36.65422,
+     "CC Plaza Mayor"
+    ],
+    [
+     -4.4838634,
+     36.65668,
+     "CC Bahía Azul"
+    ],
+    [
+     -4.48956,
+     36.658535,
+     "Ctra. Coín - Los Paseros"
+    ],
+    [
+     -4.493402,
+     36.659645,
+     "Ctra. Coín - Gasolinera"
+    ],
+    [
+     -4.4989552,
+     36.66069,
+     "Ctra. Coín - El Álamo"
+    ]
+   ],
+   "r2": [
+    [
+     -4.498854,
+     36.660336,
+     "Ctra. Coín - El Álamo"
+    ],
+    [
+     -4.4931545,
+     36.659256,
+     "Ctra. Coín - Gasolinera"
+    ],
+    [
+     -4.4891043,
+     36.657974,
+     "Ctra. Coín - Los Paseros"
+    ],
+    [
+     -4.4836774,
+     36.656033,
+     "CC Bahía Azul"
+    ],
+    [
+     -4.480071,
+     36.653893,
+     "CC Plaza Mayor"
+    ],
+    [
+     -4.4774127,
+     36.653793,
+     "Campo de Golf - Parador"
+    ],
+    [
+     -4.4739122,
+     36.65776,
+     "Campo de Golf - Vega de Oro"
+    ],
+    [
+     -4.4719014,
+     36.659008,
+     "Campo de Golf - Arraijanal"
+    ],
+    [
+     -4.4668007,
+     36.66573,
+     "Doña Clarines"
+    ],
+    [
+     -4.463902,
+     36.664394,
+     "Hespérides"
+    ],
+    [
+     -4.459685,
+     36.6633,
+     "Moby Dick - Hotel"
+    ],
+    [
+     -4.457215,
+     36.66606,
+     "Moby Dick - Residencia"
+    ],
+    [
+     -4.461335,
+     36.667694,
+     "Curros Enríquez - Wilkinson"
+    ],
+    [
+     -4.4633617,
+     36.668373,
+     "Curros Enríquez - Guadalmar"
+    ],
+    [
+     -4.469404,
+     36.66901,
+     "San Julián - Centro Comercial"
+    ],
+    [
+     -4.4721065,
+     36.668274,
+     "San Julián - Centro Vecinal"
+    ],
+    [
+     -4.474665,
+     36.667492,
+     "San Julián - Plaza"
+    ],
+    [
+     -4.476362,
+     36.674282,
+     "Velázquez - Villa Rosa"
+    ],
+    [
+     -4.4749784,
+     36.676453,
+     "Velázquez - Canal Sur"
+    ],
+    [
+     -4.467141,
+     36.68281,
+     "Velázquez - Azucarera"
+    ],
+    [
+     -4.455746,
+     36.691776,
+     "Velázquez - Puerta Blanca"
+    ],
+    [
+     -4.4528813,
+     36.694046,
+     "Velázquez - Los Guindos"
+    ],
+    [
+     -4.450407,
+     36.695988,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4484353,
+     36.69754,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.445117,
+     36.700157,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.442686,
+     36.70094,
+     "Paloma - Girón"
+    ],
+    [
+     -4.4383025,
+     36.7026,
+     "La Hoz - Mercado de Huelin"
+    ],
+    [
+     -4.4361143,
+     36.705757,
+     "Ayala - Jardín de la Abadía"
+    ],
+    [
+     -4.4344482,
+     36.70729,
+     "Ayala - Iglesia"
+    ],
+    [
+     -4.431534,
+     36.709717,
+     "Ayala - Los Arcos"
+    ],
+    [
+     -4.4289823,
+     36.711807,
+     "Salitre - Jacinto Verdaguer"
+    ],
+    [
+     -4.426588,
+     36.71419,
+     "Salitre - Pasillo del Matadero"
+    ],
+    [
+     -4.4252462,
+     36.71179,
+     "Antonio Machado - CARE"
+    ]
+   ]
   },
   "7": {
    "name": "Parque Litoral - Alameda Principal - Carlinda",
    "s1": "Carlinda",
-   "s2": "Parque Litoral"
+   "s2": "Parque Litoral",
+   "r1": [
+    [
+     -4.457779,
+     36.683685,
+     "Palacio de los Deportes"
+    ],
+    [
+     -4.454475,
+     36.682396,
+     "Imperio Argentina - Monroe"
+    ],
+    [
+     -4.450623,
+     36.68133,
+     "Térmica - Imperio Argentina"
+    ],
+    [
+     -4.4485254,
+     36.685284,
+     "Térmica - Central"
+    ],
+    [
+     -4.447855,
+     36.686516,
+     "Térmica - San Patricio"
+    ],
+    [
+     -4.4475307,
+     36.689526,
+     "Térmica - Selene"
+    ],
+    [
+     -4.446121,
+     36.69164,
+     "Barahona Soto - Santa Paula"
+    ],
+    [
+     -4.4444485,
+     36.693546,
+     "Barahona Soto - Parque del Oeste"
+    ],
+    [
+     -4.442348,
+     36.69599,
+     "Parque Mediterráneo"
+    ],
+    [
+     -4.441379,
+     36.69729,
+     "Las Delicias"
+    ],
+    [
+     -4.4398146,
+     36.699497,
+     "Sor Teresa Prat - Tabacalera"
+    ],
+    [
+     -4.4383025,
+     36.7026,
+     "La Hoz - Mercado de Huelin"
+    ],
+    [
+     -4.4361143,
+     36.705757,
+     "Ayala - Jardín de la Abadía"
+    ],
+    [
+     -4.4344482,
+     36.70729,
+     "Ayala - Iglesia"
+    ],
+    [
+     -4.431534,
+     36.709717,
+     "Ayala - Los Arcos"
+    ],
+    [
+     -4.4289823,
+     36.711807,
+     "Salitre - Jacinto Verdaguer"
+    ],
+    [
+     -4.426588,
+     36.71419,
+     "Salitre - Pasillo del Matadero"
+    ],
+    [
+     -4.4252462,
+     36.71179,
+     "Antonio Machado - CARE"
+    ],
+    [
+     -4.42351,
+     36.71747,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428437,
+     36.71797,
+     "Hilera - Armengual de la Mota"
+    ],
+    [
+     -4.42922,
+     36.719105,
+     "Armengual de la Mota"
+    ],
+    [
+     -4.430145,
+     36.72158,
+     "Mármoles"
+    ],
+    [
+     -4.4316616,
+     36.72234,
+     "Barcelona - CEIP Bergamín"
+    ],
+    [
+     -4.431401,
+     36.724464,
+     "Plaza de Bailén"
+    ],
+    [
+     -4.429679,
+     36.72687,
+     "Hospital Civil"
+    ],
+    [
+     -4.4292088,
+     36.72796,
+     "Arroyo Ángeles - Guardia Civil"
+    ],
+    [
+     -4.4316993,
+     36.728863,
+     "Hospital Materno"
+    ],
+    [
+     -4.434446,
+     36.73009,
+     "Arroyo Ángeles - Blas de Lezo"
+    ],
+    [
+     -4.4365664,
+     36.731636,
+     "Arroyo Ángeles - Parque"
+    ],
+    [
+     -4.438135,
+     36.731228,
+     "Clarines - Gibraljaire"
+    ],
+    [
+     -4.4391065,
+     36.73042,
+     "Clarines - Monseñor Bocanegra"
+    ],
+    [
+     -4.441146,
+     36.728333,
+     "Camino Suárez - Cabas Galván"
+    ],
+    [
+     -4.443043,
+     36.729027,
+     "Camino Suárez - Rotonda"
+    ],
+    [
+     -4.4479628,
+     36.730793,
+     "Alcalde José Luis Estrada"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4481792,
+     36.730072,
+     "Galeno - Carlinda"
+    ],
+    [
+     -4.4456525,
+     36.729397,
+     "Galeno - Valle-Inclán"
+    ],
+    [
+     -4.443788,
+     36.728085,
+     "Martínez la Rosa - Albacete"
+    ],
+    [
+     -4.440908,
+     36.727715,
+     "Barón de Les"
+    ],
+    [
+     -4.4395967,
+     36.72969,
+     "Clarines - Monseñor Bocanegra"
+    ],
+    [
+     -4.437957,
+     36.73116,
+     "Clarines - Gibraljaire"
+    ],
+    [
+     -4.4359436,
+     36.730877,
+     "Arroyo Ángeles - Parque"
+    ],
+    [
+     -4.4334354,
+     36.729225,
+     "Arroyo Ángeles - Blas de Lezo"
+    ],
+    [
+     -4.4313183,
+     36.728443,
+     "Hospital Materno"
+    ],
+    [
+     -4.430997,
+     36.725735,
+     "Barcelona - Hospital Civil"
+    ],
+    [
+     -4.4318104,
+     36.72437,
+     "Plaza de Bailén"
+    ],
+    [
+     -4.4327893,
+     36.72061,
+     "Alonso de Palencia"
+    ],
+    [
+     -4.4309072,
+     36.718384,
+     "Hilera - Esperanto"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.423404,
+     36.71733,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4224,
+     36.71508,
+     "Muelle Heredia"
+    ],
+    [
+     -4.4249015,
+     36.712456,
+     "Antonio Machado - CARE"
+    ],
+    [
+     -4.4273005,
+     36.712418,
+     "Plaza de Toros Vieja"
+    ],
+    [
+     -4.429303,
+     36.71278,
+     "Cuarteles - Eslava"
+    ],
+    [
+     -4.4314065,
+     36.71119,
+     "Héroe de Sostoa - Estación"
+    ],
+    [
+     -4.434483,
+     36.70874,
+     "Héroe de Sostoa - La Isla"
+    ],
+    [
+     -4.437131,
+     36.70665,
+     "Héroe de Sostoa - Jardín Abadía"
+    ],
+    [
+     -4.439438,
+     36.70484,
+     "Héroe de Sostoa - Obras Públicas"
+    ],
+    [
+     -4.444956,
+     36.701946,
+     "Paloma - Barquillero"
+    ],
+    [
+     -4.4418383,
+     36.70054,
+     "Paloma - Girón"
+    ],
+    [
+     -4.440255,
+     36.699337,
+     "Sor Teresa Prat - Tabacalera"
+    ],
+    [
+     -4.442077,
+     36.696728,
+     "Las Delicias"
+    ],
+    [
+     -4.4434834,
+     36.6949,
+     "Parque Mediterráneo"
+    ],
+    [
+     -4.4446483,
+     36.693565,
+     "Barahona Soto - Parque del Oeste"
+    ],
+    [
+     -4.4466944,
+     36.691223,
+     "Santa Paula"
+    ],
+    [
+     -4.447721,
+     36.689537,
+     "Térmica - Selene"
+    ],
+    [
+     -4.4478064,
+     36.687073,
+     "Térmica - San Patricio"
+    ],
+    [
+     -4.449017,
+     36.68468,
+     "Térmica - Central"
+    ],
+    [
+     -4.451084,
+     36.68143,
+     "Imperio Argentina - Térmica"
+    ],
+    [
+     -4.4542146,
+     36.68177,
+     "Marilyn Monroe"
+    ],
+    [
+     -4.4560304,
+     36.68207,
+     "Alicia De Larrocha"
+    ]
+   ]
   },
   "8": {
    "name": "El Palo - Carlos Haya - Clínico",
    "s1": "Navarro Ledesma",
-   "s2": "El Palo  (P.Virginia)"
+   "s2": "El Palo  (P.Virginia)",
+   "r1": [
+    [
+     -4.3517947,
+     36.719265,
+     "Gutiérrez Mata - Almería"
+    ],
+    [
+     -4.3545985,
+     36.72041,
+     "Ctra. Almería - Chanquete"
+    ],
+    [
+     -4.35657,
+     36.72074,
+     "Ctra. Almería - Edif. Bahía"
+    ],
+    [
+     -4.3604484,
+     36.72117,
+     "Elcano - Iglesia"
+    ],
+    [
+     -4.3634067,
+     36.7217,
+     "Elcano - Echeverría"
+    ],
+    [
+     -4.367691,
+     36.722473,
+     "Elcano - Arroyo Jaboneros"
+    ],
+    [
+     -4.3694906,
+     36.72247,
+     "Elcano - Las Acacias"
+    ],
+    [
+     -4.3723936,
+     36.72247,
+     "Elcano - Los Galanes"
+    ],
+    [
+     -4.376829,
+     36.722374,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.378956,
+     36.722122,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3824854,
+     36.722008,
+     "Elcano - Cerrado Calderón"
+    ],
+    [
+     -4.3969183,
+     36.72246,
+     "Paseo Picasso - Bellavista"
+    ],
+    [
+     -4.414094,
+     36.720146,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.424401,
+     36.717224,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428277,
+     36.717964,
+     "Hilera - Armengual de la Mota"
+    ],
+    [
+     -4.42922,
+     36.719105,
+     "Armengual de la Mota"
+    ],
+    [
+     -4.430145,
+     36.72158,
+     "Mármoles"
+    ],
+    [
+     -4.433007,
+     36.721535,
+     "Martínez Maldonado - Pelayo"
+    ],
+    [
+     -4.437612,
+     36.721573,
+     "Martínez Maldonado - Eugenio Gross"
+    ],
+    [
+     -4.439004,
+     36.721592,
+     "Martínez Maldonado - Las Chapas"
+    ],
+    [
+     -4.441313,
+     36.72156,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4440618,
+     36.721653,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4465246,
+     36.722126,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.4503837,
+     36.72277,
+     "Hospital Regional"
+    ],
+    [
+     -4.452561,
+     36.72312,
+     "Carlos Haya - Parque Florida"
+    ],
+    [
+     -4.454261,
+     36.72367,
+     "Carlos Haya - Ortega Prados"
+    ],
+    [
+     -4.4571176,
+     36.724987,
+     "Carlos Haya - Alfonso X"
+    ],
+    [
+     -4.460102,
+     36.726048,
+     "Carlos Haya - Teatinos"
+    ],
+    [
+     -4.463057,
+     36.725643,
+     "Navarro Ledesma - Teatinos"
+    ],
+    [
+     -4.4652085,
+     36.725346,
+     "Navarro Ledesma - Quinta Alegre"
+    ],
+    [
+     -4.466965,
+     36.725105,
+     "Navarro Ledesma - Santa Inés"
+    ],
+    [
+     -4.470103,
+     36.724712,
+     "Navarro Ledesma - El Tejar"
+    ],
+    [
+     -4.4725437,
+     36.724426,
+     "Navarro Ledesma - La Palma"
+    ],
+    [
+     -4.472579,
+     36.72219,
+     "José Ribera - La Palma"
+    ],
+    [
+     -4.4715014,
+     36.71949,
+     "José Ribera - Demóstenes"
+    ],
+    [
+     -4.4709587,
+     36.717686,
+     "Facultad de Derecho"
+    ],
+    [
+     -4.473115,
+     36.717117,
+     "Facultad de Medicina"
+    ],
+    [
+     -4.476207,
+     36.717697,
+     "Hospital Clínico"
+    ],
+    [
+     -4.4747586,
+     36.720463,
+     "Eolo - El Romeral"
+    ],
+    [
+     -4.476736,
+     36.721382,
+     "Plutarco - Antígona"
+    ],
+    [
+     -4.478842,
+     36.721653,
+     "Plutarco - Parménides"
+    ],
+    [
+     -4.482423,
+     36.721992,
+     "Aristófanes"
+    ]
+   ],
+   "r2": [
+    [
+     -4.483072,
+     36.7238,
+     "Navarro Ledesma - El Cónsul"
+    ],
+    [
+     -4.4792976,
+     36.72433,
+     "Navarro Ledesma - Altamira"
+    ],
+    [
+     -4.475584,
+     36.724113,
+     "Navarro Ledesma - Torre Atalaya"
+    ],
+    [
+     -4.4725313,
+     36.724274,
+     "Navarro Ledesma - La Palma"
+    ],
+    [
+     -4.4700675,
+     36.72459,
+     "Navarro Ledesma - El Tejar"
+    ],
+    [
+     -4.4669294,
+     36.72501,
+     "Navarro Ledesma - Santa Inés"
+    ],
+    [
+     -4.465167,
+     36.725246,
+     "Navarro Ledesma - Quinta Alegre"
+    ],
+    [
+     -4.4626374,
+     36.725452,
+     "Navarro Ledesma - Teatinos"
+    ],
+    [
+     -4.4595585,
+     36.725613,
+     "Carlos Haya - Teatinos"
+    ],
+    [
+     -4.45732,
+     36.724743,
+     "Carlos Haya - Alfonso X"
+    ],
+    [
+     -4.45428,
+     36.723522,
+     "Carlos Haya - Ortega Prados"
+    ],
+    [
+     -4.452683,
+     36.722992,
+     "Carlos Haya - Parque Florida"
+    ],
+    [
+     -4.44937,
+     36.722466,
+     "Hospital Regional"
+    ],
+    [
+     -4.447096,
+     36.72206,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.443961,
+     36.72148,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4408727,
+     36.721394,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4385395,
+     36.721397,
+     "Martínez Maldonado - Las Chapas"
+    ],
+    [
+     -4.4327893,
+     36.72061,
+     "Alonso de Palencia"
+    ],
+    [
+     -4.4309072,
+     36.718384,
+     "Hilera - Esperanto"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.4217043,
+     36.717796,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.419235,
+     36.71848,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4149218,
+     36.71969,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.3962417,
+     36.7225,
+     "Paseo Picasso - Bellavista"
+    ],
+    [
+     -4.382356,
+     36.721436,
+     "Bolivia - Baños del Carmen"
+    ],
+    [
+     -4.3794246,
+     36.721943,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3771143,
+     36.72224,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.373613,
+     36.722347,
+     "Elcano - Los Galanes"
+    ],
+    [
+     -4.3697443,
+     36.722355,
+     "Elcano - Las Acacias"
+    ],
+    [
+     -4.3669906,
+     36.72231,
+     "Elcano - Arroyo Jaboneros"
+    ],
+    [
+     -4.3649726,
+     36.721996,
+     "Elcano - Enrique Florido"
+    ],
+    [
+     -4.362197,
+     36.721184,
+     "Elcano - Echeverría"
+    ],
+    [
+     -4.360335,
+     36.721066,
+     "Elcano - Iglesia"
+    ],
+    [
+     -4.3560867,
+     36.72052,
+     "Ctra. Almería - Padre Coloma"
+    ],
+    [
+     -4.352961,
+     36.720116,
+     "Ctra. Almería - Miramar del Palo"
+    ],
+    [
+     -4.3529205,
+     36.71818,
+     "Leopardi - Centro de Salud"
+    ]
+   ]
   },
   "9": {
    "name": "Alameda Principal - Churriana por C/Maestro Vert",
    "s1": "Churriana",
-   "s2": "Alameda Principal "
+   "s2": "Alameda Principal ",
+   "r1": [
+    [
+     -4.422043,
+     36.716545,
+     "Córdoba"
+    ],
+    [
+     -4.4267535,
+     36.716938,
+     "Av. Andalucía - Hacienda"
+    ],
+    [
+     -4.426784,
+     36.71526,
+     "Cuarteles - Perchel"
+    ],
+    [
+     -4.429303,
+     36.71278,
+     "Cuarteles - Eslava"
+    ],
+    [
+     -4.4314823,
+     36.711132,
+     "Héroe de Sostoa - Estación"
+    ],
+    [
+     -4.434483,
+     36.70874,
+     "Héroe de Sostoa - La Isla"
+    ],
+    [
+     -4.437131,
+     36.70665,
+     "Héroe de Sostoa - Jardín Abadía"
+    ],
+    [
+     -4.439438,
+     36.70484,
+     "Héroe de Sostoa - Obras Públicas"
+    ],
+    [
+     -4.442713,
+     36.702293,
+     "Héroe de Sostoa - Girón"
+    ],
+    [
+     -4.445392,
+     36.700245,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.4489284,
+     36.697483,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.450863,
+     36.695942,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4537954,
+     36.69366,
+     "Velázquez - Belén"
+    ],
+    [
+     -4.4555326,
+     36.692284,
+     "Velázquez - Puerta Blanca"
+    ],
+    [
+     -4.467793,
+     36.682682,
+     "Velázquez - Azucarera"
+    ],
+    [
+     -4.4769626,
+     36.67413,
+     "Velázquez - Villa Rosa"
+    ],
+    [
+     -4.4789734,
+     36.67073,
+     "Velázquez - Aeropuerto"
+    ],
+    [
+     -4.484749,
+     36.66159,
+     "Velázquez - Base Aérea"
+    ],
+    [
+     -4.48956,
+     36.658535,
+     "Ctra. Coín - Los Paseros"
+    ],
+    [
+     -4.493402,
+     36.659645,
+     "Ctra. Coín - Gasolinera"
+    ],
+    [
+     -4.4989552,
+     36.66069,
+     "Ctra. Coín - El Álamo"
+    ],
+    [
+     -4.498851,
+     36.662304,
+     "Julio Balbas"
+    ],
+    [
+     -4.4990206,
+     36.664825,
+     "Maestro Vert - Centro de Salud"
+    ],
+    [
+     -4.501823,
+     36.665802,
+     "Maestro Vert - Biblioteca"
+    ],
+    [
+     -4.5035315,
+     36.66791,
+     "Teresa Blasco - Mercado"
+    ],
+    [
+     -4.5059805,
+     36.669193,
+     "Cmno. del Retiro - La Tosca"
+    ],
+    [
+     -4.5090885,
+     36.66918,
+     "Cmno. del Retiro - Cementerio"
+    ],
+    [
+     -4.512623,
+     36.66921,
+     "Eduardo Palanca - Los Jazmines"
+    ],
+    [
+     -4.512903,
+     36.669933,
+     "Caliza - Jaspe"
+    ],
+    [
+     -4.5110955,
+     36.67097,
+     "Caliza - Las Pedrizas"
+    ],
+    [
+     -4.508946,
+     36.672344,
+     "La Carolina - La Noria"
+    ]
+   ],
+   "r2": [
+    [
+     -4.5100784,
+     36.67571,
+     "Plaza de Lola Flores"
+    ],
+    [
+     -4.5080113,
+     36.67434,
+     "Huertecilla - La Noria"
+    ],
+    [
+     -4.5053473,
+     36.671844,
+     "Huertecilla - Paredones"
+    ],
+    [
+     -4.503152,
+     36.66992,
+     "Plaza de la Inmaculada"
+    ],
+    [
+     -4.5002594,
+     36.66727,
+     "Monsálvez"
+    ],
+    [
+     -4.498811,
+     36.66501,
+     "Van Dulken - Centro Salud"
+    ],
+    [
+     -4.49947,
+     36.662132,
+     "Periodista J.A. Rando"
+    ],
+    [
+     -4.498854,
+     36.660336,
+     "Ctra. Coín - El Álamo"
+    ],
+    [
+     -4.4931545,
+     36.659256,
+     "Ctra. Coín - Gasolinera"
+    ],
+    [
+     -4.4891043,
+     36.657974,
+     "Ctra. Coín - Los Paseros"
+    ],
+    [
+     -4.4848337,
+     36.66062,
+     "Velázquez - Base Aérea"
+    ],
+    [
+     -4.4795356,
+     36.669147,
+     "Velázquez - Aeropuerto"
+    ],
+    [
+     -4.476362,
+     36.674282,
+     "Velázquez - Villa Rosa"
+    ],
+    [
+     -4.4749784,
+     36.676453,
+     "Velázquez - Canal Sur"
+    ],
+    [
+     -4.467141,
+     36.68281,
+     "Velázquez - Azucarera"
+    ],
+    [
+     -4.455746,
+     36.691776,
+     "Velázquez - Puerta Blanca"
+    ],
+    [
+     -4.4528813,
+     36.694046,
+     "Velázquez - Los Guindos"
+    ],
+    [
+     -4.450407,
+     36.695988,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4484353,
+     36.69754,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.445117,
+     36.700157,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.442686,
+     36.70094,
+     "Paloma - Girón"
+    ],
+    [
+     -4.4383025,
+     36.7026,
+     "La Hoz - Mercado de Huelin"
+    ],
+    [
+     -4.4361143,
+     36.705757,
+     "Ayala - Jardín de la Abadía"
+    ],
+    [
+     -4.4344482,
+     36.70729,
+     "Ayala - Iglesia"
+    ],
+    [
+     -4.431534,
+     36.709717,
+     "Ayala - Los Arcos"
+    ],
+    [
+     -4.4289823,
+     36.711807,
+     "Salitre - Jacinto Verdaguer"
+    ],
+    [
+     -4.426588,
+     36.71419,
+     "Salitre - Pasillo del Matadero"
+    ],
+    [
+     -4.4252462,
+     36.71179,
+     "Antonio Machado - CARE"
+    ]
+   ]
   },
   "11": {
    "name": "Universidad - Alameda Principal - El Palo (P. Virginia)",
    "s1": "El Palo  (P.Virginia)",
-   "s2": "Universidad"
+   "s2": "Universidad",
+   "r1": [
+    [
+     -4.4742403,
+     36.716087,
+     "Facultad de Ciencias"
+    ],
+    [
+     -4.470169,
+     36.716652,
+     "Facultad de Filosofía y Letras"
+    ],
+    [
+     -4.4645534,
+     36.71777,
+     "Pasteur - Gregorio Prieto"
+    ],
+    [
+     -4.46363,
+     36.716038,
+     "Gregorio Prieto - Franz Kafka"
+    ],
+    [
+     -4.463148,
+     36.713665,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.449508,
+     36.714672,
+     "Plaza de Manuel Azaña"
+    ],
+    [
+     -4.441017,
+     36.71626,
+     "Av. Andalucía - Centro Salud"
+    ],
+    [
+     -4.438692,
+     36.716652,
+     "Av. Andalucía - Puente Américas"
+    ],
+    [
+     -4.432869,
+     36.716938,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.4305334,
+     36.716763,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.4217043,
+     36.717796,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.419235,
+     36.71848,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4149218,
+     36.71969,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.410435,
+     36.720894,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4076843,
+     36.720882,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4029794,
+     36.7215,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.400857,
+     36.721977,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.397927,
+     36.722946,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.3963275,
+     36.7234,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.3941636,
+     36.7235,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.3888707,
+     36.722538,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.382356,
+     36.721436,
+     "Bolivia - Baños del Carmen"
+    ],
+    [
+     -4.3794246,
+     36.721943,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3771143,
+     36.72224,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.373613,
+     36.722347,
+     "Elcano - Los Galanes"
+    ],
+    [
+     -4.3697443,
+     36.722355,
+     "Elcano - Las Acacias"
+    ],
+    [
+     -4.3669906,
+     36.72231,
+     "Elcano - Arroyo Jaboneros"
+    ],
+    [
+     -4.3649726,
+     36.721996,
+     "Elcano - Enrique Florido"
+    ],
+    [
+     -4.362197,
+     36.721184,
+     "Elcano - Echeverría"
+    ],
+    [
+     -4.360335,
+     36.721066,
+     "Elcano - Iglesia"
+    ],
+    [
+     -4.3560867,
+     36.72052,
+     "Ctra. Almería - Padre Coloma"
+    ],
+    [
+     -4.352961,
+     36.720116,
+     "Ctra. Almería - Miramar del Palo"
+    ],
+    [
+     -4.3529205,
+     36.71818,
+     "Leopardi - Centro de Salud"
+    ]
+   ],
+   "r2": [
+    [
+     -4.3521776,
+     36.718616,
+     "Gutiérrez Mata - Playa Virginia"
+    ],
+    [
+     -4.3545985,
+     36.72041,
+     "Ctra. Almería - Chanquete"
+    ],
+    [
+     -4.35657,
+     36.72074,
+     "Ctra. Almería - Edif. Bahía"
+    ],
+    [
+     -4.3604484,
+     36.72117,
+     "Elcano - Iglesia"
+    ],
+    [
+     -4.3634067,
+     36.7217,
+     "Elcano - Echeverría"
+    ],
+    [
+     -4.367691,
+     36.722473,
+     "Elcano - Arroyo Jaboneros"
+    ],
+    [
+     -4.3694906,
+     36.72247,
+     "Elcano - Las Acacias"
+    ],
+    [
+     -4.3723936,
+     36.72247,
+     "Elcano - Los Galanes"
+    ],
+    [
+     -4.376829,
+     36.722374,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.378956,
+     36.722122,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3824854,
+     36.722008,
+     "Elcano - Cerrado Calderón"
+    ],
+    [
+     -4.387556,
+     36.72247,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.3941283,
+     36.723587,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.396371,
+     36.723484,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.398424,
+     36.72288,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.4016066,
+     36.72179,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.403737,
+     36.721626,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.4070935,
+     36.72113,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4106708,
+     36.721058,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4164677,
+     36.719475,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.419112,
+     36.71874,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.422872,
+     36.717644,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.4307127,
+     36.717056,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.433363,
+     36.717247,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.438052,
+     36.71714,
+     "Av. Andalucía - Puente Américas"
+    ],
+    [
+     -4.441182,
+     36.716503,
+     "Av. Andalucía - Centro de Salud"
+    ],
+    [
+     -4.4492455,
+     36.71506,
+     "Plaza de Manuel Azaña"
+    ],
+    [
+     -4.4627624,
+     36.71352,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.4633465,
+     36.71615,
+     "Gregorio Prieto - Franz Kafka"
+    ],
+    [
+     -4.464869,
+     36.71791,
+     "Pasteur - Gregorio Prieto"
+    ],
+    [
+     -4.4698987,
+     36.717545,
+     "Facultad de Derecho"
+    ],
+    [
+     -4.473115,
+     36.717117,
+     "Facultad de Medicina"
+    ]
+   ]
   },
   "14": {
    "name": "Paseo de la Farola - Carranque - Teatinos",
    "s1": "Teatinos",
-   "s2": "Paseo de la Farola"
+   "s2": "Paseo de la Farola",
+   "r1": [
+    [
+     -4.4142814,
+     36.71476,
+     "Paseo de la Farola"
+    ],
+    [
+     -4.4131126,
+     36.71534,
+     "Paseo de Melilla - Farola"
+    ],
+    [
+     -4.4103518,
+     36.71758,
+     "Paseo de Melilla - Malagueta"
+    ],
+    [
+     -4.4133034,
+     36.72041,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4156237,
+     36.71971,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.418946,
+     36.71878,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.423234,
+     36.71754,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428832,
+     36.716938,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.4314833,
+     36.71628,
+     "Av. Aurora - Centro Comercial"
+    ],
+    [
+     -4.434013,
+     36.71633,
+     "Av. Aurora - Jardines Picasso"
+    ],
+    [
+     -4.438405,
+     36.715775,
+     "Av. Aurora - Puente Américas"
+    ],
+    [
+     -4.440805,
+     36.715054,
+     "Av. Aurora - Horacio Lengo"
+    ],
+    [
+     -4.442904,
+     36.71556,
+     "Virgen Estrella - El Fuerte"
+    ],
+    [
+     -4.4432173,
+     36.71664,
+     "Virgen Estrella - Centro Salud"
+    ],
+    [
+     -4.4437428,
+     36.718708,
+     "Herrera Oria - Virgen Flores"
+    ],
+    [
+     -4.44831,
+     36.719093,
+     "Herrera Oria - Polideportivo"
+    ],
+    [
+     -4.450264,
+     36.719246,
+     "Cómpeta"
+    ],
+    [
+     -4.453209,
+     36.7195,
+     "Portada Alta"
+    ],
+    [
+     -4.4608603,
+     36.720047,
+     "Jorge Luis Borges - Botticelli"
+    ],
+    [
+     -4.4626107,
+     36.720154,
+     "Jorge Luis Borges - Orson Welles"
+    ],
+    [
+     -4.4665504,
+     36.72033,
+     "Jorge Luis Borges - IES Teatinos"
+    ],
+    [
+     -4.471151,
+     36.720592,
+     "Jorge Luis Borges - Ribera"
+    ],
+    [
+     -4.476736,
+     36.721382,
+     "Plutarco - Antígona"
+    ]
+   ],
+   "r2": [
+    [
+     -4.479225,
+     36.72136,
+     "Plutarco - Parménides"
+    ],
+    [
+     -4.4754567,
+     36.720898,
+     "Plutarco - Eolo"
+    ],
+    [
+     -4.471178,
+     36.720356,
+     "Jorge Luis Borges - Ribera"
+    ],
+    [
+     -4.4666734,
+     36.720043,
+     "Jorge Luis Borges - IES Teatinos"
+    ],
+    [
+     -4.463143,
+     36.719845,
+     "Jorge Luis Borges - Prieto"
+    ],
+    [
+     -4.460218,
+     36.719482,
+     "Plaza de Sandro Botticelli"
+    ],
+    [
+     -4.453588,
+     36.71926,
+     "Portada Alta"
+    ],
+    [
+     -4.4512672,
+     36.71909,
+     "Cómpeta"
+    ],
+    [
+     -4.4472814,
+     36.718773,
+     "Herrera Oria - Polideportivo"
+    ],
+    [
+     -4.4460435,
+     36.71719,
+     "Virgen Esperanza - Mercado"
+    ],
+    [
+     -4.4454904,
+     36.715218,
+     "Virgen Esperanza - Av. Andalucía"
+    ],
+    [
+     -4.4439425,
+     36.71448,
+     "Virgen Fuensanta - Mercado"
+    ],
+    [
+     -4.440724,
+     36.7149,
+     "Av. Aurora - Horacio Lengo"
+    ],
+    [
+     -4.437974,
+     36.715652,
+     "Av. Aurora - Puente Américas"
+    ],
+    [
+     -4.434444,
+     36.71612,
+     "Av. Aurora - Jardines Picasso"
+    ],
+    [
+     -4.430889,
+     36.716,
+     "Av. Aurora - CC Larios"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.422189,
+     36.717663,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4187913,
+     36.718605,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.413638,
+     36.720043,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4124494,
+     36.717815,
+     "Comandancia de Marina"
+    ]
+   ]
   },
   "15": {
    "name": "Virreina - Carlos Haya - Santa Paula",
    "s1": "Santa Paula",
-   "s2": "Virreina"
+   "s2": "Virreina",
+   "r1": [
+    [
+     -4.426446,
+     36.74802,
+     "Jane Bowles - Bruckner"
+    ],
+    [
+     -4.4265394,
+     36.74593,
+     "Jane Bowles - Borodin"
+    ],
+    [
+     -4.426661,
+     36.74373,
+     "Jane Bowles - Von Karajan"
+    ],
+    [
+     -4.426661,
+     36.74254,
+     "Parque Manuel Navarrete"
+    ],
+    [
+     -4.426207,
+     36.7401,
+     "Virreina - Puente"
+    ],
+    [
+     -4.426816,
+     36.738304,
+     "Palmilla - Centro de Salud"
+    ],
+    [
+     -4.4273667,
+     36.73675,
+     "Palmilla - IES Guadalmedina"
+    ],
+    [
+     -4.427633,
+     36.73358,
+     "Estadio La Rosaleda"
+    ],
+    [
+     -4.4284406,
+     36.73067,
+     "Dr. Marañón - Conde de Ferrería"
+    ],
+    [
+     -4.4292088,
+     36.72796,
+     "Arroyo Ángeles - Guardia Civil"
+    ],
+    [
+     -4.43109,
+     36.72629,
+     "Velarde"
+    ],
+    [
+     -4.4360695,
+     36.7272,
+     "Camino Suárez - Blas de Lezo"
+    ],
+    [
+     -4.4396596,
+     36.723484,
+     "Dr. Escassi - Dr. Lazárraga"
+    ],
+    [
+     -4.4399614,
+     36.722164,
+     "Dr. Escassi - Las Chapas"
+    ],
+    [
+     -4.441313,
+     36.72156,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4440618,
+     36.721653,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4465246,
+     36.722126,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.4492893,
+     36.721195,
+     "Santa Rosa - Polideportivo"
+    ],
+    [
+     -4.449444,
+     36.719604,
+     "Santa Rosa - Cómpeta"
+    ],
+    [
+     -4.4488616,
+     36.71748,
+     "Virgen de la Cabeza"
+    ],
+    [
+     -4.4466577,
+     36.71219,
+     "Juan XXIII - Barbarela"
+    ],
+    [
+     -4.445507,
+     36.710484,
+     "Juan XXIII - San Rafael"
+    ],
+    [
+     -4.4440274,
+     36.708202,
+     "Juan XXIII - Bodegueros"
+    ],
+    [
+     -4.44196,
+     36.703667,
+     "Europa - Mercadillo"
+    ],
+    [
+     -4.444956,
+     36.701946,
+     "Paloma - Barquillero"
+    ],
+    [
+     -4.4418383,
+     36.70054,
+     "Paloma - Girón"
+    ],
+    [
+     -4.440255,
+     36.699337,
+     "Sor Teresa Prat - Tabacalera"
+    ],
+    [
+     -4.442077,
+     36.696728,
+     "Las Delicias"
+    ],
+    [
+     -4.4434834,
+     36.6949,
+     "Parque Mediterráneo"
+    ],
+    [
+     -4.4446483,
+     36.693565,
+     "Barahona Soto - Parque del Oeste"
+    ],
+    [
+     -4.4466944,
+     36.691223,
+     "Santa Paula"
+    ],
+    [
+     -4.447721,
+     36.689537,
+     "Térmica - Selene"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4479,
+     36.688374,
+     "Térmica - Las Pirámides"
+    ],
+    [
+     -4.4475307,
+     36.689526,
+     "Térmica - Selene"
+    ],
+    [
+     -4.446121,
+     36.69164,
+     "Barahona Soto - Santa Paula"
+    ],
+    [
+     -4.4444485,
+     36.693546,
+     "Barahona Soto - Parque del Oeste"
+    ],
+    [
+     -4.442348,
+     36.69599,
+     "Parque Mediterráneo"
+    ],
+    [
+     -4.441379,
+     36.69729,
+     "Las Delicias"
+    ],
+    [
+     -4.4398146,
+     36.699497,
+     "Sor Teresa Prat - Tabacalera"
+    ],
+    [
+     -4.439133,
+     36.702274,
+     "Orellana Toledano - San Patricio"
+    ],
+    [
+     -4.4412127,
+     36.70464,
+     "Juan XXIII - Princesa"
+    ],
+    [
+     -4.4440894,
+     36.708923,
+     "Juan XXIII - La Unión"
+    ],
+    [
+     -4.446092,
+     36.71186,
+     "Juan XXIII - Barbarela"
+    ],
+    [
+     -4.448714,
+     36.717823,
+     "Virgen de la Cabeza"
+    ],
+    [
+     -4.449048,
+     36.720917,
+     "Santa Rosa - Polideportivo"
+    ],
+    [
+     -4.447096,
+     36.72206,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.443961,
+     36.72148,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4408727,
+     36.721394,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4397273,
+     36.722637,
+     "Doctor Escassi"
+    ],
+    [
+     -4.4365354,
+     36.726116,
+     "Martínez de la Rosa - Berrocal"
+    ],
+    [
+     -4.433948,
+     36.725662,
+     "Martínez de la Rosa - Séneca"
+    ],
+    [
+     -4.431816,
+     36.72491,
+     "Calzada de la Trinidad"
+    ],
+    [
+     -4.429679,
+     36.72687,
+     "Hospital Civil"
+    ],
+    [
+     -4.4283175,
+     36.730762,
+     "Dr. Marañón - Conde de Ferrería"
+    ],
+    [
+     -4.4274125,
+     36.73358,
+     "Estadio La Rosaleda"
+    ],
+    [
+     -4.4271755,
+     36.73632,
+     "Palmilla - IES Guadalmedina"
+    ],
+    [
+     -4.426601,
+     36.73827,
+     "Palmilla - Centro de Salud"
+    ],
+    [
+     -4.426197,
+     36.740685,
+     "Virreina - Puente"
+    ],
+    [
+     -4.4265103,
+     36.74226,
+     "Parque Manuel Navarrete"
+    ],
+    [
+     -4.426441,
+     36.743977,
+     "Jane Bowles - Von Karajan"
+    ],
+    [
+     -4.4262857,
+     36.74595,
+     "Jane Bowles - Borodin"
+    ]
+   ]
   },
   "17": {
    "name": "Alameda Principal - Las Virreinas - La Palma ",
    "s1": "La Palma",
-   "s2": "Alameda Principal"
+   "s2": "Alameda Principal",
+   "r1": [
+    [
+     -4.42451,
+     36.71792,
+     "Atarazanas"
+    ],
+    [
+     -4.4250216,
+     36.72018,
+     "Pasillo de Santa Isabel"
+    ],
+    [
+     -4.425257,
+     36.7223,
+     "Puente de la Aurora"
+    ],
+    [
+     -4.425477,
+     36.725845,
+     "Rosaleda - La Goleta"
+    ],
+    [
+     -4.4283175,
+     36.730762,
+     "Dr. Marañón - Conde de Ferrería"
+    ],
+    [
+     -4.429372,
+     36.733326,
+     "Luis Buñuel - La Roca"
+    ],
+    [
+     -4.4333687,
+     36.73451,
+     "CC Rosaleda"
+    ],
+    [
+     -4.427716,
+     36.737373,
+     "Valle-Inclán - La Palma"
+    ],
+    [
+     -4.4274545,
+     36.73783,
+     "Bidasoa"
+    ],
+    [
+     -4.4300456,
+     36.73888,
+     "Cabriel - Rafael de la Torre"
+    ],
+    [
+     -4.4298925,
+     36.740128,
+     "Cabriel - Rotonda"
+    ],
+    [
+     -4.428823,
+     36.740223,
+     "Muguerza Bernal - Callejón Navas"
+    ],
+    [
+     -4.4264793,
+     36.740005,
+     "Muguerza Bernal - Virreina"
+    ],
+    [
+     -4.4265103,
+     36.74226,
+     "Parque Manuel Navarrete"
+    ],
+    [
+     -4.426441,
+     36.743977,
+     "Jane Bowles - Von Karajan"
+    ],
+    [
+     -4.4262857,
+     36.74595,
+     "Jane Bowles - Borodin"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4262514,
+     36.74823,
+     "Jane Bowles - Bruckner"
+    ],
+    [
+     -4.4265394,
+     36.74593,
+     "Jane Bowles - Borodin"
+    ],
+    [
+     -4.426661,
+     36.74373,
+     "Jane Bowles - Von Karajan"
+    ],
+    [
+     -4.426661,
+     36.74254,
+     "Parque Manuel Navarrete"
+    ],
+    [
+     -4.426207,
+     36.7401,
+     "Virreina - Puente"
+    ],
+    [
+     -4.428858,
+     36.740334,
+     "Muguerza Bernal - Callejón Navas"
+    ],
+    [
+     -4.4313893,
+     36.74166,
+     "Esla - Mercado"
+    ],
+    [
+     -4.432188,
+     36.740456,
+     "Ebro"
+    ],
+    [
+     -4.432322,
+     36.73885,
+     "Deva - La Palma"
+    ],
+    [
+     -4.430765,
+     36.737812,
+     "Duero"
+    ],
+    [
+     -4.427974,
+     36.737614,
+     "Valle-Inclán - La Palma"
+    ],
+    [
+     -4.4335866,
+     36.7344,
+     "CC Rosaleda"
+    ],
+    [
+     -4.4288654,
+     36.73295,
+     "Luis Buñuel - La Roca"
+    ],
+    [
+     -4.4284406,
+     36.73067,
+     "Dr. Marañón - Conde de Ferrería"
+    ],
+    [
+     -4.4292088,
+     36.72796,
+     "Arroyo Ángeles - Guardia Civil"
+    ],
+    [
+     -4.429679,
+     36.72687,
+     "Hospital Civil"
+    ],
+    [
+     -4.427439,
+     36.726746,
+     "Dr. Gálvez Ginachero - Malasaña"
+    ],
+    [
+     -4.426643,
+     36.72561,
+     "Fátima - Regente"
+    ],
+    [
+     -4.4261913,
+     36.72329,
+     "Fátima - Trinidad"
+    ],
+    [
+     -4.425751,
+     36.720303,
+     "Santo Domingo - Perchel"
+    ]
+   ]
   },
   "18": {
    "name": "Ciudad Jardín - Teatinos",
    "s1": "Teatinos",
-   "s2": "Ciudad Jardín"
+   "s2": "Ciudad Jardín",
+   "r1": [
+    [
+     -4.4262514,
+     36.74823,
+     "Jane Bowles - Bruckner"
+    ],
+    [
+     -4.428184,
+     36.751858,
+     "Jane Bowles - Cousteau"
+    ],
+    [
+     -4.424183,
+     36.75296,
+     "Casabermeja - Los Viveros"
+    ],
+    [
+     -4.422961,
+     36.750862,
+     "Casabermeja - Polideportivo"
+    ],
+    [
+     -4.4218583,
+     36.74888,
+     "Thuillier - Jardín de Málaga"
+    ],
+    [
+     -4.4218535,
+     36.746677,
+     "Thuillier - Mercado"
+    ],
+    [
+     -4.4220824,
+     36.74473,
+     "Thuillier - Obispo Severo"
+    ],
+    [
+     -4.4224067,
+     36.74273,
+     "Thuillier - La Fuente"
+    ],
+    [
+     -4.4227724,
+     36.740334,
+     "María Tubau"
+    ],
+    [
+     -4.422938,
+     36.738132,
+     "Lorenza Correa"
+    ],
+    [
+     -4.427974,
+     36.737614,
+     "Valle-Inclán - La Palma"
+    ],
+    [
+     -4.4335866,
+     36.7344,
+     "CC Rosaleda"
+    ],
+    [
+     -4.4288654,
+     36.73295,
+     "Luis Buñuel - La Roca"
+    ],
+    [
+     -4.4284406,
+     36.73067,
+     "Dr. Marañón - Conde de Ferrería"
+    ],
+    [
+     -4.4292088,
+     36.72796,
+     "Arroyo Ángeles - Guardia Civil"
+    ],
+    [
+     -4.43109,
+     36.72629,
+     "Velarde"
+    ],
+    [
+     -4.4360695,
+     36.7272,
+     "Camino Suárez - Blas de Lezo"
+    ],
+    [
+     -4.4385257,
+     36.72758,
+     "Camino Suárez - Alonso Hernández"
+    ],
+    [
+     -4.4403105,
+     36.728046,
+     "Camino Suárez - Venegas"
+    ],
+    [
+     -4.443043,
+     36.729027,
+     "Camino Suárez - Rotonda"
+    ],
+    [
+     -4.4571176,
+     36.724987,
+     "Carlos Haya - Alfonso X"
+    ],
+    [
+     -4.460102,
+     36.726048,
+     "Carlos Haya - Teatinos"
+    ],
+    [
+     -4.4626107,
+     36.720154,
+     "Jorge Luis Borges - Orson Welles"
+    ],
+    [
+     -4.464869,
+     36.71791,
+     "Pasteur - Gregorio Prieto"
+    ],
+    [
+     -4.4698987,
+     36.717545,
+     "Facultad de Derecho"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4742336,
+     36.716953,
+     "Facultad de Medicina"
+    ],
+    [
+     -4.473591,
+     36.71618,
+     "Facultad de Ciencias"
+    ],
+    [
+     -4.470169,
+     36.716652,
+     "Facultad de Filosofía y Letras"
+    ],
+    [
+     -4.4645534,
+     36.71777,
+     "Pasteur - Gregorio Prieto"
+    ],
+    [
+     -4.463143,
+     36.719845,
+     "Jorge Luis Borges - Prieto"
+    ],
+    [
+     -4.4601393,
+     36.720528,
+     "Mesonero Romanos"
+    ],
+    [
+     -4.4595585,
+     36.725613,
+     "Carlos Haya - Teatinos"
+    ],
+    [
+     -4.45732,
+     36.724743,
+     "Carlos Haya - Alfonso X"
+    ],
+    [
+     -4.443788,
+     36.728085,
+     "Martínez la Rosa - Albacete"
+    ],
+    [
+     -4.4403005,
+     36.726967,
+     "Martínez la Rosa - Barón de Les"
+    ],
+    [
+     -4.4365354,
+     36.726116,
+     "Martínez de la Rosa - Berrocal"
+    ],
+    [
+     -4.433948,
+     36.725662,
+     "Martínez de la Rosa - Séneca"
+    ],
+    [
+     -4.431816,
+     36.72491,
+     "Calzada de la Trinidad"
+    ],
+    [
+     -4.429679,
+     36.72687,
+     "Hospital Civil"
+    ],
+    [
+     -4.4283175,
+     36.730762,
+     "Dr. Marañón - Conde de Ferrería"
+    ],
+    [
+     -4.429372,
+     36.733326,
+     "Luis Buñuel - La Roca"
+    ],
+    [
+     -4.4333687,
+     36.73451,
+     "CC Rosaleda"
+    ],
+    [
+     -4.427716,
+     36.737373,
+     "Valle-Inclán - La Palma"
+    ],
+    [
+     -4.426601,
+     36.73827,
+     "Palmilla - Centro de Salud"
+    ],
+    [
+     -4.426197,
+     36.740685,
+     "Virreina - Puente"
+    ],
+    [
+     -4.4265103,
+     36.74226,
+     "Parque Manuel Navarrete"
+    ],
+    [
+     -4.426441,
+     36.743977,
+     "Jane Bowles - Von Karajan"
+    ],
+    [
+     -4.4262857,
+     36.74595,
+     "Jane Bowles - Borodin"
+    ]
+   ]
   },
   "19": {
    "name": "Paseo del Parque - Campanillas - Maqueda (Por O. Gasset)",
    "s1": "Maqueda",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.4169,
+     36.719124,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.4156237,
+     36.71971,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.418946,
+     36.71878,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.423234,
+     36.71754,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428832,
+     36.716938,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.430447,
+     36.71498,
+     "Callejones del Perchel"
+    ],
+    [
+     -4.433711,
+     36.71356,
+     "Los Tilos - Estación Autobuses"
+    ],
+    [
+     -4.4377885,
+     36.713028,
+     "Los Tilos - Calatrava"
+    ],
+    [
+     -4.4401,
+     36.712173,
+     "Los Tilos - Humilladero"
+    ],
+    [
+     -4.442166,
+     36.712116,
+     "Ortega y Gasset - Humilladero"
+    ],
+    [
+     -4.4450393,
+     36.711582,
+     "Ortega y Gasset - Sta. Julia"
+    ],
+    [
+     -4.448095,
+     36.711033,
+     "Ortega y Gasset - El Carmen"
+    ],
+    [
+     -4.451025,
+     36.71053,
+     "Ortega y Gasset - La Rosa"
+    ],
+    [
+     -4.453221,
+     36.71006,
+     "Ortega y Gasset - Tiro Pichón"
+    ],
+    [
+     -4.4561462,
+     36.709404,
+     "Ortega y Gasset - Sta. Cristina"
+    ],
+    [
+     -4.4619055,
+     36.707355,
+     "FYCMA"
+    ],
+    [
+     -4.4660854,
+     36.706646,
+     "Pol. Pérez Texeira - DGT"
+    ],
+    [
+     -4.4703712,
+     36.70681,
+     "Pol. Alameda"
+    ],
+    [
+     -4.4758663,
+     36.707745,
+     "Pol. El Viso"
+    ],
+    [
+     -4.4815354,
+     36.70851,
+     "Sánchez Blanca"
+    ],
+    [
+     -4.489249,
+     36.708496,
+     "San José del Viso"
+    ],
+    [
+     -4.4921107,
+     36.708218,
+     "Intelhorce"
+    ],
+    [
+     -4.4929943,
+     36.70433,
+     "Azucarera - Intelhorce"
+    ],
+    [
+     -4.5052075,
+     36.706284,
+     "El Tarajal"
+    ],
+    [
+     -4.50892,
+     36.706455,
+     "Pol. La Huertecilla"
+    ],
+    [
+     -4.5143228,
+     36.706287,
+     "Mercamálaga"
+    ],
+    [
+     -4.519756,
+     36.706635,
+     "Pol. Trévenez"
+    ],
+    [
+     -4.529801,
+     36.715397,
+     "Cortijo Jurado"
+    ],
+    [
+     -4.5349145,
+     36.72072,
+     "Pilar del Prado"
+    ],
+    [
+     -4.5375466,
+     36.722973,
+     "José Calderón - Centro de Salud"
+    ],
+    [
+     -4.539387,
+     36.724358,
+     "José Calderón - Instituto"
+    ],
+    [
+     -4.5407987,
+     36.725357,
+     "José Calderón - Camino Martínez"
+    ],
+    [
+     -4.544145,
+     36.727646,
+     "José Calderón - Junta Distrito"
+    ],
+    [
+     -4.5477147,
+     36.729557,
+     "José Calderón - Campo de Fútbol"
+    ],
+    [
+     -4.5503306,
+     36.73181,
+     "PTA - Entrada"
+    ],
+    [
+     -4.5533133,
+     36.737213,
+     "PTA - Orbital"
+    ],
+    [
+     -4.5546765,
+     36.738472,
+     "PTA - Bioinnovación"
+    ],
+    [
+     -4.55747,
+     36.738495,
+     "PTA - Ochoa - Patronato"
+    ],
+    [
+     -4.5569415,
+     36.73593,
+     "PTA - Ochoa - Grove"
+    ],
+    [
+     -4.560468,
+     36.733154,
+     "Escuela Agrícola"
+    ],
+    [
+     -4.5661244,
+     36.733112,
+     "Sta. Rosalía - Maqueda"
+    ],
+    [
+     -4.5684757,
+     36.732864,
+     "Sta. Rosalía - Miranda"
+    ]
+   ],
+   "r2": [
+    [
+     -4.576132,
+     36.7341,
+     "Sta. Rosalía - Loma del Campo"
+    ],
+    [
+     -4.5721297,
+     36.732952,
+     "Sta. Rosalía - Ronda Norte"
+    ],
+    [
+     -4.5688047,
+     36.73252,
+     "Sta. Rosalía - Miranda"
+    ],
+    [
+     -4.567123,
+     36.732742,
+     "Sta. Rosalía - Maqueda"
+    ],
+    [
+     -4.560522,
+     36.73304,
+     "Escuela Agrícola"
+    ],
+    [
+     -4.556687,
+     36.7362,
+     "PTA - Ochoa - Grove"
+    ],
+    [
+     -4.5574703,
+     36.738636,
+     "PTA - Ochoa - Patronato"
+    ],
+    [
+     -4.5545893,
+     36.738384,
+     "PTA - Bioinnovación"
+    ],
+    [
+     -4.5530977,
+     36.73645,
+     "PTA - Orbital"
+    ],
+    [
+     -4.5505533,
+     36.731796,
+     "PTA - Entrada"
+    ],
+    [
+     -4.5469832,
+     36.729065,
+     "José Calderón - Campo de Fútbol"
+    ],
+    [
+     -4.544454,
+     36.72766,
+     "José Calderón - Junta Distrito"
+    ],
+    [
+     -4.5424867,
+     36.726402,
+     "José Calderón - Camino Martínez"
+    ],
+    [
+     -4.5395117,
+     36.724308,
+     "José Calderón - Instituto"
+    ],
+    [
+     -4.5377207,
+     36.72298,
+     "José Calderón - Centro de Salud"
+    ],
+    [
+     -4.53513,
+     36.720734,
+     "Pilar del Prado"
+    ],
+    [
+     -4.5298176,
+     36.71499,
+     "Cortijo Jurado"
+    ],
+    [
+     -4.519827,
+     36.706573,
+     "Pol. Trévenez"
+    ],
+    [
+     -4.5143147,
+     36.70614,
+     "Mercamálaga"
+    ],
+    [
+     -4.5101123,
+     36.70636,
+     "Pol. La Huertecilla"
+    ],
+    [
+     -4.505146,
+     36.70616,
+     "El Tarajal"
+    ],
+    [
+     -4.4929953,
+     36.704334,
+     "Azucarera - Intelhorce"
+    ],
+    [
+     -4.492249,
+     36.707897,
+     "Intelhorce"
+    ],
+    [
+     -4.4875317,
+     36.708027,
+     "San José del Viso"
+    ],
+    [
+     -4.4799986,
+     36.707863,
+     "Sánchez Blanca"
+    ],
+    [
+     -4.475584,
+     36.70735,
+     "Pol. El Viso"
+    ],
+    [
+     -4.47072,
+     36.70646,
+     "Pol. Alameda"
+    ],
+    [
+     -4.4661813,
+     36.70632,
+     "Pol. Pérez Texeira - DGT"
+    ],
+    [
+     -4.4602447,
+     36.707386,
+     "FYCMA"
+    ],
+    [
+     -4.4546146,
+     36.709538,
+     "Ortega y Gasset - Sta. Cristina"
+    ],
+    [
+     -4.45228,
+     36.710056,
+     "Ortega y Gasset - Tiro Pichón"
+    ],
+    [
+     -4.4507856,
+     36.710346,
+     "Ortega y Gasset - La Rosa"
+    ],
+    [
+     -4.448463,
+     36.710766,
+     "Ortega y Gasset - Periana"
+    ],
+    [
+     -4.447045,
+     36.71097,
+     "Ortega y Gasset - El Carmen"
+    ],
+    [
+     -4.444248,
+     36.711506,
+     "Ortega y Gasset - Sta. Julia"
+    ],
+    [
+     -4.440938,
+     36.711742,
+     "Cruz de Humilladero"
+    ],
+    [
+     -4.439308,
+     36.710987,
+     "La Unión - Sta. Marta"
+    ],
+    [
+     -4.4361615,
+     36.711967,
+     "La Unión - Edisson"
+    ],
+    [
+     -4.433936,
+     36.71333,
+     "Los Tilos - Estación Autobuses"
+    ],
+    [
+     -4.4297657,
+     36.715267,
+     "Callejones del Perchel"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.422859,
+     36.71748,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4187913,
+     36.718605,
+     "Parque - Pl. Marina"
+    ]
+   ]
   },
   "20": {
    "name": "Ciudad Jardín - Alameda Principal - Los Prados",
    "s1": "Los Prados",
-   "s2": "Ciudad Jardín"
+   "s2": "Ciudad Jardín",
+   "r1": [
+    [
+     -4.4255757,
+     36.755424,
+     "San José"
+    ],
+    [
+     -4.424183,
+     36.75296,
+     "Casabermeja - Los Viveros"
+    ],
+    [
+     -4.422961,
+     36.750862,
+     "Casabermeja - Polideportivo"
+    ],
+    [
+     -4.4218583,
+     36.74888,
+     "Thuillier - Jardín de Málaga"
+    ],
+    [
+     -4.4218535,
+     36.746677,
+     "Thuillier - Mercado"
+    ],
+    [
+     -4.4220824,
+     36.74473,
+     "Thuillier - Obispo Severo"
+    ],
+    [
+     -4.4224067,
+     36.74273,
+     "Thuillier - La Fuente"
+    ],
+    [
+     -4.4227724,
+     36.740334,
+     "María Tubau"
+    ],
+    [
+     -4.422938,
+     36.738132,
+     "Lorenza Correa"
+    ],
+    [
+     -4.4235854,
+     36.73573,
+     "Emilio Díaz"
+    ],
+    [
+     -4.4246154,
+     36.732964,
+     "Fray Domingo Pimentel"
+    ],
+    [
+     -4.427085,
+     36.729572,
+     "Paseo de Martiricos"
+    ],
+    [
+     -4.426643,
+     36.72561,
+     "Fátima - Regente"
+    ],
+    [
+     -4.4261913,
+     36.72329,
+     "Fátima - Trinidad"
+    ],
+    [
+     -4.425751,
+     36.720303,
+     "Santo Domingo - Perchel"
+    ],
+    [
+     -4.42704,
+     36.71586,
+     "Av. Aurora - Correos"
+    ],
+    [
+     -4.423404,
+     36.71733,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4220376,
+     36.715412,
+     "Muelle Heredia"
+    ],
+    [
+     -4.4249015,
+     36.712456,
+     "Antonio Machado - CARE"
+    ],
+    [
+     -4.4273005,
+     36.712418,
+     "Plaza de Toros Vieja"
+    ],
+    [
+     -4.429303,
+     36.71278,
+     "Cuarteles - Eslava"
+    ],
+    [
+     -4.430785,
+     36.71253,
+     "Estación María Zambrano"
+    ],
+    [
+     -4.433711,
+     36.71356,
+     "Los Tilos - Estación Autobuses"
+    ],
+    [
+     -4.4377885,
+     36.713028,
+     "Los Tilos - Calatrava"
+    ],
+    [
+     -4.4401,
+     36.712173,
+     "Los Tilos - Humilladero"
+    ],
+    [
+     -4.441765,
+     36.711605,
+     "San Rafael - Humilladero"
+    ],
+    [
+     -4.4441586,
+     36.710014,
+     "San Rafael - Santa Julia"
+    ],
+    [
+     -4.446095,
+     36.70917,
+     "San Rafael - Colegio"
+    ],
+    [
+     -4.4481483,
+     36.707794,
+     "San Rafael - Ceramistas"
+    ],
+    [
+     -4.453513,
+     36.704857,
+     "San Rafael - EMT"
+    ],
+    [
+     -4.455409,
+     36.70403,
+     "San Rafael - El Copo"
+    ],
+    [
+     -4.461123,
+     36.701797,
+     "FYCMA - Recinto Ferial"
+    ],
+    [
+     -4.464389,
+     36.700363,
+     "Paquiro - Pol. La Estrella"
+    ],
+    [
+     -4.468217,
+     36.699234,
+     "Paquiro - La Orotava"
+    ],
+    [
+     -4.472049,
+     36.699078,
+     "Los Prados - San Luis"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4748445,
+     36.698994,
+     "Los Prados - Colegio"
+    ],
+    [
+     -4.4784546,
+     36.69916,
+     "Ucrania - Los Prados"
+    ],
+    [
+     -4.476588,
+     36.698856,
+     "Los Prados - Estación"
+    ],
+    [
+     -4.4748206,
+     36.698837,
+     "Los Prados - Colegio"
+    ],
+    [
+     -4.4721446,
+     36.698914,
+     "Los Prados - San Luis"
+    ],
+    [
+     -4.4687257,
+     36.699024,
+     "Paquiro - EMT"
+    ],
+    [
+     -4.4649796,
+     36.699863,
+     "Paquiro - Pol. La Estrella"
+    ],
+    [
+     -4.461011,
+     36.701267,
+     "FYCMA - Recinto Ferial"
+    ],
+    [
+     -4.4558234,
+     36.7036,
+     "San Rafael - El Copo"
+    ],
+    [
+     -4.453011,
+     36.704876,
+     "San Rafael - EMT"
+    ],
+    [
+     -4.4482207,
+     36.70753,
+     "San Rafael - Santa Isabel"
+    ],
+    [
+     -4.4456697,
+     36.709248,
+     "San Rafael - La Asunción"
+    ],
+    [
+     -4.443508,
+     36.708878,
+     "La Unión - La Concepción"
+    ],
+    [
+     -4.4413967,
+     36.709953,
+     "La Unión - Los Planetas"
+    ],
+    [
+     -4.439308,
+     36.710987,
+     "La Unión - Sta. Marta"
+    ],
+    [
+     -4.4361615,
+     36.711967,
+     "La Unión - Edisson"
+    ],
+    [
+     -4.433936,
+     36.71333,
+     "Los Tilos - Estación Autobuses"
+    ],
+    [
+     -4.431095,
+     36.712162,
+     "Estación María Zambrano"
+    ],
+    [
+     -4.4284897,
+     36.709976,
+     "Ingeniero Garnica"
+    ],
+    [
+     -4.4252462,
+     36.71179,
+     "Antonio Machado - CARE"
+    ],
+    [
+     -4.42496,
+     36.71707,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.427133,
+     36.717487,
+     "Nazareno del Paso"
+    ],
+    [
+     -4.4250216,
+     36.72018,
+     "Pasillo de Santa Isabel"
+    ],
+    [
+     -4.425257,
+     36.7223,
+     "Puente de la Aurora"
+    ],
+    [
+     -4.425604,
+     36.727066,
+     "Huerto de los Claveles"
+    ],
+    [
+     -4.4247694,
+     36.730762,
+     "Rosario Pino - Cruz Roja"
+    ],
+    [
+     -4.4239783,
+     36.732643,
+     "Rosario Pino - González Marín"
+    ],
+    [
+     -4.4227834,
+     36.735447,
+     "San Juan Bosco - Las Flores"
+    ],
+    [
+     -4.4225698,
+     36.737026,
+     "San Juan Bosco - Padre Manjón"
+    ],
+    [
+     -4.422761,
+     36.738888,
+     "Lorenza Correa"
+    ],
+    [
+     -4.4226046,
+     36.740612,
+     "María Tubau"
+    ],
+    [
+     -4.422231,
+     36.743004,
+     "Thuillier - La Fuente"
+    ],
+    [
+     -4.421923,
+     36.744892,
+     "Thuillier - Obispo Severo"
+    ],
+    [
+     -4.4217563,
+     36.746414,
+     "Thuillier - Mercado"
+    ],
+    [
+     -4.4215717,
+     36.7482,
+     "Thuillier - Jardín de Málaga"
+    ],
+    [
+     -4.423705,
+     36.75007,
+     "Plaza John F. Kennedy"
+    ],
+    [
+     -4.4258966,
+     36.753784,
+     "Arroyo del Sastre - Limonero"
+    ]
+   ]
   },
   "21": {
    "name": "Paseo del Parque - Carlos Haya - Puerto de la  Torre",
    "s1": "Puerto de la Torre",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.414305,
+     36.720093,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.4241133,
+     36.7173,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428088,
+     36.717957,
+     "Hilera - Armengual de la Mota"
+    ],
+    [
+     -4.42922,
+     36.719105,
+     "Armengual de la Mota"
+    ],
+    [
+     -4.430145,
+     36.72158,
+     "Mármoles"
+    ],
+    [
+     -4.433007,
+     36.721535,
+     "Martínez Maldonado - Pelayo"
+    ],
+    [
+     -4.437612,
+     36.721573,
+     "Martínez Maldonado - Eugenio Gross"
+    ],
+    [
+     -4.439004,
+     36.721592,
+     "Martínez Maldonado - Las Chapas"
+    ],
+    [
+     -4.441313,
+     36.72156,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4440618,
+     36.721653,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4465246,
+     36.722126,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.4503837,
+     36.72277,
+     "Hospital Regional"
+    ],
+    [
+     -4.452561,
+     36.72312,
+     "Carlos Haya - Parque Florida"
+    ],
+    [
+     -4.454261,
+     36.72367,
+     "Carlos Haya - Ortega Prados"
+    ],
+    [
+     -4.4571176,
+     36.724987,
+     "Carlos Haya - Alfonso X"
+    ],
+    [
+     -4.460102,
+     36.726048,
+     "Carlos Haya - Teatinos"
+    ],
+    [
+     -4.4638143,
+     36.727814,
+     "Lope de Vega - Hacienda Cabello"
+    ],
+    [
+     -4.466749,
+     36.729687,
+     "Universidad Laboral"
+    ],
+    [
+     -4.4689665,
+     36.731136,
+     "Lope de Vega - El Atabal"
+    ],
+    [
+     -4.4737105,
+     36.73267,
+     "Lope de Vega - Los Ramos"
+    ],
+    [
+     -4.475309,
+     36.732983,
+     "Lope de Vega - Rosa García"
+    ],
+    [
+     -4.4782476,
+     36.734734,
+     "Lope de Rueda - El Tomillar"
+    ],
+    [
+     -4.479193,
+     36.736176,
+     "Lope de Rueda - Lara Castañeda"
+    ],
+    [
+     -4.480443,
+     36.738014,
+     "Lope de Rueda - Tomillares"
+    ],
+    [
+     -4.4819255,
+     36.739857,
+     "Lope de Rueda - Correos"
+    ],
+    [
+     -4.484907,
+     36.740044,
+     "Lope de Rueda - Los Morales"
+    ],
+    [
+     -4.488064,
+     36.74181,
+     "Lope de Rueda - Sta. Isabel"
+    ],
+    [
+     -4.4897065,
+     36.743523,
+     "Lope de Rueda - Las Morillas"
+    ],
+    [
+     -4.491407,
+     36.74524,
+     "Puerto de la Torre - Salinas"
+    ],
+    [
+     -4.492333,
+     36.74688,
+     "Puerto Sol"
+    ],
+    [
+     -4.493976,
+     36.754673,
+     "San Cayetano"
+    ],
+    [
+     -4.495373,
+     36.75716,
+     "El Cortijuelo"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4968634,
+     36.75965,
+     "Junta de los Caminos"
+    ],
+    [
+     -4.495104,
+     36.756256,
+     "El Cortijuelo"
+    ],
+    [
+     -4.493522,
+     36.753845,
+     "San Cayetano"
+    ],
+    [
+     -4.4932547,
+     36.748886,
+     "Puerto Sol"
+    ],
+    [
+     -4.4915676,
+     36.745083,
+     "Puerto de la Torre - Salinas"
+    ],
+    [
+     -4.4889884,
+     36.74257,
+     "Lope de Rueda - Las Morillas"
+    ],
+    [
+     -4.4876404,
+     36.74112,
+     "Lope de Rueda - Sta. Isabel"
+    ],
+    [
+     -4.484508,
+     36.73993,
+     "Lope de Rueda - Los Morales"
+    ],
+    [
+     -4.481318,
+     36.738968,
+     "Lope de Rueda - Correos"
+    ],
+    [
+     -4.4801545,
+     36.737392,
+     "Lope de Rueda - Tomillares"
+    ],
+    [
+     -4.4792423,
+     36.736042,
+     "Lope de Rueda - Lara Castañeda"
+    ],
+    [
+     -4.4783854,
+     36.73473,
+     "Lope de Rueda - El Tomillar"
+    ],
+    [
+     -4.4753423,
+     36.73282,
+     "Lope de Vega - Rosa García"
+    ],
+    [
+     -4.473585,
+     36.732494,
+     "Lope de Vega - Los Ramos"
+    ],
+    [
+     -4.4689345,
+     36.730915,
+     "Lope de Vega - El Atabal"
+    ],
+    [
+     -4.466772,
+     36.72945,
+     "Universidad Laboral"
+    ],
+    [
+     -4.4640174,
+     36.727676,
+     "Av. Lope de Vega - Hacienda Cabello"
+    ],
+    [
+     -4.4595585,
+     36.725613,
+     "Carlos Haya - Teatinos"
+    ],
+    [
+     -4.45732,
+     36.724743,
+     "Carlos Haya - Alfonso X"
+    ],
+    [
+     -4.45428,
+     36.723522,
+     "Carlos Haya - Ortega Prados"
+    ],
+    [
+     -4.452683,
+     36.722992,
+     "Carlos Haya - Parque Florida"
+    ],
+    [
+     -4.44937,
+     36.722466,
+     "Hospital Regional"
+    ],
+    [
+     -4.447096,
+     36.72206,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.443961,
+     36.72148,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4408727,
+     36.721394,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4385395,
+     36.721397,
+     "Martínez Maldonado - Las Chapas"
+    ],
+    [
+     -4.4327893,
+     36.72061,
+     "Alonso de Palencia"
+    ],
+    [
+     -4.4309072,
+     36.718384,
+     "Hilera - Esperanto"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.4240503,
+     36.717155,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.416063,
+     36.719364,
+     "Parque - Rectorado"
+    ]
+   ]
   },
   "22": {
    "name": "Avda. de Moliere - Tiro de Pichón - Universidad",
    "s1": "Universidad",
-   "s2": "Avda. Moliere"
+   "s2": "Avda. Moliere",
+   "r1": [
+    [
+     -4.456351,
+     36.691254,
+     "Velázquez - Molière"
+    ],
+    [
+     -4.4528813,
+     36.694046,
+     "Velázquez - Los Guindos"
+    ],
+    [
+     -4.450407,
+     36.695988,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4484353,
+     36.69754,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.445117,
+     36.700157,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.441879,
+     36.701283,
+     "Jorge Guillén"
+    ],
+    [
+     -4.440466,
+     36.70251,
+     "Isla Cristina"
+    ],
+    [
+     -4.4412127,
+     36.70464,
+     "Juan XXIII - Princesa"
+    ],
+    [
+     -4.4440894,
+     36.708923,
+     "Juan XXIII - La Unión"
+    ],
+    [
+     -4.448095,
+     36.711033,
+     "Ortega y Gasset - El Carmen"
+    ],
+    [
+     -4.451025,
+     36.71053,
+     "Ortega y Gasset - La Rosa"
+    ],
+    [
+     -4.453221,
+     36.71006,
+     "Ortega y Gasset - Tiro Pichón"
+    ],
+    [
+     -4.4561462,
+     36.709404,
+     "Ortega y Gasset - Sta. Cristina"
+    ],
+    [
+     -4.4619303,
+     36.708508,
+     "Max Estrella - FYCMA"
+    ],
+    [
+     -4.4627748,
+     36.710396,
+     "Mefistófeles - Cortijo Alto"
+    ],
+    [
+     -4.4627624,
+     36.71352,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.4633465,
+     36.71615,
+     "Gregorio Prieto - Franz Kafka"
+    ],
+    [
+     -4.464869,
+     36.71791,
+     "Pasteur - Gregorio Prieto"
+    ],
+    [
+     -4.4698987,
+     36.717545,
+     "Facultad de Derecho"
+    ],
+    [
+     -4.473115,
+     36.717117,
+     "Facultad de Medicina"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4739704,
+     36.716125,
+     "Facultad de Ciencias"
+    ],
+    [
+     -4.47047,
+     36.71661,
+     "Facultad de Filosofía y Letras"
+    ],
+    [
+     -4.4645534,
+     36.71777,
+     "Pasteur - Gregorio Prieto"
+    ],
+    [
+     -4.46363,
+     36.716038,
+     "Gregorio Prieto - Franz Kafka"
+    ],
+    [
+     -4.463148,
+     36.713665,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.463113,
+     36.709892,
+     "Mefistofeles - Cortijo Alto"
+    ],
+    [
+     -4.462015,
+     36.708427,
+     "Max Estrella - Cortijo Alto"
+    ],
+    [
+     -4.4602447,
+     36.707386,
+     "FYCMA"
+    ],
+    [
+     -4.4546146,
+     36.709538,
+     "Ortega y Gasset - Sta. Cristina"
+    ],
+    [
+     -4.45228,
+     36.710056,
+     "Ortega y Gasset - Tiro Pichón"
+    ],
+    [
+     -4.4507856,
+     36.710346,
+     "Ortega y Gasset - La Rosa"
+    ],
+    [
+     -4.448463,
+     36.710766,
+     "Ortega y Gasset - Periana"
+    ],
+    [
+     -4.447045,
+     36.71097,
+     "Ortega y Gasset - El Carmen"
+    ],
+    [
+     -4.445507,
+     36.710484,
+     "Juan XXIII - San Rafael"
+    ],
+    [
+     -4.4440274,
+     36.708202,
+     "Juan XXIII - Bodegueros"
+    ],
+    [
+     -4.442713,
+     36.702293,
+     "Héroe de Sostoa - Girón"
+    ],
+    [
+     -4.445392,
+     36.700245,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.4489284,
+     36.697483,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.450863,
+     36.695942,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4537954,
+     36.69366,
+     "Velázquez - Belén"
+    ]
+   ]
   },
   "23": {
    "name": "Paseo del Parque - El Consul -  Parque Cementerio",
    "s1": "Parque Cementerio",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.4145103,
+     36.72003,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.424401,
+     36.717224,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428277,
+     36.717964,
+     "Hilera - Armengual de la Mota"
+    ],
+    [
+     -4.42922,
+     36.719105,
+     "Armengual de la Mota"
+    ],
+    [
+     -4.430145,
+     36.72158,
+     "Mármoles"
+    ],
+    [
+     -4.433007,
+     36.721535,
+     "Martínez Maldonado - Pelayo"
+    ],
+    [
+     -4.437612,
+     36.721573,
+     "Martínez Maldonado - Eugenio Gross"
+    ],
+    [
+     -4.439004,
+     36.721592,
+     "Martínez Maldonado - Las Chapas"
+    ],
+    [
+     -4.441313,
+     36.72156,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4440618,
+     36.721653,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4465246,
+     36.722126,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.4503837,
+     36.72277,
+     "Hospital Regional"
+    ],
+    [
+     -4.452561,
+     36.72312,
+     "Carlos Haya - Parque Florida"
+    ],
+    [
+     -4.454261,
+     36.72367,
+     "Carlos Haya - Ortega Prados"
+    ],
+    [
+     -4.4571176,
+     36.724987,
+     "Carlos Haya - Alfonso X"
+    ],
+    [
+     -4.460102,
+     36.726048,
+     "Carlos Haya - Teatinos"
+    ],
+    [
+     -4.462911,
+     36.728073,
+     "Octavio Paz - Manos Unidas"
+    ],
+    [
+     -4.462119,
+     36.730362,
+     "Octavio Paz"
+    ],
+    [
+     -4.463478,
+     36.732224,
+     "Julio Cortázar"
+    ],
+    [
+     -4.4672847,
+     36.72936,
+     "Tamayo y Baus - El Atabal"
+    ],
+    [
+     -4.467129,
+     36.72783,
+     "Tamayo y Baus - Adalid"
+    ],
+    [
+     -4.466965,
+     36.725105,
+     "Navarro Ledesma - Santa Inés"
+    ],
+    [
+     -4.470103,
+     36.724712,
+     "Navarro Ledesma - El Tejar"
+    ],
+    [
+     -4.4725437,
+     36.724426,
+     "Navarro Ledesma - La Palma"
+    ],
+    [
+     -4.476788,
+     36.72442,
+     "Navarro Ledesma - Torre Atalaya"
+    ],
+    [
+     -4.480513,
+     36.72448,
+     "Navarro Ledesma - Altamira"
+    ],
+    [
+     -4.4832664,
+     36.723907,
+     "Navarro Ledesma - El Cónsul"
+    ],
+    [
+     -4.486149,
+     36.722836,
+     "Navarro Ledesma - Jenofonte"
+    ],
+    [
+     -4.4888,
+     36.7219,
+     "Navarro Ledesma - Barrientos"
+    ],
+    [
+     -4.49231,
+     36.72221,
+     "Senador Fernández Pelegrina"
+    ],
+    [
+     -4.4934034,
+     36.72333,
+     "Antonio Soler - Cristobal Cuevas"
+    ],
+    [
+     -4.4953017,
+     36.72144,
+     "Antonio Soler - Navarro Ledesma"
+    ],
+    [
+     -4.503189,
+     36.719704,
+     "Marcelino Camacho - Asperones"
+    ],
+    [
+     -4.5074964,
+     36.7193,
+     "Marcelino Camacho - Metro"
+    ],
+    [
+     -4.509962,
+     36.71907,
+     "Marcelino Camacho - CTM"
+    ],
+    [
+     -4.5147824,
+     36.719933,
+     "Parque Cementerio - Rotonda"
+    ]
+   ],
+   "r2": [
+    [
+     -4.516397,
+     36.721214,
+     "Parque Cementerio"
+    ],
+    [
+     -4.51503,
+     36.71989,
+     "Parque Cementerio - Rotonda"
+    ],
+    [
+     -4.509676,
+     36.718975,
+     "Marcelino Camacho - CTM"
+    ],
+    [
+     -4.5076094,
+     36.71908,
+     "Marcelino Camacho - Metro"
+    ],
+    [
+     -4.5030055,
+     36.719654,
+     "Marcelino Camacho - Asperones"
+    ],
+    [
+     -4.494972,
+     36.72124,
+     "Antonio Soler - Navarro Ledesma"
+    ],
+    [
+     -4.4924326,
+     36.723255,
+     "Catedrático Cristóbal Cuevas"
+    ],
+    [
+     -4.4920726,
+     36.721745,
+     "Felix Gancedo"
+    ],
+    [
+     -4.4887147,
+     36.72174,
+     "Navarro Ledesma - Barrientos"
+    ],
+    [
+     -4.4860535,
+     36.722713,
+     "Navarro Ledesma - Jenofonte"
+    ],
+    [
+     -4.483072,
+     36.7238,
+     "Navarro Ledesma - El Cónsul"
+    ],
+    [
+     -4.4792976,
+     36.72433,
+     "Navarro Ledesma - Altamira"
+    ],
+    [
+     -4.475584,
+     36.724113,
+     "Navarro Ledesma - Torre Atalaya"
+    ],
+    [
+     -4.4725313,
+     36.724274,
+     "Navarro Ledesma - La Palma"
+    ],
+    [
+     -4.4688854,
+     36.726486,
+     "Frances Bosca"
+    ],
+    [
+     -4.466914,
+     36.72781,
+     "Tamayo y Baus - Adalid"
+    ],
+    [
+     -4.4677916,
+     36.73037,
+     "Lope de Vega - Julio Cortázar"
+    ],
+    [
+     -4.463853,
+     36.732536,
+     "Bruno Walter"
+    ],
+    [
+     -4.4624724,
+     36.729984,
+     "Octavio Paz"
+    ],
+    [
+     -4.463153,
+     36.7281,
+     "Octavio Paz - Manos Unidas"
+    ],
+    [
+     -4.4595585,
+     36.725613,
+     "Carlos Haya - Teatinos"
+    ],
+    [
+     -4.45732,
+     36.724743,
+     "Carlos Haya - Alfonso X"
+    ],
+    [
+     -4.45428,
+     36.723522,
+     "Carlos Haya - Ortega Prados"
+    ],
+    [
+     -4.452683,
+     36.722992,
+     "Carlos Haya - Parque Florida"
+    ],
+    [
+     -4.44937,
+     36.722466,
+     "Hospital Regional"
+    ],
+    [
+     -4.447096,
+     36.72206,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.443961,
+     36.72148,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4408727,
+     36.721394,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4385395,
+     36.721397,
+     "Martínez Maldonado - Las Chapas"
+    ],
+    [
+     -4.4327893,
+     36.72061,
+     "Alonso de Palencia"
+    ],
+    [
+     -4.4309072,
+     36.718384,
+     "Hilera - Esperanto"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.424692,
+     36.71698,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.416063,
+     36.719364,
+     "Parque - Rectorado"
+    ]
+   ]
   },
   "25": {
    "name": "Paseo del Parque - Campanillas - Maqueda",
    "s1": "Maqueda",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.4131446,
+     36.720497,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4156237,
+     36.71971,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.418946,
+     36.71878,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.423234,
+     36.71754,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.4304585,
+     36.717037,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.433363,
+     36.717247,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.438052,
+     36.71714,
+     "Av. Andalucía - Puente Américas"
+    ],
+    [
+     -4.441182,
+     36.716503,
+     "Av. Andalucía - Centro de Salud"
+    ],
+    [
+     -4.4492455,
+     36.71506,
+     "Plaza de Manuel Azaña"
+    ],
+    [
+     -4.4627624,
+     36.71352,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.4633465,
+     36.71615,
+     "Gregorio Prieto - Franz Kafka"
+    ],
+    [
+     -4.464869,
+     36.71791,
+     "Pasteur - Gregorio Prieto"
+    ],
+    [
+     -4.4698987,
+     36.717545,
+     "Facultad de Derecho"
+    ],
+    [
+     -4.473115,
+     36.717117,
+     "Facultad de Medicina"
+    ],
+    [
+     -4.475064,
+     36.716393,
+     "Facultad de Ciencias"
+    ],
+    [
+     -4.475856,
+     36.71599,
+     "Pasteur - Complejo Tecnológico"
+    ],
+    [
+     -4.490533,
+     36.7162,
+     "Pabellón de Gobierno UMA"
+    ],
+    [
+     -4.4939194,
+     36.716175,
+     "Ingenierías"
+    ],
+    [
+     -4.495057,
+     36.71918,
+     "Andalucía Tech"
+    ],
+    [
+     -4.503189,
+     36.719704,
+     "Marcelino Camacho - Asperones"
+    ],
+    [
+     -4.5074964,
+     36.7193,
+     "Marcelino Camacho - Metro"
+    ],
+    [
+     -4.509962,
+     36.71907,
+     "Marcelino Camacho - CTM"
+    ],
+    [
+     -4.5155616,
+     36.719715,
+     "Pol. Trévenez - Cementerio"
+    ],
+    [
+     -4.524786,
+     36.71895,
+     "Los Asperones 2"
+    ],
+    [
+     -4.531196,
+     36.719086,
+     "Vallejo"
+    ],
+    [
+     -4.5349145,
+     36.72072,
+     "Pilar del Prado"
+    ],
+    [
+     -4.5375466,
+     36.722973,
+     "José Calderón - Centro de Salud"
+    ],
+    [
+     -4.539387,
+     36.724358,
+     "José Calderón - Instituto"
+    ],
+    [
+     -4.5407987,
+     36.725357,
+     "José Calderón - Camino Martínez"
+    ],
+    [
+     -4.544145,
+     36.727646,
+     "José Calderón - Junta Distrito"
+    ],
+    [
+     -4.5477147,
+     36.729557,
+     "José Calderón - Campo de Fútbol"
+    ],
+    [
+     -4.5503306,
+     36.73181,
+     "PTA - Entrada"
+    ],
+    [
+     -4.5533133,
+     36.737213,
+     "PTA - Orbital"
+    ],
+    [
+     -4.5546765,
+     36.738472,
+     "PTA - Bioinnovación"
+    ],
+    [
+     -4.55747,
+     36.738495,
+     "PTA - Ochoa - Patronato"
+    ],
+    [
+     -4.5569415,
+     36.73593,
+     "PTA - Ochoa - Grove"
+    ],
+    [
+     -4.560468,
+     36.733154,
+     "Escuela Agrícola"
+    ],
+    [
+     -4.5661244,
+     36.733112,
+     "Sta. Rosalía - Maqueda"
+    ],
+    [
+     -4.5684757,
+     36.732864,
+     "Sta. Rosalía - Miranda"
+    ]
+   ],
+   "r2": [
+    [
+     -4.5758533,
+     36.733944,
+     "Sta. Rosalía - Loma del Campo"
+    ],
+    [
+     -4.5721297,
+     36.732952,
+     "Sta. Rosalía - Ronda Norte"
+    ],
+    [
+     -4.5688047,
+     36.73252,
+     "Sta. Rosalía - Miranda"
+    ],
+    [
+     -4.567123,
+     36.732742,
+     "Sta. Rosalía - Maqueda"
+    ],
+    [
+     -4.560522,
+     36.73304,
+     "Escuela Agrícola"
+    ],
+    [
+     -4.556687,
+     36.7362,
+     "PTA - Ochoa - Grove"
+    ],
+    [
+     -4.5574703,
+     36.738636,
+     "PTA - Ochoa - Patronato"
+    ],
+    [
+     -4.5545893,
+     36.738384,
+     "PTA - Bioinnovación"
+    ],
+    [
+     -4.5530977,
+     36.73645,
+     "PTA - Orbital"
+    ],
+    [
+     -4.5505533,
+     36.731796,
+     "PTA - Entrada"
+    ],
+    [
+     -4.5469832,
+     36.729065,
+     "José Calderón - Campo de Fútbol"
+    ],
+    [
+     -4.544454,
+     36.72766,
+     "José Calderón - Junta Distrito"
+    ],
+    [
+     -4.5424867,
+     36.726402,
+     "José Calderón - Camino Martínez"
+    ],
+    [
+     -4.5395117,
+     36.724308,
+     "José Calderón - Instituto"
+    ],
+    [
+     -4.5377207,
+     36.72298,
+     "José Calderón - Centro de Salud"
+    ],
+    [
+     -4.53513,
+     36.720734,
+     "Pilar del Prado"
+    ],
+    [
+     -4.5311728,
+     36.718918,
+     "Vallejo"
+    ],
+    [
+     -4.524776,
+     36.71885,
+     "Los Asperones 2"
+    ],
+    [
+     -4.5155683,
+     36.719624,
+     "Cam. Santa Inés - Cementerio"
+    ],
+    [
+     -4.509676,
+     36.718975,
+     "Marcelino Camacho - CTM"
+    ],
+    [
+     -4.5076094,
+     36.71908,
+     "Marcelino Camacho - Metro"
+    ],
+    [
+     -4.5030055,
+     36.719654,
+     "Marcelino Camacho - Asperones"
+    ],
+    [
+     -4.49565,
+     36.71942,
+     "Andalucía - Tech"
+    ],
+    [
+     -4.4939265,
+     36.716034,
+     "Ingenierías"
+    ],
+    [
+     -4.490418,
+     36.71608,
+     "Pabellón de Gobierno UMA"
+    ],
+    [
+     -4.4801054,
+     36.716248,
+     "Complejo Deportivo UMA"
+    ],
+    [
+     -4.476169,
+     36.715824,
+     "Pasteur - Complejo Tecnológico"
+    ],
+    [
+     -4.473591,
+     36.71618,
+     "Facultad de Ciencias"
+    ],
+    [
+     -4.47047,
+     36.71661,
+     "Facultad de Filosofía y Letras"
+    ],
+    [
+     -4.4645534,
+     36.71777,
+     "Pasteur - Gregorio Prieto"
+    ],
+    [
+     -4.46363,
+     36.716038,
+     "Gregorio Prieto - Franz Kafka"
+    ],
+    [
+     -4.463148,
+     36.713665,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.449508,
+     36.714672,
+     "Plaza de Manuel Azaña"
+    ],
+    [
+     -4.441017,
+     36.71626,
+     "Av. Andalucía - Centro Salud"
+    ],
+    [
+     -4.438692,
+     36.716652,
+     "Av. Andalucía - Puente Américas"
+    ],
+    [
+     -4.432869,
+     36.716938,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.4305334,
+     36.716763,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.422859,
+     36.71748,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4187913,
+     36.718605,
+     "Parque - Pl. Marina"
+    ]
+   ]
   },
   "27": {
    "name": "Avda. M. A. Heredia - Santa Bárbara - P. I. Guadalhorce",
    "s1": "P. I. Guadalhorce",
-   "s2": "Av. M. A. Heredia"
+   "s2": "Av. M. A. Heredia",
+   "r1": [
+    [
+     -4.4220376,
+     36.715412,
+     "Muelle Heredia"
+    ],
+    [
+     -4.4249015,
+     36.712456,
+     "Antonio Machado - CARE"
+    ],
+    [
+     -4.4273005,
+     36.712418,
+     "Plaza de Toros Vieja"
+    ],
+    [
+     -4.429303,
+     36.71278,
+     "Cuarteles - Eslava"
+    ],
+    [
+     -4.4314065,
+     36.71119,
+     "Héroe de Sostoa - Estación"
+    ],
+    [
+     -4.434483,
+     36.70874,
+     "Héroe de Sostoa - La Isla"
+    ],
+    [
+     -4.437131,
+     36.70665,
+     "Héroe de Sostoa - Jardín Abadía"
+    ],
+    [
+     -4.439438,
+     36.70484,
+     "Héroe de Sostoa - Obras Públicas"
+    ],
+    [
+     -4.442713,
+     36.702293,
+     "Héroe de Sostoa - Girón"
+    ],
+    [
+     -4.445392,
+     36.700245,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.4489284,
+     36.697483,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.450863,
+     36.695942,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.454822,
+     36.69393,
+     "Virgen de Belén"
+    ],
+    [
+     -4.4587827,
+     36.69339,
+     "Isaac Peral"
+    ],
+    [
+     -4.458884,
+     36.69575,
+     "Quiroga - Parque Mª Luisa"
+    ],
+    [
+     -4.4610763,
+     36.69521,
+     "Europa - Santa Bárbara"
+    ],
+    [
+     -4.466778,
+     36.69083,
+     "Herman Hesse"
+    ],
+    [
+     -4.4722414,
+     36.68876,
+     "Gerald Brenan - Hermanas Bronte"
+    ],
+    [
+     -4.477985,
+     36.69133,
+     "Gerald Brenan - Alejandro Casona"
+    ],
+    [
+     -4.482404,
+     36.69364,
+     "Estación Guadalhorce"
+    ],
+    [
+     -4.4882,
+     36.69741,
+     "Carlo Goldoni"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4950833,
+     36.697437,
+     "Sta. Teresa"
+    ],
+    [
+     -4.4886365,
+     36.695335,
+     "César Vallejo - Lugones"
+    ],
+    [
+     -4.4831743,
+     36.693993,
+     "Estación Guadalhorce"
+    ],
+    [
+     -4.4772387,
+     36.692947,
+     "Salazar Chapela"
+    ],
+    [
+     -4.470825,
+     36.69115,
+     "Hermanas Bronte"
+    ],
+    [
+     -4.4653606,
+     36.692867,
+     "Herman Hesse"
+    ],
+    [
+     -4.460172,
+     36.695618,
+     "Europa - Santa Bárbara"
+    ],
+    [
+     -4.45893,
+     36.69594,
+     "Quiroga - Parque Mª Luisa"
+    ],
+    [
+     -4.457985,
+     36.69384,
+     "Isaac Peral"
+    ],
+    [
+     -4.455308,
+     36.69395,
+     "Virgen de Belén"
+    ],
+    [
+     -4.4528813,
+     36.694046,
+     "Velázquez - Los Guindos"
+    ],
+    [
+     -4.450407,
+     36.695988,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4484353,
+     36.69754,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.445117,
+     36.700157,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.442686,
+     36.70094,
+     "Paloma - Girón"
+    ],
+    [
+     -4.4383025,
+     36.7026,
+     "La Hoz - Mercado de Huelin"
+    ],
+    [
+     -4.4361143,
+     36.705757,
+     "Ayala - Jardín de la Abadía"
+    ],
+    [
+     -4.4344482,
+     36.70729,
+     "Ayala - Iglesia"
+    ],
+    [
+     -4.431534,
+     36.709717,
+     "Ayala - Los Arcos"
+    ],
+    [
+     -4.4284897,
+     36.709976,
+     "Ingeniero Garnica"
+    ],
+    [
+     -4.4252462,
+     36.71179,
+     "Antonio Machado - CARE"
+    ]
+   ]
   },
   "28": {
    "name": "Santa Águeda - Campanillas - Bda. Los Nuñez",
    "s1": "Bda. Los Nuñez",
-   "s2": "Santa Águeda"
+   "s2": "Santa Águeda",
+   "r1": [
+    [
+     -4.5444903,
+     36.704002,
+     "Santa Águeda"
+    ],
+    [
+     -4.5445437,
+     36.706234,
+     "Portales de la Victoria"
+    ],
+    [
+     -4.548813,
+     36.70813,
+     "Castañetas"
+    ],
+    [
+     -4.548739,
+     36.71072,
+     "Castañetas - Campo de Fútbol"
+    ],
+    [
+     -4.548333,
+     36.71881,
+     "Las Manceras - Niel"
+    ],
+    [
+     -4.5481553,
+     36.721256,
+     "Las Manceras"
+    ],
+    [
+     -4.5434914,
+     36.72265,
+     "Bratislava"
+    ],
+    [
+     -4.545553,
+     36.723553,
+     "Praga"
+    ],
+    [
+     -4.548892,
+     36.723423,
+     "Pasaje Viola"
+    ],
+    [
+     -4.549111,
+     36.725914,
+     "Jacob - El Roquero"
+    ],
+    [
+     -4.5488987,
+     36.72814,
+     "Jacob"
+    ],
+    [
+     -4.544454,
+     36.72766,
+     "José Calderón - Junta Distrito"
+    ],
+    [
+     -4.5424867,
+     36.726402,
+     "José Calderón - Camino Martínez"
+    ],
+    [
+     -4.5395117,
+     36.724308,
+     "José Calderón - Instituto"
+    ],
+    [
+     -4.5377207,
+     36.72298,
+     "José Calderón - Centro de Salud"
+    ],
+    [
+     -4.53513,
+     36.720734,
+     "Pilar del Prado"
+    ],
+    [
+     -4.5311728,
+     36.718918,
+     "Vallejo"
+    ],
+    [
+     -4.534117,
+     36.721043,
+     "Pilar del Prado - Oliveros"
+    ],
+    [
+     -4.5337424,
+     36.72595,
+     "Huertecilla de Mañas - Colegio"
+    ],
+    [
+     -4.534277,
+     36.727654,
+     "Huertecilla de Mañas - Bauxita"
+    ],
+    [
+     -4.5320344,
+     36.732967,
+     "Colmenarejo"
+    ],
+    [
+     -4.5317626,
+     36.734436,
+     "Colmenarejo - Ágata"
+    ],
+    [
+     -4.53354,
+     36.738228,
+     "Locaraña"
+    ],
+    [
+     -4.5382805,
+     36.73763,
+     "El Rayo"
+    ],
+    [
+     -4.5389824,
+     36.74104,
+     "Fresneda - Somera"
+    ],
+    [
+     -4.5377946,
+     36.744503,
+     "Somera"
+    ],
+    [
+     -4.5332246,
+     36.752007,
+     "Fresneda - Los Florido"
+    ],
+    [
+     -4.5318313,
+     36.754333,
+     "Fresneda - Betania"
+    ],
+    [
+     -4.5308247,
+     36.75572,
+     "La Ventolera"
+    ],
+    [
+     -4.526091,
+     36.760548,
+     "La Perla"
+    ],
+    [
+     -4.5239105,
+     36.76322,
+     "Fresneda - La Perla"
+    ],
+    [
+     -4.520745,
+     36.765675,
+     "Casillas del Carpintero"
+    ],
+    [
+     -4.5187144,
+     36.766537,
+     "Carril de Olmedo - Los Curritos"
+    ],
+    [
+     -4.5129404,
+     36.77213,
+     "Ventorrillo de las Cruces"
+    ]
+   ],
+   "r2": [
+    [
+     -4.5157633,
+     36.78003,
+     "Los Núñez"
+    ],
+    [
+     -4.5135593,
+     36.77193,
+     "Ventorrillo de las Cruces"
+    ],
+    [
+     -4.5189996,
+     36.766453,
+     "Carril de Olmedo - Los Curritos"
+    ],
+    [
+     -4.5209064,
+     36.76572,
+     "Casillas del Carpintero"
+    ],
+    [
+     -4.524003,
+     36.76326,
+     "Fresneda - La Perla"
+    ],
+    [
+     -4.5261173,
+     36.760643,
+     "La Perla"
+    ],
+    [
+     -4.5309687,
+     36.75573,
+     "La Ventolera"
+    ],
+    [
+     -4.5317416,
+     36.75463,
+     "Fresneda - Betania"
+    ],
+    [
+     -4.5331078,
+     36.75236,
+     "Fresneda - Los Florido"
+    ],
+    [
+     -4.53791,
+     36.744476,
+     "Somera"
+    ],
+    [
+     -4.5390882,
+     36.741043,
+     "Fresneda - Somera"
+    ],
+    [
+     -4.5379677,
+     36.73748,
+     "El Rayo"
+    ],
+    [
+     -4.5333185,
+     36.73826,
+     "Locaraña"
+    ],
+    [
+     -4.5318694,
+     36.7345,
+     "Colmenarejo - Ágata"
+    ],
+    [
+     -4.5342474,
+     36.732548,
+     "Colmenarejo"
+    ],
+    [
+     -4.534495,
+     36.7277,
+     "Huertecilla de Mañas - Bauxita"
+    ],
+    [
+     -4.533873,
+     36.725876,
+     "Huertecilla de Mañas - Colegio"
+    ],
+    [
+     -4.533862,
+     36.72089,
+     "Pilar del Prado - Oliveros"
+    ],
+    [
+     -4.531196,
+     36.719086,
+     "Vallejo"
+    ],
+    [
+     -4.5349145,
+     36.72072,
+     "Pilar del Prado"
+    ],
+    [
+     -4.5375466,
+     36.722973,
+     "José Calderón - Centro de Salud"
+    ],
+    [
+     -4.539387,
+     36.724358,
+     "José Calderón - Instituto"
+    ],
+    [
+     -4.5407987,
+     36.725357,
+     "José Calderón - Camino Martínez"
+    ],
+    [
+     -4.544145,
+     36.727646,
+     "José Calderón - Junta Distrito"
+    ],
+    [
+     -4.549031,
+     36.728176,
+     "Jacob"
+    ],
+    [
+     -4.5491824,
+     36.726,
+     "Jacob - El Roquero"
+    ],
+    [
+     -4.5490522,
+     36.722996,
+     "Pasaje Viola"
+    ],
+    [
+     -4.545947,
+     36.72349,
+     "Praga"
+    ],
+    [
+     -4.5436053,
+     36.72269,
+     "Bratislava"
+    ],
+    [
+     -4.5482855,
+     36.721226,
+     "Las Manceras"
+    ],
+    [
+     -4.548441,
+     36.718685,
+     "Las Manceras - Niel"
+    ],
+    [
+     -4.5488935,
+     36.710793,
+     "Castañetas - Campo de Fútbol"
+    ],
+    [
+     -4.548884,
+     36.708202,
+     "Castañetas"
+    ],
+    [
+     -4.544558,
+     36.706154,
+     "Portales de la Victoria"
+    ]
+   ]
   },
   "29": {
    "name": "Jarazmín - El Palo - Jarazmín",
    "s1": "",
-   "s2": "Jarazmin"
+   "s2": "Jarazmin",
+   "r1": [
+    [
+     -4.335785,
+     36.727398,
+     "Jarazmín Alto"
+    ],
+    [
+     -4.3365984,
+     36.72465,
+     "Jarazmín - Sardina"
+    ],
+    [
+     -4.3366866,
+     36.723995,
+     "Jarazmín - Palometa"
+    ],
+    [
+     -4.3401165,
+     36.72158,
+     "Cam. Viejo de Vélez - Jarazmín"
+    ],
+    [
+     -4.342048,
+     36.722027,
+     "Cam. Viejo de Vélez - Golf"
+    ],
+    [
+     -4.345118,
+     36.72249,
+     "Cam. Viejo de Vélez - Instituto"
+    ],
+    [
+     -4.3473334,
+     36.722126,
+     "Cam. Viejo de Vélez - Olías"
+    ],
+    [
+     -4.3456826,
+     36.723843,
+     "Ctra. de Olías - Fuente"
+    ],
+    [
+     -4.3430862,
+     36.72726,
+     "Ctra. de Olías - Podadera"
+    ],
+    [
+     -4.3398814,
+     36.730217,
+     "Ctra. de Olías - Ventas"
+    ],
+    [
+     -4.348291,
+     36.721973,
+     "Ctra. de Olías - El Palo"
+    ],
+    [
+     -4.3508883,
+     36.72149,
+     "Algarrobo"
+    ],
+    [
+     -4.3506694,
+     36.722595,
+     "Algarrobo - Potosí"
+    ],
+    [
+     -4.3515096,
+     36.72525,
+     "Carmen Amaya"
+    ],
+    [
+     -4.3529344,
+     36.72211,
+     "Idumea"
+    ],
+    [
+     -4.3545985,
+     36.72041,
+     "Ctra. Almería - Chanquete"
+    ],
+    [
+     -4.35657,
+     36.72074,
+     "Ctra. Almería - Edif. Bahía"
+    ],
+    [
+     -4.359967,
+     36.721684,
+     "Villafuerte - Elcano"
+    ],
+    [
+     -4.359008,
+     36.724323,
+     "Villafuerte - El Drago"
+    ],
+    [
+     -4.3563704,
+     36.727737,
+     "Reina Fabiola - Colegio"
+    ],
+    [
+     -4.3576236,
+     36.727562,
+     "Reina Fabiola - Subestación"
+    ],
+    [
+     -4.3581233,
+     36.73011,
+     "José María Alonso - Sarasate"
+    ],
+    [
+     -4.359443,
+     36.731308,
+     "José María Alonso - Residencia"
+    ],
+    [
+     -4.3569646,
+     36.732246,
+     "José María Alonso - Rabal"
+    ],
+    [
+     -4.3560863,
+     36.733437,
+     "Leoni Banabu - Andrades"
+    ],
+    [
+     -4.357436,
+     36.73414,
+     "Leoni Benabú - Camilo José Cela"
+    ],
+    [
+     -4.3600364,
+     36.733337,
+     "Magnolios - Adolfo Marsillach"
+    ],
+    [
+     -4.3613443,
+     36.733864,
+     "Magnolios - Tulipanes"
+    ],
+    [
+     -4.3614225,
+     36.73505,
+     "San Antón - Cedros"
+    ],
+    [
+     -4.361623,
+     36.73142,
+     "San Antón - Almendros"
+    ],
+    [
+     -4.3646016,
+     36.727093,
+     "San Isidro"
+    ],
+    [
+     -4.366607,
+     36.725502,
+     "Manuel del Palacio - Jaboneros"
+    ],
+    [
+     -4.3681912,
+     36.725494,
+     "Manuel del Palacio - Picón"
+    ],
+    [
+     -4.3694887,
+     36.726772,
+     "Amador Ríos - San Federico"
+    ],
+    [
+     -4.3705482,
+     36.72746,
+     "Amador Ríos - Eucaliptus"
+    ],
+    [
+     -4.3720093,
+     36.72815,
+     "Fernández Shaw - Castañer"
+    ],
+    [
+     -4.3743477,
+     36.728153,
+     "Laurel"
+    ],
+    [
+     -4.375384,
+     36.731125,
+     "José Fernández Pertierra"
+    ],
+    [
+     -4.376136,
+     36.73351,
+     "La Mosca - Centro de Conservación"
+    ],
+    [
+     -4.376488,
+     36.73253,
+     "Pintor Sánchez Cotán"
+    ],
+    [
+     -4.376958,
+     36.729805,
+     "Juan García León"
+    ],
+    [
+     -4.374449,
+     36.728073,
+     "Laurel"
+    ],
+    [
+     -4.374203,
+     36.726887,
+     "Arquitecto Alonso Carrbonell"
+    ],
+    [
+     -4.3748536,
+     36.725864,
+     "Arquitecto Francisco de Mora"
+    ],
+    [
+     -4.3738427,
+     36.72258,
+     "Fernandez Shaw - Elcano"
+    ],
+    [
+     -4.3769803,
+     36.72194,
+     "Cesar Riario"
+    ],
+    [
+     -4.3752418,
+     36.721497,
+     "Bolivia - Pedregalejo"
+    ],
+    [
+     -4.3708606,
+     36.720768,
+     "Bolivia - Las Acacias"
+    ],
+    [
+     -4.3653665,
+     36.719807,
+     "Allende - Arroyo Jaboneros"
+    ],
+    [
+     -4.3618364,
+     36.719543,
+     "Allende - Estación"
+    ],
+    [
+     -4.357558,
+     36.71904,
+     "Allende - Santarén"
+    ],
+    [
+     -4.355106,
+     36.718506,
+     "Allende - Cementerio"
+    ],
+    [
+     -4.3521776,
+     36.718616,
+     "Gutiérrez Mata - Playa Virginia"
+    ],
+    [
+     -4.3531413,
+     36.720474,
+     "Ctra. de Olías - Olivo"
+    ],
+    [
+     -4.3514147,
+     36.720913,
+     "Ctra. de Olías - Colegio"
+    ],
+    [
+     -4.348503,
+     36.721794,
+     "Ctra. de Olías - El Palo"
+    ],
+    [
+     -4.344899,
+     36.72249,
+     "Cam. Viejo de Vélez - Instituto"
+    ],
+    [
+     -4.3418694,
+     36.72192,
+     "Cam. Viejo de Vélez - Golf"
+    ],
+    [
+     -4.340151,
+     36.721485,
+     "Cam. Viejo de Vélez - Jarazmín"
+    ],
+    [
+     -4.336563,
+     36.723846,
+     "Jarazmín - Palometa"
+    ],
+    [
+     -4.336559,
+     36.724983,
+     "Jarazmín - Sardina"
+    ]
+   ],
+   "r2": []
   },
   "30": {
    "name": "Alameda Principal - Mangas Verdes",
    "s1": "Mangas Verdes",
-   "s2": "Alameda Principal"
+   "s2": "Alameda Principal",
+   "r1": [
+    [
+     -4.4246693,
+     36.717873,
+     "Atarazanas"
+    ],
+    [
+     -4.4250216,
+     36.72018,
+     "Pasillo de Santa Isabel"
+    ],
+    [
+     -4.425257,
+     36.7223,
+     "Puente de la Aurora"
+    ],
+    [
+     -4.425604,
+     36.727066,
+     "Huerto de los Claveles"
+    ],
+    [
+     -4.4247694,
+     36.730762,
+     "Rosario Pino - Cruz Roja"
+    ],
+    [
+     -4.4239783,
+     36.732643,
+     "Rosario Pino - González Marín"
+    ],
+    [
+     -4.4227834,
+     36.735447,
+     "San Juan Bosco - Las Flores"
+    ],
+    [
+     -4.4225698,
+     36.737026,
+     "San Juan Bosco - Padre Manjón"
+    ],
+    [
+     -4.4210634,
+     36.737507,
+     "Florencia"
+    ],
+    [
+     -4.421033,
+     36.737717,
+     "Postas - Florencia"
+    ],
+    [
+     -4.419909,
+     36.738102,
+     "Postas - Sinaí"
+    ],
+    [
+     -4.41927,
+     36.738533,
+     "Postas - CEIP Salvador Rueda"
+    ],
+    [
+     -4.4196954,
+     36.738888,
+     "Cibeles - Moisés"
+    ],
+    [
+     -4.4212747,
+     36.739162,
+     "Cibeles - Ntra. Sra. de las Guías"
+    ],
+    [
+     -4.418733,
+     36.739735,
+     "Manuel Laguna - Aarón"
+    ],
+    [
+     -4.417639,
+     36.7405,
+     "Manuel Laguna - Solitario"
+    ],
+    [
+     -4.4163723,
+     36.74223,
+     "Morritos Altos"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4146667,
+     36.744095,
+     "López López - Arroyo Aceiteros"
+    ],
+    [
+     -4.4170203,
+     36.74308,
+     "López López - Tarifa"
+    ],
+    [
+     -4.4187436,
+     36.74215,
+     "Las Yucas"
+    ],
+    [
+     -4.4194875,
+     36.743526,
+     "Los Ficus"
+    ],
+    [
+     -4.4211082,
+     36.7426,
+     "Aguacates"
+    ],
+    [
+     -4.4227724,
+     36.740334,
+     "María Tubau"
+    ],
+    [
+     -4.422938,
+     36.738132,
+     "Lorenza Correa"
+    ],
+    [
+     -4.4235854,
+     36.73573,
+     "Emilio Díaz"
+    ],
+    [
+     -4.4246154,
+     36.732964,
+     "Fray Domingo Pimentel"
+    ],
+    [
+     -4.427085,
+     36.729572,
+     "Paseo de Martiricos"
+    ],
+    [
+     -4.426643,
+     36.72561,
+     "Fátima - Regente"
+    ],
+    [
+     -4.4261913,
+     36.72329,
+     "Fátima - Trinidad"
+    ],
+    [
+     -4.425751,
+     36.720303,
+     "Santo Domingo - Perchel"
+    ]
+   ]
   },
   "31": {
    "name": "Paseo del Parque - Carranque - Palacio Deportes",
    "s1": "P. Deportes",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.414726,
+     36.71997,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.424401,
+     36.717224,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.4304585,
+     36.717037,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.433363,
+     36.717247,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.439154,
+     36.718346,
+     "Herrera Oria - Puente"
+    ],
+    [
+     -4.4437428,
+     36.718708,
+     "Herrera Oria - Virgen Flores"
+    ],
+    [
+     -4.44831,
+     36.719093,
+     "Herrera Oria - Polideportivo"
+    ],
+    [
+     -4.450264,
+     36.719246,
+     "Cómpeta"
+    ],
+    [
+     -4.453209,
+     36.7195,
+     "Portada Alta"
+    ],
+    [
+     -4.4544735,
+     36.718075,
+     "Almogía - Pl. José Bergamín"
+    ],
+    [
+     -4.4538474,
+     36.715065,
+     "Almogía - Clínica"
+    ],
+    [
+     -4.4504046,
+     36.713055,
+     "Los Corazones"
+    ],
+    [
+     -4.4466577,
+     36.71219,
+     "Juan XXIII - Barbarela"
+    ],
+    [
+     -4.445507,
+     36.710484,
+     "Juan XXIII - San Rafael"
+    ],
+    [
+     -4.4440274,
+     36.708202,
+     "Juan XXIII - Bodegueros"
+    ],
+    [
+     -4.442713,
+     36.702293,
+     "Héroe de Sostoa - Girón"
+    ],
+    [
+     -4.445392,
+     36.700245,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.4489284,
+     36.697483,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.450863,
+     36.695942,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4537954,
+     36.69366,
+     "Velázquez - Belén"
+    ],
+    [
+     -4.4555326,
+     36.692284,
+     "Velázquez - Puerta Blanca"
+    ],
+    [
+     -4.4563622,
+     36.690025,
+     "Molière - Velázquez"
+    ],
+    [
+     -4.4534526,
+     36.68735,
+     "Molière - Cam. del Pato"
+    ],
+    [
+     -4.455468,
+     36.68645,
+     "IES Mare Nostrum"
+    ],
+    [
+     -4.458048,
+     36.6862,
+     "Montejaque"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4580483,
+     36.68493,
+     "Palacio de los Deportes"
+    ],
+    [
+     -4.457379,
+     36.686646,
+     "Villanueva del Rosario - Mainake"
+    ],
+    [
+     -4.4554663,
+     36.68631,
+     "IES Mare Nostrum"
+    ],
+    [
+     -4.4531946,
+     36.687473,
+     "Molière - Cam. del Pato"
+    ],
+    [
+     -4.4556837,
+     36.689785,
+     "Molière - Velázquez"
+    ],
+    [
+     -4.455746,
+     36.691776,
+     "Velázquez - Puerta Blanca"
+    ],
+    [
+     -4.4528813,
+     36.694046,
+     "Velázquez - Los Guindos"
+    ],
+    [
+     -4.450407,
+     36.695988,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4484353,
+     36.69754,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.445117,
+     36.700157,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.442686,
+     36.70094,
+     "Paloma - Girón"
+    ],
+    [
+     -4.439133,
+     36.702274,
+     "Orellana Toledano - San Patricio"
+    ],
+    [
+     -4.4412127,
+     36.70464,
+     "Juan XXIII - Princesa"
+    ],
+    [
+     -4.4440894,
+     36.708923,
+     "Juan XXIII - La Unión"
+    ],
+    [
+     -4.448095,
+     36.711033,
+     "Ortega y Gasset - El Carmen"
+    ],
+    [
+     -4.449292,
+     36.71245,
+     "IES Salvador Rueda"
+    ],
+    [
+     -4.4512734,
+     36.713047,
+     "Los Corazones"
+    ],
+    [
+     -4.453604,
+     36.715256,
+     "Almogía - Clínica"
+    ],
+    [
+     -4.454212,
+     36.71798,
+     "Almogía - Pl. José Bergamín"
+    ],
+    [
+     -4.453588,
+     36.71926,
+     "Portada Alta"
+    ],
+    [
+     -4.4512672,
+     36.71909,
+     "Cómpeta"
+    ],
+    [
+     -4.4472814,
+     36.718773,
+     "Herrera Oria - Polideportivo"
+    ],
+    [
+     -4.4413743,
+     36.718338,
+     "Herrera Oria - Sagrado Corazón"
+    ],
+    [
+     -4.4388356,
+     36.718113,
+     "Herrera Oria - Puente"
+    ],
+    [
+     -4.4371786,
+     36.715992,
+     "Edificio Múltiple Aurora"
+    ],
+    [
+     -4.432869,
+     36.716938,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.4305334,
+     36.716763,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.424692,
+     36.71698,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4169,
+     36.719124,
+     "Parque - Rectorado"
+    ]
+   ]
   },
   "32": {
    "name": "Av. Andalucía - Limonar - Mayorazgo",
    "s1": "Mayorazgo",
-   "s2": "Av. Andalucía"
+   "s2": "Av. Andalucía",
+   "r1": [
+    [
+     -4.4282284,
+     36.716606,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.422189,
+     36.717663,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.418903,
+     36.718575,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4149218,
+     36.71969,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.410435,
+     36.720894,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4076843,
+     36.720882,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4029794,
+     36.7215,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.400857,
+     36.721977,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.397927,
+     36.722946,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.396793,
+     36.723763,
+     "Paseo Miramar - Sorolla"
+    ],
+    [
+     -4.3969603,
+     36.725548,
+     "Paseo Miramar - San Vicente Paúl"
+    ],
+    [
+     -4.3967752,
+     36.72646,
+     "Paseo Miramar - Santa Paula"
+    ],
+    [
+     -4.396474,
+     36.727993,
+     "Paseo Miramar - Goethe"
+    ],
+    [
+     -4.3961234,
+     36.72997,
+     "Mayorazgo - Hacienda Miramar"
+    ],
+    [
+     -4.397035,
+     36.73148,
+     "Mayorazgo - Mayoral"
+    ]
+   ],
+   "r2": [
+    [
+     -4.3979445,
+     36.73208,
+     "Caballerizas - Mayorazgo"
+    ],
+    [
+     -4.3974147,
+     36.729603,
+     "Caballerizas - Espuelas"
+    ],
+    [
+     -4.399386,
+     36.729916,
+     "Las Espuelas - Puente"
+    ],
+    [
+     -4.400826,
+     36.73076,
+     "Las Espuelas - Instituto"
+    ],
+    [
+     -4.4004254,
+     36.732796,
+     "Las Espuelas - La Era"
+    ],
+    [
+     -4.4004536,
+     36.734215,
+     "Arrigo Boito"
+    ],
+    [
+     -4.3979197,
+     36.73648,
+     "Camarón - Arboladura"
+    ],
+    [
+     -4.4014006,
+     36.73704,
+     "Camarón - Julián Sesmero"
+    ],
+    [
+     -4.4034033,
+     36.73683,
+     "Camarón - Arroyo Toquero"
+    ],
+    [
+     -4.4057174,
+     36.73499,
+     "De La Era - P. De Haro Bombarelly "
+    ],
+    [
+     -4.4032917,
+     36.73215,
+     "Pinos del Limonar"
+    ],
+    [
+     -4.402785,
+     36.72923,
+     "Sierra Grazalema - Sierra del Co"
+    ],
+    [
+     -4.402488,
+     36.72681,
+     "Sierra Grazalema - Castell"
+    ],
+    [
+     -4.400032,
+     36.725563,
+     "Carril de Castell"
+    ],
+    [
+     -4.3987317,
+     36.724884,
+     "Limonar - Colegio"
+    ],
+    [
+     -4.398773,
+     36.722996,
+     "Limonar - Paseo de Sancha"
+    ],
+    [
+     -4.4016066,
+     36.72179,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.403737,
+     36.721626,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.4070935,
+     36.72113,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4106708,
+     36.721058,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4164677,
+     36.719475,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.4193316,
+     36.718678,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4252524,
+     36.71702,
+     "Alameda Principal - Norte"
+    ]
+   ]
   },
   "33": {
    "name": "Av. Andalucía - Cerrado de Calderón",
    "s1": "Cerrado Calderón",
-   "s2": "Av. Andalucía"
+   "s2": "Av. Andalucía",
+   "r1": [
+    [
+     -4.428558,
+     36.716618,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.422189,
+     36.717663,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.418903,
+     36.718575,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4149218,
+     36.71969,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.410435,
+     36.720894,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4076843,
+     36.720882,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4029794,
+     36.7215,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.400857,
+     36.721977,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.397927,
+     36.722946,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.3963275,
+     36.7234,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.3941636,
+     36.7235,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.3888707,
+     36.722538,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.382579,
+     36.72202,
+     "Elcano - Cerrado Calderón"
+    ],
+    [
+     -4.3814735,
+     36.72601,
+     "Cerrado Calderón - Centro Comercial"
+    ],
+    [
+     -4.383464,
+     36.726543,
+     "Flamencos - Rodeo"
+    ],
+    [
+     -4.3841863,
+     36.727028,
+     "Flamencos - Colegio"
+    ],
+    [
+     -4.3834677,
+     36.729267,
+     "Flamencos - Liceo Francés"
+    ],
+    [
+     -4.385723,
+     36.730583,
+     "Flamencos - Conejera"
+    ],
+    [
+     -4.385215,
+     36.73246,
+     "Flamencos - Arce"
+    ],
+    [
+     -4.3843307,
+     36.734642,
+     "Matagallo - Meridiana"
+    ],
+    [
+     -4.385033,
+     36.736515,
+     "Matagallo"
+    ],
+    [
+     -4.383274,
+     36.73878,
+     "Matagallo - Macizo Central"
+    ]
+   ],
+   "r2": [
+    [
+     -4.3816757,
+     36.7397,
+     "La Cerrajera - Centáurea"
+    ],
+    [
+     -4.379393,
+     36.738075,
+     "La Cerrajera - Rotonda"
+    ],
+    [
+     -4.3819084,
+     36.734478,
+     "Olmos - Campanario"
+    ],
+    [
+     -4.3821616,
+     36.73308,
+     "Olmos - Panorama"
+    ],
+    [
+     -4.381576,
+     36.731606,
+     "Olmos - Interpares"
+    ],
+    [
+     -4.381507,
+     36.729553,
+     "Olmos - Pimienta"
+    ],
+    [
+     -4.3822536,
+     36.727455,
+     "Olmos - Cueva Pileta"
+    ],
+    [
+     -4.380821,
+     36.72607,
+     "La Unidad - Cerrado Calderón"
+    ],
+    [
+     -4.3794255,
+     36.724976,
+     "Juan Valera - Pepita Jiménez"
+    ],
+    [
+     -4.3779244,
+     36.723995,
+     "Juan Valera - Rosalía de Castro"
+    ],
+    [
+     -4.3764215,
+     36.724007,
+     "Juan Valera - Raimundo Lulio"
+    ],
+    [
+     -4.3781295,
+     36.72357,
+     "Juan Valera - Costa Rica"
+    ],
+    [
+     -4.377266,
+     36.723186,
+     "Juan Valera - Julián Romea"
+    ],
+    [
+     -4.376829,
+     36.722374,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.378956,
+     36.722122,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3824854,
+     36.722008,
+     "Elcano - Cerrado Calderón"
+    ],
+    [
+     -4.387556,
+     36.72247,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.3941283,
+     36.723587,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.396371,
+     36.723484,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.398424,
+     36.72288,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.4016066,
+     36.72179,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.403737,
+     36.721626,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.4070935,
+     36.72113,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4106708,
+     36.721058,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4164677,
+     36.719475,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.4193316,
+     36.718678,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4252524,
+     36.71702,
+     "Alameda Principal - Norte"
+    ]
+   ]
   },
   "34": {
    "name": "Av. Andalucía  - Pedregalejo",
    "s1": "Pedregalejo",
-   "s2": "Av. Andalucía"
+   "s2": "Av. Andalucía",
+   "r1": [
+    [
+     -4.428558,
+     36.716618,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.422189,
+     36.717663,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.418903,
+     36.718575,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4149218,
+     36.71969,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.410435,
+     36.720894,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4076843,
+     36.720882,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4029794,
+     36.7215,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.400857,
+     36.721977,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.397927,
+     36.722946,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.3963275,
+     36.7234,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.3941636,
+     36.7235,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.3888707,
+     36.722538,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.382356,
+     36.721436,
+     "Bolivia - Baños del Carmen"
+    ],
+    [
+     -4.37866,
+     36.72144,
+     "Bolivia - Callejón de la marina"
+    ],
+    [
+     -4.3752418,
+     36.721497,
+     "Bolivia - Pedregalejo"
+    ],
+    [
+     -4.371679,
+     36.721317,
+     "Ángel Guimerá"
+    ],
+    [
+     -4.37171,
+     36.72306,
+     "Ricardo León"
+    ],
+    [
+     -4.3714943,
+     36.72446,
+     "Gabriel y Galán - Ricardo León"
+    ],
+    [
+     -4.3695326,
+     36.724438,
+     "Gabriel y Galán - Amador Ríos"
+    ],
+    [
+     -4.3680363,
+     36.724453,
+     "Gabriel y Galán - Octavio Picón"
+    ],
+    [
+     -4.366429,
+     36.72446,
+     "Molinillo Hundido"
+    ],
+    [
+     -4.365169,
+     36.72553,
+     "Cmno. de San Antón"
+    ],
+    [
+     -4.3625073,
+     36.72718,
+     "Reina Fabiola - San Antón"
+    ],
+    [
+     -4.3646016,
+     36.727093,
+     "San Isidro"
+    ],
+    [
+     -4.366607,
+     36.725502,
+     "Manuel del Palacio - Jaboneros"
+    ],
+    [
+     -4.3681912,
+     36.725494,
+     "Manuel del Palacio - Picón"
+    ],
+    [
+     -4.3694887,
+     36.726772,
+     "Amador Ríos - San Federico"
+    ],
+    [
+     -4.3705482,
+     36.72746,
+     "Amador Ríos - Eucaliptus"
+    ],
+    [
+     -4.3709054,
+     36.72982,
+     "Eucaliptos - La Mosca"
+    ],
+    [
+     -4.370976,
+     36.731236,
+     "Eucaliptus - Viaducto"
+    ],
+    [
+     -4.3720427,
+     36.73369,
+     "Manuel Solano - Méndez Sotomayor"
+    ],
+    [
+     -4.3736877,
+     36.735943,
+     "Manuel Solano - Parque"
+    ]
+   ],
+   "r2": [
+    [
+     -4.3743577,
+     36.737553,
+     "Manuel Solano - El Chorrillo"
+    ],
+    [
+     -4.373744,
+     36.736015,
+     "Manuel Solano - Parque"
+    ],
+    [
+     -4.3722563,
+     36.733837,
+     "Manuel Solano - Méndez Sotomayor"
+    ],
+    [
+     -4.371057,
+     36.731155,
+     "Eucaliptus - Viaducto"
+    ],
+    [
+     -4.370983,
+     36.72982,
+     "Eucaliptos - La Mosca"
+    ],
+    [
+     -4.3706703,
+     36.72741,
+     "Amador Ríos - Eucaliptus"
+    ],
+    [
+     -4.3693695,
+     36.725094,
+     "Amador Ríos - M. Palacio"
+    ],
+    [
+     -4.3694906,
+     36.72247,
+     "Elcano - Las Acacias"
+    ],
+    [
+     -4.3723936,
+     36.72247,
+     "Elcano - Los Galanes"
+    ],
+    [
+     -4.376829,
+     36.722374,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.378956,
+     36.722122,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3824854,
+     36.722008,
+     "Elcano - Cerrado Calderón"
+    ],
+    [
+     -4.387556,
+     36.72247,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.3941283,
+     36.723587,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.396371,
+     36.723484,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.398424,
+     36.72288,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.4016066,
+     36.72179,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.403737,
+     36.721626,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.4070935,
+     36.72113,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4106708,
+     36.721058,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4164677,
+     36.719475,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.4193316,
+     36.718678,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4252524,
+     36.71702,
+     "Alameda Principal - Norte"
+    ]
+   ]
   },
   "35": {
    "name": "Av. Andalucía - Gibralfaro",
    "s1": "Gibralfaro",
-   "s2": "Av. Andalucía"
+   "s2": "Av. Andalucía",
+   "r1": [
+    [
+     -4.4282284,
+     36.716606,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.422189,
+     36.717663,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.418903,
+     36.718575,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4149218,
+     36.71969,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.410435,
+     36.720894,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4076843,
+     36.720882,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4029794,
+     36.7215,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.400857,
+     36.721977,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.399436,
+     36.72384,
+     "Salvador Rueda - Limonar"
+    ],
+    [
+     -4.401673,
+     36.725105,
+     "Salvador Rueda - Pinillo"
+    ],
+    [
+     -4.403896,
+     36.725594,
+     "Salvador Rueda - Enlace"
+    ],
+    [
+     -4.4056263,
+     36.727005,
+     "Salvador Rueda - Ventaja Alta"
+    ],
+    [
+     -4.4060626,
+     36.7259,
+     "Calvo Sotelo - Ventajilla"
+    ],
+    [
+     -4.406125,
+     36.724655,
+     "Gibralfaro - Juan de la Cueva"
+    ],
+    [
+     -4.408823,
+     36.723297,
+     "Gibralfaro - Parador"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4101644,
+     36.72332,
+     "Castillo de Gibralfaro"
+    ],
+    [
+     -4.4086847,
+     36.723442,
+     "Gibralfaro - Parador"
+    ],
+    [
+     -4.405815,
+     36.724422,
+     "Gibralfaro - Juan de la Cueva"
+    ],
+    [
+     -4.40596,
+     36.72584,
+     "Calvo Sotelo - Ventajilla"
+    ],
+    [
+     -4.4052043,
+     36.726254,
+     "Salvador Rueda - Ventaja Alta"
+    ],
+    [
+     -4.403902,
+     36.725517,
+     "Salvador Rueda - Enlace"
+    ],
+    [
+     -4.4015093,
+     36.725044,
+     "Salvador Rueda - Pinillo"
+    ],
+    [
+     -4.39994,
+     36.724453,
+     "Salvador Rueda - Limonar"
+    ],
+    [
+     -4.4016066,
+     36.72179,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.403737,
+     36.721626,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.4070935,
+     36.72113,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4106708,
+     36.721058,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4164677,
+     36.719475,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.4193316,
+     36.718678,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4252524,
+     36.71702,
+     "Alameda Principal - Norte"
+    ]
+   ]
   },
   "36": {
    "name": "Av. Andalucía - Conde Ureña",
    "s1": "Conde Ureña",
-   "s2": "Av. Andalucía"
+   "s2": "Av. Andalucía",
+   "r1": [
+    [
+     -4.428811,
+     36.716637,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.4242034,
+     36.713425,
+     "Alameda de Colón"
+    ],
+    [
+     -4.422043,
+     36.716545,
+     "Córdoba"
+    ],
+    [
+     -4.424636,
+     36.718582,
+     "Plaza de Arriola"
+    ],
+    [
+     -4.4250216,
+     36.72018,
+     "Pasillo de Santa Isabel"
+    ],
+    [
+     -4.4247456,
+     36.721966,
+     "Carretería - Puerta Nueva"
+    ],
+    [
+     -4.421551,
+     36.724087,
+     "Carretería - Álamos"
+    ],
+    [
+     -4.419179,
+     36.723534,
+     "Álamos"
+    ],
+    [
+     -4.416318,
+     36.723602,
+     "Victoria- Plaza de la Merced"
+    ],
+    [
+     -4.4146047,
+     36.725758,
+     "Victoria"
+    ],
+    [
+     -4.4131603,
+     36.727024,
+     "Ferrándiz"
+    ],
+    [
+     -4.412393,
+     36.72695,
+     "Barcenillas"
+    ],
+    [
+     -4.4127307,
+     36.726097,
+     "Pinos"
+    ],
+    [
+     -4.411083,
+     36.726013,
+     "Pinosol Alto"
+    ],
+    [
+     -4.410707,
+     36.726788,
+     "Pinosol Bajo"
+    ],
+    [
+     -4.4122853,
+     36.726974,
+     "Barcenillas"
+    ],
+    [
+     -4.411619,
+     36.728558,
+     "Plaza Francisco Silvela"
+    ],
+    [
+     -4.410283,
+     36.729713,
+     "Conde Ureña - Juan Such"
+    ],
+    [
+     -4.4106197,
+     36.728436,
+     "Conde Ureña - Denamiel de Castro"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4094467,
+     36.729324,
+     "Conde Ureña - Plaza"
+    ],
+    [
+     -4.4102354,
+     36.728413,
+     "Conde Ureña - Denamiel de Castro"
+    ],
+    [
+     -4.4105105,
+     36.7298,
+     "Conde Ureña - Juan Such"
+    ],
+    [
+     -4.411964,
+     36.7283,
+     "Plaza Francisco Silvela"
+    ],
+    [
+     -4.4139705,
+     36.728687,
+     "San Patricio"
+    ],
+    [
+     -4.4140153,
+     36.72701,
+     "Plaza de la Victoria"
+    ],
+    [
+     -4.416717,
+     36.723293,
+     "Plaza de la Merced"
+    ],
+    [
+     -4.4133034,
+     36.72041,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4162693,
+     36.71953,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.418946,
+     36.71878,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4252524,
+     36.71702,
+     "Alameda Principal - Norte"
+    ]
+   ]
   },
   "37": {
    "name": "Av. Andalucía - Altamira - Monte Dorado",
    "s1": "Monte Dorado",
-   "s2": "Av. Andalucía"
+   "s2": "Av. Andalucía",
+   "r1": [
+    [
+     -4.428811,
+     36.716637,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.42142,
+     36.717876,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4190254,
+     36.718536,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4155726,
+     36.7195,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.413638,
+     36.720043,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.416318,
+     36.723602,
+     "Victoria- Plaza de la Merced"
+    ],
+    [
+     -4.4146047,
+     36.725758,
+     "Victoria"
+    ],
+    [
+     -4.413547,
+     36.7274,
+     "Compás de la Victoria"
+    ],
+    [
+     -4.4137077,
+     36.729034,
+     "Fernando el Católico"
+    ],
+    [
+     -4.418165,
+     36.729424,
+     "Plaza Maestro Artola"
+    ],
+    [
+     -4.419164,
+     36.73055,
+     "Alameda Capuchinos"
+    ],
+    [
+     -4.417219,
+     36.73202,
+     "Alameda Capuchinos - Olletas"
+    ],
+    [
+     -4.4157333,
+     36.733868,
+     "Plaza de Olletas"
+    ],
+    [
+     -4.4154935,
+     36.73495,
+     "Olletas - Cmno. del Colmenar"
+    ],
+    [
+     -4.412385,
+     36.734627,
+     "Almendrales - Toquero"
+    ],
+    [
+     -4.408491,
+     36.734562,
+     "Almendrales - Seminario"
+    ],
+    [
+     -4.4063325,
+     36.735054,
+     "Almendrales - Sierra Blanquilla"
+    ],
+    [
+     -4.4091706,
+     36.734966,
+     "Almendrales - Seminario"
+    ],
+    [
+     -4.412463,
+     36.73479,
+     "Almendrales - Toquero"
+    ],
+    [
+     -4.414911,
+     36.73512,
+     "Olletas - Cmno. del Colmenar"
+    ],
+    [
+     -4.4170537,
+     36.736595,
+     "Manuel Gorria - Olletas"
+    ],
+    [
+     -4.4178696,
+     36.73752,
+     "Antonio Ramos - Pascueros"
+    ],
+    [
+     -4.41569,
+     36.73679,
+     "Antonio Ramos - Colegio"
+    ],
+    [
+     -4.413521,
+     36.736916,
+     "Colmenar - Los Antonios"
+    ],
+    [
+     -4.412463,
+     36.73859,
+     "Cmno. Colmenar - Cuesta Tasara"
+    ],
+    [
+     -4.411948,
+     36.741837,
+     "Colmenar - Monte Dorado"
+    ],
+    [
+     -4.4109435,
+     36.74314,
+     "Colmenar - Pérez de Ayala"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4078155,
+     36.74855,
+     "Colmenar - Santa Clara"
+    ],
+    [
+     -4.411137,
+     36.743088,
+     "Colmenar - Pérez de Ayala"
+    ],
+    [
+     -4.412207,
+     36.7417,
+     "Colmenar - Monte Dorado"
+    ],
+    [
+     -4.4126716,
+     36.738243,
+     "Cmno. Colmenar - Cuesta Tasara"
+    ],
+    [
+     -4.4128137,
+     36.73666,
+     "Colmenar - Los Antonios"
+    ],
+    [
+     -4.415287,
+     36.73691,
+     "Antonio Ramos - Colegio"
+    ],
+    [
+     -4.4175305,
+     36.737637,
+     "Antonio Ramos - Pascueros"
+    ],
+    [
+     -4.4180355,
+     36.73677,
+     "Manuel Gorria - Rotonda"
+    ],
+    [
+     -4.416637,
+     36.73627,
+     "Manuel Gorria - Olletas"
+    ],
+    [
+     -4.41601,
+     36.734695,
+     "Colmenar - Olletas"
+    ],
+    [
+     -4.4155602,
+     36.732513,
+     "Cristo Epidemia - Fuente Olletas"
+    ],
+    [
+     -4.418155,
+     36.729424,
+     "Plaza  Maestro Artola"
+    ],
+    [
+     -4.4147162,
+     36.728973,
+     "Tejeros"
+    ],
+    [
+     -4.4140153,
+     36.72701,
+     "Plaza de la Victoria"
+    ],
+    [
+     -4.416717,
+     36.723293,
+     "Plaza de la Merced"
+    ],
+    [
+     -4.4133034,
+     36.72041,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4162693,
+     36.71953,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.418946,
+     36.71878,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.422057,
+     36.717865,
+     "Alameda Principal - Norte"
+    ]
+   ]
   },
   "38": {
    "name": "Paseo del Parque - Granja Suárez - San Alberto",
    "s1": "San Alberto",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.414305,
+     36.720093,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.4241133,
+     36.7173,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428088,
+     36.717957,
+     "Hilera - Armengual de la Mota"
+    ],
+    [
+     -4.42922,
+     36.719105,
+     "Armengual de la Mota"
+    ],
+    [
+     -4.430145,
+     36.72158,
+     "Mármoles"
+    ],
+    [
+     -4.433007,
+     36.721535,
+     "Martínez Maldonado - Pelayo"
+    ],
+    [
+     -4.437612,
+     36.721573,
+     "Martínez Maldonado - Eugenio Gross"
+    ],
+    [
+     -4.439004,
+     36.721592,
+     "Martínez Maldonado - Las Chapas"
+    ],
+    [
+     -4.441313,
+     36.72156,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4440618,
+     36.721653,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4465246,
+     36.722126,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.4482274,
+     36.722794,
+     "Carril del Ciprés - Carlos Haya"
+    ],
+    [
+     -4.4482007,
+     36.724194,
+     "Carril del Ciprés - Los Cipreses"
+    ],
+    [
+     -4.448896,
+     36.726036,
+     "Carril del Ciprés - San Martín"
+    ],
+    [
+     -4.449551,
+     36.72776,
+     "Padre Martín"
+    ],
+    [
+     -4.45061,
+     36.729145,
+     "Granja Suárez - Padre Martín"
+    ],
+    [
+     -4.4496303,
+     36.731056,
+     "San Alberto - Carlinda"
+    ],
+    [
+     -4.4521933,
+     36.732605,
+     "Diego de Baena"
+    ],
+    [
+     -4.4528723,
+     36.733807,
+     "Platero - San Alberto"
+    ],
+    [
+     -4.4514904,
+     36.732895,
+     "Tambre"
+    ]
+   ],
+   "r2": [
+    [
+     -4.450659,
+     36.731853,
+     "San Alberto - Vertical Baja"
+    ],
+    [
+     -4.4505444,
+     36.729576,
+     "Granja Suárez - Padre Martín"
+    ],
+    [
+     -4.44966,
+     36.727737,
+     "Padre Martín"
+    ],
+    [
+     -4.4498754,
+     36.726315,
+     "Núñez Vela - San Martín"
+    ],
+    [
+     -4.451383,
+     36.72562,
+     "Núñez Vela - Oscar Wilde"
+    ],
+    [
+     -4.4514685,
+     36.723267,
+     "Nuñez Vela - Carlos Haya"
+    ],
+    [
+     -4.44937,
+     36.722466,
+     "Hospital Regional"
+    ],
+    [
+     -4.447096,
+     36.72206,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.443961,
+     36.72148,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4408727,
+     36.721394,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4385395,
+     36.721397,
+     "Martínez Maldonado - Las Chapas"
+    ],
+    [
+     -4.4327893,
+     36.72061,
+     "Alonso de Palencia"
+    ],
+    [
+     -4.4309072,
+     36.718384,
+     "Hilera - Esperanto"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.4240503,
+     36.717155,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.416063,
+     36.719364,
+     "Parque - Rectorado"
+    ]
+   ]
   },
   "40": {
    "name": "Paseo de la Farola - Sacaba Beach",
    "s1": "SACABA BEACH",
-   "s2": "PASEO DE LA FAROLA"
+   "s2": "PASEO DE LA FAROLA",
+   "r1": [
+    [
+     -4.4131126,
+     36.71534,
+     "Paseo de Melilla - Farola"
+    ],
+    [
+     -4.4103518,
+     36.71758,
+     "Paseo de Melilla - Malagueta"
+    ],
+    [
+     -4.415654,
+     36.718887,
+     "Paseo de los Curas"
+    ],
+    [
+     -4.4189816,
+     36.71796,
+     "Plaza de la Marina"
+    ],
+    [
+     -4.4224,
+     36.71508,
+     "Muelle Heredia"
+    ],
+    [
+     -4.4249015,
+     36.712456,
+     "Antonio Machado - CARE"
+    ],
+    [
+     -4.428587,
+     36.70883,
+     "Antonio Machado - Garnica"
+    ],
+    [
+     -4.4337406,
+     36.702522,
+     "Antonio Machado - Echeverría"
+    ],
+    [
+     -4.4366503,
+     36.699783,
+     "Pacífico - Princesa"
+    ],
+    [
+     -4.4410243,
+     36.69364,
+     "Pacífico - Carril de la Chupa"
+    ],
+    [
+     -4.443157,
+     36.689972,
+     "Pacífico - Diputación"
+    ],
+    [
+     -4.446811,
+     36.683834,
+     "Pacífico - Molière"
+    ]
+   ],
+   "r2": [
+    [
+     -4.448069,
+     36.680786,
+     "Pacífico - Sacaba Beach"
+    ],
+    [
+     -4.445822,
+     36.684563,
+     "Pacífico - Diputación"
+    ],
+    [
+     -4.442691,
+     36.690018,
+     "Pacífico - Diputacion"
+    ],
+    [
+     -4.4405656,
+     36.693604,
+     "Pacífico - Carril de la Chupa"
+    ],
+    [
+     -4.436222,
+     36.699646,
+     "Pacífico - Princesa"
+    ],
+    [
+     -4.4333706,
+     36.702442,
+     "Antonio Machado - Echeverria"
+    ],
+    [
+     -4.428282,
+     36.70866,
+     "Antonio Machado - Garnica"
+    ],
+    [
+     -4.4252462,
+     36.71179,
+     "Antonio Machado - CARE"
+    ],
+    [
+     -4.4201903,
+     36.716984,
+     "Plaza de la Marina"
+    ],
+    [
+     -4.4153094,
+     36.718765,
+     "Paseo de los Curas"
+    ],
+    [
+     -4.4124494,
+     36.717815,
+     "Comandancia de Marina"
+    ]
+   ]
   },
   "41": {
    "name": "Puerta Blanca - Alameda Principal - El Palo (Nocturno 1)",
    "s1": "El Palo",
-   "s2": "Puerta Blanca"
+   "s2": "Puerta Blanca",
+   "r1": [
+    [
+     -4.456351,
+     36.691254,
+     "Velázquez - Molière"
+    ],
+    [
+     -4.4528813,
+     36.694046,
+     "Velázquez - Los Guindos"
+    ],
+    [
+     -4.450407,
+     36.695988,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4484353,
+     36.69754,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.445117,
+     36.700157,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.442686,
+     36.70094,
+     "Paloma - Girón"
+    ],
+    [
+     -4.4383025,
+     36.7026,
+     "La Hoz - Mercado de Huelin"
+    ],
+    [
+     -4.4361143,
+     36.705757,
+     "Ayala - Jardín de la Abadía"
+    ],
+    [
+     -4.4344482,
+     36.70729,
+     "Ayala - Iglesia"
+    ],
+    [
+     -4.431534,
+     36.709717,
+     "Ayala - Los Arcos"
+    ],
+    [
+     -4.4289823,
+     36.711807,
+     "Salitre - Jacinto Verdaguer"
+    ],
+    [
+     -4.426588,
+     36.71419,
+     "Salitre - Pasillo del Matadero"
+    ],
+    [
+     -4.42704,
+     36.71586,
+     "Av. Aurora - Correos"
+    ],
+    [
+     -4.4217043,
+     36.717796,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.419235,
+     36.71848,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4149218,
+     36.71969,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.410435,
+     36.720894,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4076843,
+     36.720882,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4029794,
+     36.7215,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.400857,
+     36.721977,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.397927,
+     36.722946,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.3963275,
+     36.7234,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.3941636,
+     36.7235,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.3888707,
+     36.722538,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.382356,
+     36.721436,
+     "Bolivia - Baños del Carmen"
+    ],
+    [
+     -4.3794246,
+     36.721943,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3771143,
+     36.72224,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.373613,
+     36.722347,
+     "Elcano - Los Galanes"
+    ],
+    [
+     -4.3697443,
+     36.722355,
+     "Elcano - Las Acacias"
+    ],
+    [
+     -4.3669906,
+     36.72231,
+     "Elcano - Arroyo Jaboneros"
+    ],
+    [
+     -4.3649726,
+     36.721996,
+     "Elcano - Enrique Florido"
+    ],
+    [
+     -4.362197,
+     36.721184,
+     "Elcano - Echeverría"
+    ],
+    [
+     -4.360335,
+     36.721066,
+     "Elcano - Iglesia"
+    ],
+    [
+     -4.3560867,
+     36.72052,
+     "Ctra. Almería - Padre Coloma"
+    ],
+    [
+     -4.352961,
+     36.720116,
+     "Ctra. Almería - Miramar del Palo"
+    ],
+    [
+     -4.3529205,
+     36.71818,
+     "Leopardi - Centro de Salud"
+    ]
+   ],
+   "r2": [
+    [
+     -4.3521776,
+     36.718616,
+     "Gutiérrez Mata - Playa Virginia"
+    ],
+    [
+     -4.3545985,
+     36.72041,
+     "Ctra. Almería - Chanquete"
+    ],
+    [
+     -4.35657,
+     36.72074,
+     "Ctra. Almería - Edif. Bahía"
+    ],
+    [
+     -4.3604484,
+     36.72117,
+     "Elcano - Iglesia"
+    ],
+    [
+     -4.3634067,
+     36.7217,
+     "Elcano - Echeverría"
+    ],
+    [
+     -4.367691,
+     36.722473,
+     "Elcano - Arroyo Jaboneros"
+    ],
+    [
+     -4.3694906,
+     36.72247,
+     "Elcano - Las Acacias"
+    ],
+    [
+     -4.3723936,
+     36.72247,
+     "Elcano - Los Galanes"
+    ],
+    [
+     -4.376829,
+     36.722374,
+     "Elcano - Pedregalejo"
+    ],
+    [
+     -4.378956,
+     36.722122,
+     "Elcano - Pez Plata"
+    ],
+    [
+     -4.3824854,
+     36.722008,
+     "Elcano - Cerrado Calderón"
+    ],
+    [
+     -4.387556,
+     36.72247,
+     "Sorolla - El Morlaco"
+    ],
+    [
+     -4.3941283,
+     36.723587,
+     "Sorolla - Bellavista"
+    ],
+    [
+     -4.396371,
+     36.723484,
+     "Sorolla - Miramar"
+    ],
+    [
+     -4.398424,
+     36.72288,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.4016066,
+     36.72179,
+     "Paseo de Sancha - Monte Sancha"
+    ],
+    [
+     -4.403737,
+     36.721626,
+     "Paseo de Sancha - La Caleta"
+    ],
+    [
+     -4.4070935,
+     36.72113,
+     "Cementerio Inglés"
+    ],
+    [
+     -4.4106708,
+     36.721058,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4133034,
+     36.72041,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4164677,
+     36.719475,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.419112,
+     36.71874,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4223237,
+     36.717793,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.4267535,
+     36.716938,
+     "Av. Andalucía - Hacienda"
+    ],
+    [
+     -4.426784,
+     36.71526,
+     "Cuarteles - Perchel"
+    ],
+    [
+     -4.429303,
+     36.71278,
+     "Cuarteles - Eslava"
+    ],
+    [
+     -4.4314823,
+     36.711132,
+     "Héroe de Sostoa - Estación"
+    ],
+    [
+     -4.434483,
+     36.70874,
+     "Héroe de Sostoa - La Isla"
+    ],
+    [
+     -4.437131,
+     36.70665,
+     "Héroe de Sostoa - Jardín Abadía"
+    ],
+    [
+     -4.439438,
+     36.70484,
+     "Héroe de Sostoa - Obras Públicas"
+    ],
+    [
+     -4.442713,
+     36.702293,
+     "Héroe de Sostoa - Girón"
+    ],
+    [
+     -4.445392,
+     36.700245,
+     "Velázquez - El Torcal"
+    ],
+    [
+     -4.4489284,
+     36.697483,
+     "Velázquez - Vistafranca"
+    ],
+    [
+     -4.450863,
+     36.695942,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4537954,
+     36.69366,
+     "Velázquez - Belén"
+    ],
+    [
+     -4.4555326,
+     36.692284,
+     "Velázquez - Puerta Blanca"
+    ]
+   ]
   },
   "42": {
    "name": "Plaza de la Marina - Circular (Nocturno 2)",
    "s1": "",
-   "s2": "PLAZA MARINA"
+   "s2": "PLAZA MARINA",
+   "r1": [
+    [
+     -4.42142,
+     36.717876,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4190254,
+     36.718536,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4155726,
+     36.7195,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.413638,
+     36.720043,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.416318,
+     36.723602,
+     "Victoria- Plaza de la Merced"
+    ],
+    [
+     -4.4146047,
+     36.725758,
+     "Victoria"
+    ],
+    [
+     -4.413547,
+     36.7274,
+     "Compás de la Victoria"
+    ],
+    [
+     -4.4137077,
+     36.729034,
+     "Fernando el Católico"
+    ],
+    [
+     -4.415068,
+     36.731037,
+     "Cristo Epidemia - Colegio"
+    ],
+    [
+     -4.416382,
+     36.732986,
+     "Plaza Fuente Olletas"
+    ],
+    [
+     -4.418102,
+     36.732,
+     "Alameda Barceló - San Miguel"
+    ],
+    [
+     -4.420457,
+     36.731308,
+     "Alameda Barceló - Monserrat"
+    ],
+    [
+     -4.4217486,
+     36.73255,
+     "San Juan Bosco - Segalerva"
+    ],
+    [
+     -4.4222836,
+     36.734287,
+     "San Juan Bosco - Albéniz"
+    ],
+    [
+     -4.4225698,
+     36.737026,
+     "San Juan Bosco - Padre Manjón"
+    ],
+    [
+     -4.4241014,
+     36.738297,
+     "Ramón y Cajal - Cristo Rey"
+    ],
+    [
+     -4.4232445,
+     36.741043,
+     "Ramón y Cajal - El Carmen"
+    ],
+    [
+     -4.422925,
+     36.74324,
+     "Ramón y Cajal - Sagrada Familia"
+    ],
+    [
+     -4.4225507,
+     36.745785,
+     "Ramón y Cajal - Mercado"
+    ],
+    [
+     -4.4235425,
+     36.74897,
+     "Jacinto Benavente"
+    ],
+    [
+     -4.426446,
+     36.74802,
+     "Jane Bowles - Bruckner"
+    ],
+    [
+     -4.4265394,
+     36.74593,
+     "Jane Bowles - Borodin"
+    ],
+    [
+     -4.426661,
+     36.74373,
+     "Jane Bowles - Von Karajan"
+    ],
+    [
+     -4.426661,
+     36.74254,
+     "Parque Manuel Navarrete"
+    ],
+    [
+     -4.426207,
+     36.7401,
+     "Virreina - Puente"
+    ],
+    [
+     -4.426816,
+     36.738304,
+     "Palmilla - Centro de Salud"
+    ],
+    [
+     -4.427974,
+     36.737614,
+     "Valle-Inclán - La Palma"
+    ],
+    [
+     -4.4336257,
+     36.73651,
+     "Valle-Inclán - Glorieta"
+    ],
+    [
+     -4.4335866,
+     36.7344,
+     "CC Rosaleda"
+    ],
+    [
+     -4.4288654,
+     36.73295,
+     "Luis Buñuel - La Roca"
+    ],
+    [
+     -4.4284406,
+     36.73067,
+     "Dr. Marañón - Conde de Ferrería"
+    ],
+    [
+     -4.4292088,
+     36.72796,
+     "Arroyo Ángeles - Guardia Civil"
+    ],
+    [
+     -4.43109,
+     36.72629,
+     "Velarde"
+    ],
+    [
+     -4.4360695,
+     36.7272,
+     "Camino Suárez - Blas de Lezo"
+    ],
+    [
+     -4.4396596,
+     36.723484,
+     "Dr. Escassi - Dr. Lazárraga"
+    ],
+    [
+     -4.4399614,
+     36.722164,
+     "Dr. Escassi - Las Chapas"
+    ],
+    [
+     -4.441313,
+     36.72156,
+     "Arroyo del Cuarto"
+    ],
+    [
+     -4.4440618,
+     36.721653,
+     "Carlos Haya - Parque del Norte"
+    ],
+    [
+     -4.4465246,
+     36.722126,
+     "Carlos Haya - Remedios"
+    ],
+    [
+     -4.4492893,
+     36.721195,
+     "Santa Rosa - Polideportivo"
+    ],
+    [
+     -4.449444,
+     36.719604,
+     "Santa Rosa - Cómpeta"
+    ],
+    [
+     -4.4488616,
+     36.71748,
+     "Virgen de la Cabeza"
+    ],
+    [
+     -4.4466577,
+     36.71219,
+     "Juan XXIII - Barbarela"
+    ],
+    [
+     -4.444248,
+     36.711506,
+     "Ortega y Gasset - Sta. Julia"
+    ],
+    [
+     -4.440938,
+     36.711742,
+     "Cruz de Humilladero"
+    ],
+    [
+     -4.437974,
+     36.715652,
+     "Av. Aurora - Puente Américas"
+    ],
+    [
+     -4.434444,
+     36.71612,
+     "Av. Aurora - Jardines Picasso"
+    ],
+    [
+     -4.430889,
+     36.716,
+     "Av. Aurora - CC Larios"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ]
+   ],
+   "r2": []
   },
   "43": {
    "name": "Pso. del Parque - Ortega y Gasset -Campanillas  (Nocturno 3)",
    "s1": "Maqueda",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.4131446,
+     36.720497,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4156237,
+     36.71971,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.418946,
+     36.71878,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.423234,
+     36.71754,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428832,
+     36.716938,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.430447,
+     36.71498,
+     "Callejones del Perchel"
+    ],
+    [
+     -4.433711,
+     36.71356,
+     "Los Tilos - Estación Autobuses"
+    ],
+    [
+     -4.4377885,
+     36.713028,
+     "Los Tilos - Calatrava"
+    ],
+    [
+     -4.4401,
+     36.712173,
+     "Los Tilos - Humilladero"
+    ],
+    [
+     -4.442166,
+     36.712116,
+     "Ortega y Gasset - Humilladero"
+    ],
+    [
+     -4.4450393,
+     36.711582,
+     "Ortega y Gasset - Sta. Julia"
+    ],
+    [
+     -4.448095,
+     36.711033,
+     "Ortega y Gasset - El Carmen"
+    ],
+    [
+     -4.451025,
+     36.71053,
+     "Ortega y Gasset - La Rosa"
+    ],
+    [
+     -4.453221,
+     36.71006,
+     "Ortega y Gasset - Tiro Pichón"
+    ],
+    [
+     -4.4561462,
+     36.709404,
+     "Ortega y Gasset - Sta. Cristina"
+    ],
+    [
+     -4.4619055,
+     36.707355,
+     "FYCMA"
+    ],
+    [
+     -4.4660854,
+     36.706646,
+     "Pol. Pérez Texeira - DGT"
+    ],
+    [
+     -4.4703712,
+     36.70681,
+     "Pol. Alameda"
+    ],
+    [
+     -4.4758663,
+     36.707745,
+     "Pol. El Viso"
+    ],
+    [
+     -4.4815354,
+     36.70851,
+     "Sánchez Blanca"
+    ],
+    [
+     -4.489249,
+     36.708496,
+     "San José del Viso"
+    ],
+    [
+     -4.4921107,
+     36.708218,
+     "Intelhorce"
+    ],
+    [
+     -4.4929943,
+     36.70433,
+     "Azucarera - Intelhorce"
+    ],
+    [
+     -4.5052075,
+     36.706284,
+     "El Tarajal"
+    ],
+    [
+     -4.50892,
+     36.706455,
+     "Pol. La Huertecilla"
+    ],
+    [
+     -4.5143228,
+     36.706287,
+     "Mercamálaga"
+    ],
+    [
+     -4.519756,
+     36.706635,
+     "Pol. Trévenez"
+    ],
+    [
+     -4.529801,
+     36.715397,
+     "Cortijo Jurado"
+    ],
+    [
+     -4.5349145,
+     36.72072,
+     "Pilar del Prado"
+    ],
+    [
+     -4.5375466,
+     36.722973,
+     "José Calderón - Centro de Salud"
+    ],
+    [
+     -4.539387,
+     36.724358,
+     "José Calderón - Instituto"
+    ],
+    [
+     -4.5407987,
+     36.725357,
+     "José Calderón - Camino Martínez"
+    ],
+    [
+     -4.544145,
+     36.727646,
+     "José Calderón - Junta Distrito"
+    ],
+    [
+     -4.5477147,
+     36.729557,
+     "José Calderón - Campo de Fútbol"
+    ],
+    [
+     -4.5508614,
+     36.731495,
+     "Parque Tecnológico"
+    ],
+    [
+     -4.560468,
+     36.733154,
+     "Escuela Agrícola"
+    ],
+    [
+     -4.5661244,
+     36.733112,
+     "Sta. Rosalía - Maqueda"
+    ],
+    [
+     -4.5684757,
+     36.732864,
+     "Sta. Rosalía - Miranda"
+    ]
+   ],
+   "r2": [
+    [
+     -4.576132,
+     36.7341,
+     "Sta. Rosalía - Loma del Campo"
+    ],
+    [
+     -4.5721297,
+     36.732952,
+     "Sta. Rosalía - Ronda Norte"
+    ],
+    [
+     -4.5688047,
+     36.73252,
+     "Sta. Rosalía - Miranda"
+    ],
+    [
+     -4.567123,
+     36.732742,
+     "Sta. Rosalía - Maqueda"
+    ],
+    [
+     -4.560392,
+     36.732723,
+     "Escuela Agrícola"
+    ],
+    [
+     -4.549644,
+     36.73054,
+     "Parque Tecnológico"
+    ],
+    [
+     -4.5469832,
+     36.729065,
+     "José Calderón - Campo de Fútbol"
+    ],
+    [
+     -4.544454,
+     36.72766,
+     "José Calderón - Junta Distrito"
+    ],
+    [
+     -4.5424867,
+     36.726402,
+     "José Calderón - Camino Martínez"
+    ],
+    [
+     -4.5395117,
+     36.724308,
+     "José Calderón - Instituto"
+    ],
+    [
+     -4.5377207,
+     36.72298,
+     "José Calderón - Centro de Salud"
+    ],
+    [
+     -4.53513,
+     36.720734,
+     "Pilar del Prado"
+    ],
+    [
+     -4.5298176,
+     36.71499,
+     "Cortijo Jurado"
+    ],
+    [
+     -4.519827,
+     36.706573,
+     "Pol. Trévenez"
+    ],
+    [
+     -4.5143147,
+     36.70614,
+     "Mercamálaga"
+    ],
+    [
+     -4.5101123,
+     36.70636,
+     "Pol. La Huertecilla"
+    ],
+    [
+     -4.505146,
+     36.70616,
+     "El Tarajal"
+    ],
+    [
+     -4.4929953,
+     36.704334,
+     "Azucarera - Intelhorce"
+    ],
+    [
+     -4.492249,
+     36.707897,
+     "Intelhorce"
+    ],
+    [
+     -4.4875317,
+     36.708027,
+     "San José del Viso"
+    ],
+    [
+     -4.4799986,
+     36.707863,
+     "Sánchez Blanca"
+    ],
+    [
+     -4.475584,
+     36.70735,
+     "Pol. El Viso"
+    ],
+    [
+     -4.47072,
+     36.70646,
+     "Pol. Alameda"
+    ],
+    [
+     -4.4661813,
+     36.70632,
+     "Pol. Pérez Texeira - DGT"
+    ],
+    [
+     -4.4602447,
+     36.707386,
+     "FYCMA"
+    ],
+    [
+     -4.4546146,
+     36.709538,
+     "Ortega y Gasset - Sta. Cristina"
+    ],
+    [
+     -4.45228,
+     36.710056,
+     "Ortega y Gasset - Tiro Pichón"
+    ],
+    [
+     -4.4507856,
+     36.710346,
+     "Ortega y Gasset - La Rosa"
+    ],
+    [
+     -4.448463,
+     36.710766,
+     "Ortega y Gasset - Periana"
+    ],
+    [
+     -4.447045,
+     36.71097,
+     "Ortega y Gasset - El Carmen"
+    ],
+    [
+     -4.444248,
+     36.711506,
+     "Ortega y Gasset - Sta. Julia"
+    ],
+    [
+     -4.440938,
+     36.711742,
+     "Cruz de Humilladero"
+    ],
+    [
+     -4.439308,
+     36.710987,
+     "La Unión - Sta. Marta"
+    ],
+    [
+     -4.4361615,
+     36.711967,
+     "La Unión - Edisson"
+    ],
+    [
+     -4.433936,
+     36.71333,
+     "Los Tilos - Estación Autobuses"
+    ],
+    [
+     -4.4297657,
+     36.715267,
+     "Callejones del Perchel"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.422859,
+     36.71748,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4187913,
+     36.718605,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.416063,
+     36.719364,
+     "Parque - Rectorado"
+    ]
+   ]
   },
   "44": {
    "name": "Paseo del Parque - Teatinos - Pto. de la Torre (Nocturno 4)",
    "s1": "Puerto de la Torre",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.414305,
+     36.720093,
+     "Parque - Ayuntamiento"
+    ],
+    [
+     -4.416673,
+     36.719418,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.4193316,
+     36.718678,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4241133,
+     36.7173,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.4304585,
+     36.717037,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.433363,
+     36.717247,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.438052,
+     36.71714,
+     "Av. Andalucía - Puente Américas"
+    ],
+    [
+     -4.441182,
+     36.716503,
+     "Av. Andalucía - Centro de Salud"
+    ],
+    [
+     -4.448714,
+     36.717823,
+     "Virgen de la Cabeza"
+    ],
+    [
+     -4.450264,
+     36.719246,
+     "Cómpeta"
+    ],
+    [
+     -4.453209,
+     36.7195,
+     "Portada Alta"
+    ],
+    [
+     -4.4608603,
+     36.720047,
+     "Jorge Luis Borges - Botticelli"
+    ],
+    [
+     -4.4626107,
+     36.720154,
+     "Jorge Luis Borges - Orson Welles"
+    ],
+    [
+     -4.4638724,
+     36.71718,
+     "Gregorio Prieto - Metro"
+    ],
+    [
+     -4.46363,
+     36.716038,
+     "Gregorio Prieto - Franz Kafka"
+    ],
+    [
+     -4.463148,
+     36.713665,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.462718,
+     36.711994,
+     "Pierrot - Cortijo Alto"
+    ],
+    [
+     -4.4665504,
+     36.72033,
+     "Jorge Luis Borges - IES Teatinos"
+    ],
+    [
+     -4.471151,
+     36.720592,
+     "Jorge Luis Borges - Ribera"
+    ],
+    [
+     -4.476736,
+     36.721382,
+     "Plutarco - Antígona"
+    ],
+    [
+     -4.478842,
+     36.721653,
+     "Plutarco - Parménides"
+    ],
+    [
+     -4.482423,
+     36.721992,
+     "Aristófanes"
+    ],
+    [
+     -4.483072,
+     36.7238,
+     "Navarro Ledesma - El Cónsul"
+    ],
+    [
+     -4.4792976,
+     36.72433,
+     "Navarro Ledesma - Altamira"
+    ],
+    [
+     -4.475584,
+     36.724113,
+     "Navarro Ledesma - Torre Atalaya"
+    ],
+    [
+     -4.4725313,
+     36.724274,
+     "Navarro Ledesma - La Palma"
+    ],
+    [
+     -4.4688854,
+     36.726486,
+     "Frances Bosca"
+    ],
+    [
+     -4.466914,
+     36.72781,
+     "Tamayo y Baus - Adalid"
+    ],
+    [
+     -4.4689665,
+     36.731136,
+     "Lope de Vega - El Atabal"
+    ],
+    [
+     -4.4737105,
+     36.73267,
+     "Lope de Vega - Los Ramos"
+    ],
+    [
+     -4.475309,
+     36.732983,
+     "Lope de Vega - Rosa García"
+    ],
+    [
+     -4.4782476,
+     36.734734,
+     "Lope de Rueda - El Tomillar"
+    ],
+    [
+     -4.479193,
+     36.736176,
+     "Lope de Rueda - Lara Castañeda"
+    ],
+    [
+     -4.480443,
+     36.738014,
+     "Lope de Rueda - Tomillares"
+    ],
+    [
+     -4.4819255,
+     36.739857,
+     "Lope de Rueda - Correos"
+    ],
+    [
+     -4.484907,
+     36.740044,
+     "Lope de Rueda - Los Morales"
+    ],
+    [
+     -4.488064,
+     36.74181,
+     "Lope de Rueda - Sta. Isabel"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4889884,
+     36.74257,
+     "Lope de Rueda - Las Morillas"
+    ],
+    [
+     -4.4876404,
+     36.74112,
+     "Lope de Rueda - Sta. Isabel"
+    ],
+    [
+     -4.484508,
+     36.73993,
+     "Lope de Rueda - Los Morales"
+    ],
+    [
+     -4.481318,
+     36.738968,
+     "Lope de Rueda - Correos"
+    ],
+    [
+     -4.4801545,
+     36.737392,
+     "Lope de Rueda - Tomillares"
+    ],
+    [
+     -4.4792423,
+     36.736042,
+     "Lope de Rueda - Lara Castañeda"
+    ],
+    [
+     -4.4783854,
+     36.73473,
+     "Lope de Rueda - El Tomillar"
+    ],
+    [
+     -4.4753423,
+     36.73282,
+     "Lope de Vega - Rosa García"
+    ],
+    [
+     -4.473585,
+     36.732494,
+     "Lope de Vega - Los Ramos"
+    ],
+    [
+     -4.4689345,
+     36.730915,
+     "Lope de Vega - El Atabal"
+    ],
+    [
+     -4.4672847,
+     36.72936,
+     "Tamayo y Baus - El Atabal"
+    ],
+    [
+     -4.467129,
+     36.72783,
+     "Tamayo y Baus - Adalid"
+    ],
+    [
+     -4.466965,
+     36.725105,
+     "Navarro Ledesma - Santa Inés"
+    ],
+    [
+     -4.470103,
+     36.724712,
+     "Navarro Ledesma - El Tejar"
+    ],
+    [
+     -4.4725437,
+     36.724426,
+     "Navarro Ledesma - La Palma"
+    ],
+    [
+     -4.476788,
+     36.72442,
+     "Navarro Ledesma - Torre Atalaya"
+    ],
+    [
+     -4.480513,
+     36.72448,
+     "Navarro Ledesma - Altamira"
+    ],
+    [
+     -4.4832664,
+     36.723907,
+     "Navarro Ledesma - El Cónsul"
+    ],
+    [
+     -4.482612,
+     36.721924,
+     "Aristófanes"
+    ],
+    [
+     -4.479225,
+     36.72136,
+     "Plutarco - Parménides"
+    ],
+    [
+     -4.4754567,
+     36.720898,
+     "Plutarco - Eolo"
+    ],
+    [
+     -4.471178,
+     36.720356,
+     "Jorge Luis Borges - Ribera"
+    ],
+    [
+     -4.4666734,
+     36.720043,
+     "Jorge Luis Borges - IES Teatinos"
+    ],
+    [
+     -4.462718,
+     36.711994,
+     "Pierrot - Cortijo Alto"
+    ],
+    [
+     -4.4627624,
+     36.71352,
+     "Gregorio Prieto - Cdad. Justicia"
+    ],
+    [
+     -4.4633465,
+     36.71615,
+     "Gregorio Prieto - Franz Kafka"
+    ],
+    [
+     -4.463143,
+     36.719845,
+     "Jorge Luis Borges - Prieto"
+    ],
+    [
+     -4.460218,
+     36.719482,
+     "Plaza de Sandro Botticelli"
+    ],
+    [
+     -4.453588,
+     36.71926,
+     "Portada Alta"
+    ],
+    [
+     -4.4512672,
+     36.71909,
+     "Cómpeta"
+    ],
+    [
+     -4.4472814,
+     36.718773,
+     "Herrera Oria - Polideportivo"
+    ],
+    [
+     -4.4460435,
+     36.71719,
+     "Virgen Esperanza - Mercado"
+    ],
+    [
+     -4.441017,
+     36.71626,
+     "Av. Andalucía - Centro Salud"
+    ],
+    [
+     -4.438692,
+     36.716652,
+     "Av. Andalucía - Puente Américas"
+    ],
+    [
+     -4.432869,
+     36.716938,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.4305334,
+     36.716763,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.4240503,
+     36.717155,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.418903,
+     36.718575,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4155726,
+     36.7195,
+     "Parque - Rectorado"
+    ]
+   ]
   },
   "62": {
    "name": "CIRCULAR C5 - Puerto de la Torre",
    "s1": "",
-   "s2": "Universidad"
+   "s2": "Universidad",
+   "r1": [
+    [
+     -4.475486,
+     36.716766,
+     "Pasteur - Jimenez Fraud"
+    ],
+    [
+     -4.476207,
+     36.717697,
+     "Hospital Clínico"
+    ],
+    [
+     -4.4747586,
+     36.720463,
+     "Eolo - El Romeral"
+    ],
+    [
+     -4.4725313,
+     36.724274,
+     "Navarro Ledesma - La Palma"
+    ],
+    [
+     -4.471618,
+     36.72704,
+     "Pintor Manuel Barbadillo"
+    ],
+    [
+     -4.4689665,
+     36.731136,
+     "Lope de Vega - El Atabal"
+    ],
+    [
+     -4.4737105,
+     36.73267,
+     "Lope de Vega - Los Ramos"
+    ],
+    [
+     -4.475309,
+     36.732983,
+     "Lope de Vega - Rosa García"
+    ],
+    [
+     -4.4782476,
+     36.734734,
+     "Lope de Rueda - El Tomillar"
+    ],
+    [
+     -4.479193,
+     36.736176,
+     "Lope de Rueda - Lara Castañeda"
+    ],
+    [
+     -4.480443,
+     36.738014,
+     "Lope de Rueda - Tomillares"
+    ],
+    [
+     -4.4819255,
+     36.739857,
+     "Lope de Rueda - Correos"
+    ],
+    [
+     -4.4829717,
+     36.742386,
+     "Cenit"
+    ],
+    [
+     -4.483264,
+     36.744366,
+     "Fuente Alegre - Cenit"
+    ],
+    [
+     -4.481111,
+     36.746964,
+     "Fuente Alegre - Garibaldi"
+    ],
+    [
+     -4.4803333,
+     36.748856,
+     "Mariana Pineda"
+    ],
+    [
+     -4.4796824,
+     36.74825,
+     "Platón"
+    ],
+    [
+     -4.4806347,
+     36.745556,
+     "Sustancia "
+    ],
+    [
+     -4.47929,
+     36.74501,
+     "Gloria Fuertes"
+    ],
+    [
+     -4.4793024,
+     36.742477,
+     "Galaxia -Éter"
+    ],
+    [
+     -4.481095,
+     36.741074,
+     "Galaxia - Garrido"
+    ],
+    [
+     -4.484907,
+     36.740044,
+     "Lope de Rueda - Los Morales"
+    ],
+    [
+     -4.488064,
+     36.74181,
+     "Lope de Rueda - Sta. Isabel"
+    ],
+    [
+     -4.4897065,
+     36.743523,
+     "Lope de Rueda - Las Morillas"
+    ],
+    [
+     -4.491407,
+     36.74524,
+     "Puerto de la Torre - Salinas"
+    ],
+    [
+     -4.492333,
+     36.74688,
+     "Puerto Sol"
+    ],
+    [
+     -4.4932547,
+     36.748886,
+     "Puerto Sol"
+    ],
+    [
+     -4.4915676,
+     36.745083,
+     "Puerto de la Torre - Salinas"
+    ],
+    [
+     -4.4898562,
+     36.74178,
+     "Av. Arquitecto Luis Bono"
+    ],
+    [
+     -4.4909186,
+     36.738716,
+     "Sirio"
+    ],
+    [
+     -4.4887195,
+     36.73784,
+     "Altair - Antares"
+    ],
+    [
+     -4.4868274,
+     36.736904,
+     "Altair - Vesta"
+    ],
+    [
+     -4.488362,
+     36.73431,
+     "Astrea"
+    ],
+    [
+     -4.4894443,
+     36.73198,
+     "Pintor Rodrigo Vivar"
+    ],
+    [
+     -4.4860535,
+     36.722713,
+     "Navarro Ledesma - Jenofonte"
+    ],
+    [
+     -4.482612,
+     36.721924,
+     "Aristófanes"
+    ],
+    [
+     -4.479225,
+     36.72136,
+     "Plutarco - Parménides"
+    ],
+    [
+     -4.4754567,
+     36.720898,
+     "Plutarco - Eolo"
+    ],
+    [
+     -4.471178,
+     36.720356,
+     "Jorge Luis Borges - Ribera"
+    ],
+    [
+     -4.4698987,
+     36.717545,
+     "Facultad de Derecho"
+    ],
+    [
+     -4.473115,
+     36.717117,
+     "Facultad de Medicina"
+    ]
+   ],
+   "r2": []
   },
   "70": {
    "name": "Paseo del Parque - PTA  (Exprés)",
    "s1": "PTA",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.4131446,
+     36.720497,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4156237,
+     36.71971,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.418946,
+     36.71878,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.423234,
+     36.71754,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.4304585,
+     36.717037,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.433363,
+     36.717247,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.438052,
+     36.71714,
+     "Av. Andalucía - Puente Américas"
+    ],
+    [
+     -4.441182,
+     36.716503,
+     "Av. Andalucía - Centro de Salud"
+    ],
+    [
+     -4.4492455,
+     36.71506,
+     "Plaza de Manuel Azaña"
+    ],
+    [
+     -4.5503306,
+     36.73181,
+     "PTA - Entrada"
+    ],
+    [
+     -4.5533133,
+     36.737213,
+     "PTA - Orbital"
+    ],
+    [
+     -4.5534244,
+     36.73841,
+     "PTA - Ochoa - Agricultura"
+    ],
+    [
+     -4.5521927,
+     36.74115,
+     "PTA - Maxwell"
+    ]
+   ],
+   "r2": [
+    [
+     -4.5516768,
+     36.742203,
+     "PTA - Maxwell"
+    ],
+    [
+     -4.5535903,
+     36.738487,
+     "PTA - Ochoa - Agricultura"
+    ],
+    [
+     -4.5530977,
+     36.73645,
+     "PTA - Orbital"
+    ],
+    [
+     -4.5505533,
+     36.731796,
+     "PTA - Entrada"
+    ],
+    [
+     -4.449508,
+     36.714672,
+     "Plaza de Manuel Azaña"
+    ],
+    [
+     -4.441017,
+     36.71626,
+     "Av. Andalucía - Centro Salud"
+    ],
+    [
+     -4.438692,
+     36.716652,
+     "Av. Andalucía - Puente Américas"
+    ],
+    [
+     -4.432869,
+     36.716938,
+     "Av. Andalucía - Jardines Picasso"
+    ],
+    [
+     -4.4305334,
+     36.716763,
+     "Av. Andalucía - Manuel Alcántara"
+    ],
+    [
+     -4.422859,
+     36.71748,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4187913,
+     36.718605,
+     "Parque - Pl. Marina"
+    ]
+   ]
   },
   "71": {
    "name": "CIRCULAR 1",
    "s1": "",
-   "s2": "MTZ. ROSA - SENECA"
+   "s2": "MTZ. ROSA - SENECA",
+   "r1": [
+    [
+     -4.434847,
+     36.725826,
+     "Martínez de la Rosa - Séneca"
+    ],
+    [
+     -4.431816,
+     36.72491,
+     "Calzada de la Trinidad"
+    ],
+    [
+     -4.429679,
+     36.72687,
+     "Hospital Civil"
+    ],
+    [
+     -4.427439,
+     36.726746,
+     "Dr. Gálvez Ginachero - Malasaña"
+    ],
+    [
+     -4.4240108,
+     36.726852,
+     "Cruz del Molinillo"
+    ],
+    [
+     -4.4220147,
+     36.72761,
+     "Calle Capuchinos"
+    ],
+    [
+     -4.4204803,
+     36.72956,
+     "Plaza de Capuchinos"
+    ],
+    [
+     -4.419164,
+     36.73055,
+     "Alameda Capuchinos"
+    ],
+    [
+     -4.417219,
+     36.73202,
+     "Alameda Capuchinos - Olletas"
+    ],
+    [
+     -4.4155602,
+     36.732513,
+     "Cristo Epidemia - Fuente Olletas"
+    ],
+    [
+     -4.4147544,
+     36.72929,
+     "Cristo de la Epidemia - Tejeros"
+    ],
+    [
+     -4.4140153,
+     36.72701,
+     "Plaza de la Victoria"
+    ],
+    [
+     -4.416717,
+     36.723293,
+     "Plaza de la Merced"
+    ],
+    [
+     -4.4133034,
+     36.72041,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.416673,
+     36.719418,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.419112,
+     36.71874,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.422057,
+     36.717865,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428832,
+     36.716938,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.4285445,
+     36.71579,
+     "Av. Aurora - Enrique Navarro"
+    ],
+    [
+     -4.426784,
+     36.71526,
+     "Cuarteles - Perchel"
+    ],
+    [
+     -4.429303,
+     36.71278,
+     "Cuarteles - Eslava"
+    ],
+    [
+     -4.430785,
+     36.71253,
+     "Estación María Zambrano"
+    ],
+    [
+     -4.435171,
+     36.715237,
+     "Américas - CC Larios"
+    ],
+    [
+     -4.4384904,
+     36.720097,
+     "Ingeniero de la Torre Acosta"
+    ],
+    [
+     -4.4397273,
+     36.722637,
+     "Doctor Escassi"
+    ],
+    [
+     -4.4419394,
+     36.723087,
+     "Carril Gamarra - La Rosa"
+    ],
+    [
+     -4.4435983,
+     36.724052,
+     "Salvador Barberá - Escalonilla"
+    ],
+    [
+     -4.4442897,
+     36.725864,
+     "Salvador Barberá - Centro Salud"
+    ],
+    [
+     -4.443788,
+     36.728085,
+     "Martínez la Rosa - Albacete"
+    ],
+    [
+     -4.4403005,
+     36.726967,
+     "Martínez la Rosa - Barón de Les"
+    ],
+    [
+     -4.4365354,
+     36.726116,
+     "Martínez de la Rosa - Berrocal"
+    ]
+   ],
+   "r2": []
   },
   "72": {
    "name": "CIRCULAR 2",
    "s1": "",
-   "s2": "CMNO. SUAREZ - BLAS LEZO"
+   "s2": "CMNO. SUAREZ - BLAS LEZO",
+   "r1": [
+    [
+     -4.435464,
+     36.72707,
+     "Camino Suárez - Blas de Lezo"
+    ],
+    [
+     -4.4385257,
+     36.72758,
+     "Camino Suárez - Alonso Hernández"
+    ],
+    [
+     -4.4403105,
+     36.728046,
+     "Camino Suárez - Venegas"
+    ],
+    [
+     -4.4438615,
+     36.72882,
+     "Albacete - Rotonda de Suárez"
+    ],
+    [
+     -4.4438677,
+     36.726013,
+     "Jose Iturbi - Nueva Málaga"
+    ],
+    [
+     -4.4424047,
+     36.725254,
+     "Sondalezas - Maestro Pablo Luna"
+    ],
+    [
+     -4.441764,
+     36.72424,
+     "Sondalezas - Colegios"
+    ],
+    [
+     -4.4396596,
+     36.723484,
+     "Dr. Escassi - Dr. Lazárraga"
+    ],
+    [
+     -4.4399614,
+     36.722164,
+     "Dr. Escassi - Las Chapas"
+    ],
+    [
+     -4.438706,
+     36.71982,
+     "Ingeniero de la Torre Acosta"
+    ],
+    [
+     -4.4365506,
+     36.715527,
+     "Américas - Edificio Múltiple"
+    ],
+    [
+     -4.4342904,
+     36.714695,
+     "Américas - CC Larios"
+    ],
+    [
+     -4.431095,
+     36.712162,
+     "Estación María Zambrano"
+    ],
+    [
+     -4.4289823,
+     36.711807,
+     "Salitre - Jacinto Verdaguer"
+    ],
+    [
+     -4.426588,
+     36.71419,
+     "Salitre - Pasillo del Matadero"
+    ],
+    [
+     -4.4284844,
+     36.71594,
+     "Av. Aurora - Enrique Navarro"
+    ],
+    [
+     -4.428811,
+     36.716637,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.42142,
+     36.717876,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4190254,
+     36.718536,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4155726,
+     36.7195,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.413638,
+     36.720043,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.416318,
+     36.723602,
+     "Victoria- Plaza de la Merced"
+    ],
+    [
+     -4.4146047,
+     36.725758,
+     "Victoria"
+    ],
+    [
+     -4.413547,
+     36.7274,
+     "Compás de la Victoria"
+    ],
+    [
+     -4.4137077,
+     36.729034,
+     "Fernando el Católico"
+    ],
+    [
+     -4.415068,
+     36.731037,
+     "Cristo Epidemia - Colegio"
+    ],
+    [
+     -4.416382,
+     36.732986,
+     "Plaza Fuente Olletas"
+    ],
+    [
+     -4.418102,
+     36.732,
+     "Alameda Barceló - San Miguel"
+    ],
+    [
+     -4.420457,
+     36.731308,
+     "Alameda Barceló - Monserrat"
+    ],
+    [
+     -4.4226766,
+     36.73135,
+     "Peinado"
+    ],
+    [
+     -4.4246154,
+     36.732964,
+     "Fray Domingo Pimentel"
+    ],
+    [
+     -4.4284406,
+     36.73067,
+     "Dr. Marañón - Conde de Ferrería"
+    ],
+    [
+     -4.4292088,
+     36.72796,
+     "Arroyo Ángeles - Guardia Civil"
+    ],
+    [
+     -4.43109,
+     36.72629,
+     "Velarde"
+    ]
+   ],
+   "r2": []
   },
   "73": {
    "name": "CIRCULAR C3 - PARQUE CLAVERO",
    "s1": "",
-   "s2": "MAYORAZGO"
+   "s2": "MAYORAZGO",
+   "r1": [
+    [
+     -4.3979445,
+     36.73208,
+     "Caballerizas - Mayorazgo"
+    ],
+    [
+     -4.3974147,
+     36.729603,
+     "Caballerizas - Espuelas"
+    ],
+    [
+     -4.3983965,
+     36.727936,
+     "Limonar - Goethe"
+    ],
+    [
+     -4.3985558,
+     36.726677,
+     "Limonar - Ramos Carrion"
+    ],
+    [
+     -4.3987317,
+     36.724884,
+     "Limonar - Colegio"
+    ],
+    [
+     -4.398773,
+     36.722996,
+     "Limonar - Paseo de Sancha"
+    ],
+    [
+     -4.397927,
+     36.722946,
+     "Paseo de Sancha - Limonar"
+    ],
+    [
+     -4.396793,
+     36.723763,
+     "Paseo Miramar - Sorolla"
+    ],
+    [
+     -4.396116,
+     36.724876,
+     "San Vicente Paul"
+    ],
+    [
+     -4.393041,
+     36.72469,
+     "Miguel Indurain - Marcos Obregón"
+    ],
+    [
+     -4.391499,
+     36.72613,
+     "Miguel Indurain - Sibelius"
+    ],
+    [
+     -4.3887954,
+     36.727303,
+     "Federico Fellini"
+    ],
+    [
+     -4.386484,
+     36.727417,
+     "José María Amado - Fellini"
+    ],
+    [
+     -4.389455,
+     36.7301,
+     "José María Amado - Manuel Seco"
+    ],
+    [
+     -4.39144,
+     36.73122,
+     "Manuel Seco - Antonio Mata"
+    ],
+    [
+     -4.39277,
+     36.731537,
+     "Manuel Seco - Dr. Juan Maldonado"
+    ],
+    [
+     -4.394263,
+     36.732594,
+     "Mayoral"
+    ]
+   ],
+   "r2": []
   },
   "75": {
    "name": "Paseo del Parque -  Aeropuerto (Exprés)",
    "s1": "Aeropuerto",
-   "s2": "Paseo del Parque"
+   "s2": "Paseo del Parque",
+   "r1": [
+    [
+     -4.413127,
+     36.720123,
+     "Parque - Torrijos"
+    ],
+    [
+     -4.4188004,
+     36.71882,
+     "Parque - Pl. Marina"
+    ],
+    [
+     -4.4218793,
+     36.71791,
+     "Alameda Principal - Norte"
+    ],
+    [
+     -4.428832,
+     36.716938,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.4337554,
+     36.712475,
+     "Estación de Autobuses"
+    ],
+    [
+     -4.4314065,
+     36.71119,
+     "Héroe de Sostoa - Estación"
+    ],
+    [
+     -4.439438,
+     36.70484,
+     "Héroe de Sostoa - Obras Públicas"
+    ],
+    [
+     -4.442713,
+     36.702293,
+     "Héroe de Sostoa - Girón"
+    ],
+    [
+     -4.450863,
+     36.695942,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.4555326,
+     36.692284,
+     "Velázquez - Puerta Blanca"
+    ],
+    [
+     -4.467793,
+     36.682682,
+     "Velázquez - Azucarera"
+    ],
+    [
+     -4.4769626,
+     36.67413,
+     "Velázquez - Villa Rosa"
+    ]
+   ],
+   "r2": [
+    [
+     -4.490666,
+     36.677155,
+     "Aeropuerto - Llegadas"
+    ],
+    [
+     -4.4873676,
+     36.673,
+     "Aeropuerto - AENA"
+    ],
+    [
+     -4.4844007,
+     36.672413,
+     "Aeroclub"
+    ],
+    [
+     -4.476362,
+     36.674282,
+     "Velázquez - Villa Rosa"
+    ],
+    [
+     -4.467141,
+     36.68281,
+     "Velázquez - Azucarera"
+    ],
+    [
+     -4.455746,
+     36.691776,
+     "Velázquez - Puerta Blanca"
+    ],
+    [
+     -4.450407,
+     36.695988,
+     "Velázquez - La Luz/La Paz"
+    ],
+    [
+     -4.442686,
+     36.70094,
+     "Paloma - Girón"
+    ],
+    [
+     -4.4383025,
+     36.7026,
+     "La Hoz - Mercado de Huelin"
+    ],
+    [
+     -4.431534,
+     36.709717,
+     "Ayala - Los Arcos"
+    ],
+    [
+     -4.4338183,
+     36.71246,
+     "Estación Autobuses"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.42142,
+     36.717876,
+     "Alameda Principal - Sur"
+    ],
+    [
+     -4.4187913,
+     36.718605,
+     "Parque - Pl. Marina"
+    ]
+   ]
   },
   "76": {
    "name": "CIRCULAR C6 - LA MILAGROSA",
    "s1": "",
-   "s2": "R.SUAREZ"
+   "s2": "R.SUAREZ",
+   "r1": [
+    [
+     -4.4428377,
+     36.728966,
+     "Cmno. Suárez - Rotonda"
+    ],
+    [
+     -4.445362,
+     36.730206,
+     "Alcalde José Luis Estrada"
+    ],
+    [
+     -4.44587,
+     36.73125,
+     "Miguel Hernández"
+    ],
+    [
+     -4.445406,
+     36.73265,
+     "José Carrión de Mula"
+    ],
+    [
+     -4.4460154,
+     36.732857,
+     "Juan Rejano"
+    ],
+    [
+     -4.4468775,
+     36.73444,
+     "La Corta - VPO"
+    ],
+    [
+     -4.448932,
+     36.735615,
+     "La Corta - La Milagrosa"
+    ],
+    [
+     -4.450301,
+     36.73593,
+     "La Corta - Capitán Eliseo"
+    ],
+    [
+     -4.4510126,
+     36.736324,
+     "La Corta - Plaza"
+    ],
+    [
+     -4.4528103,
+     36.73605,
+     "San Alberto - Tormes"
+    ],
+    [
+     -4.452082,
+     36.734978,
+     "San Alberto - Fandango"
+    ],
+    [
+     -4.451245,
+     36.733704,
+     "San Alberto - Riotinto"
+    ],
+    [
+     -4.4521933,
+     36.732605,
+     "Diego de Baena"
+    ],
+    [
+     -4.4528723,
+     36.733807,
+     "Platero - San Alberto"
+    ],
+    [
+     -4.4514904,
+     36.732895,
+     "Tambre"
+    ],
+    [
+     -4.450659,
+     36.731853,
+     "San Alberto - Vertical Baja"
+    ],
+    [
+     -4.4499264,
+     36.73112,
+     "San Alberto - Carlinda"
+    ],
+    [
+     -4.4481792,
+     36.730072,
+     "Galeno - Carlinda"
+    ],
+    [
+     -4.4456525,
+     36.729397,
+     "Galeno - Valle-Inclán"
+    ],
+    [
+     -4.443788,
+     36.728085,
+     "Martínez la Rosa - Albacete"
+    ],
+    [
+     -4.440908,
+     36.727715,
+     "Barón de Les"
+    ],
+    [
+     -4.441146,
+     36.728333,
+     "Camino Suárez - Cabas Galván"
+    ]
+   ],
+   "r2": []
   },
   "78": {
    "name": "CIRCULAR C8 - CHURRIANA",
    "s1": "",
-   "s2": "PZA. INMACULADA"
+   "s2": "PZA. INMACULADA",
+   "r1": [
+    [
+     -4.503152,
+     36.66992,
+     "Plaza de la Inmaculada"
+    ],
+    [
+     -4.5053186,
+     36.66865,
+     "Fosforito"
+    ],
+    [
+     -4.5074883,
+     36.665848,
+     "Gioconda"
+    ],
+    [
+     -4.5063972,
+     36.661373,
+     "Cam. Pilar - Ctra. Coín"
+    ],
+    [
+     -4.505444,
+     36.65711,
+     "Remedios Varo"
+    ],
+    [
+     -4.5030966,
+     36.65735,
+     "Mercedes Formica"
+    ],
+    [
+     -4.502296,
+     36.65845,
+     "María Martínez Sierra"
+    ],
+    [
+     -4.49976,
+     36.660194,
+     "Madre Asunción Soler"
+    ],
+    [
+     -4.498851,
+     36.662304,
+     "Julio Balbas"
+    ],
+    [
+     -4.4990206,
+     36.664825,
+     "Maestro Vert - Centro de Salud"
+    ],
+    [
+     -4.501823,
+     36.665802,
+     "Maestro Vert - Biblioteca"
+    ],
+    [
+     -4.5035315,
+     36.66791,
+     "Teresa Blasco - Mercado"
+    ],
+    [
+     -4.5059805,
+     36.669193,
+     "Cmno. del Retiro - La Tosca"
+    ],
+    [
+     -4.5090885,
+     36.66918,
+     "Cmno. del Retiro - Cementerio"
+    ],
+    [
+     -4.512623,
+     36.66921,
+     "Eduardo Palanca - Los Jazmines"
+    ],
+    [
+     -4.514425,
+     36.666042,
+     "Escritora Elena Quiroga"
+    ],
+    [
+     -4.515749,
+     36.662743,
+     "Camerún"
+    ],
+    [
+     -4.517744,
+     36.66208,
+     "Tanzania"
+    ],
+    [
+     -4.519776,
+     36.664707,
+     "Argelia"
+    ],
+    [
+     -4.518516,
+     36.67085,
+     "Nepal"
+    ],
+    [
+     -4.517169,
+     36.669632,
+     "China"
+    ],
+    [
+     -4.512903,
+     36.669933,
+     "Caliza - Jaspe"
+    ],
+    [
+     -4.5110955,
+     36.67097,
+     "Caliza - Las Pedrizas"
+    ],
+    [
+     -4.508946,
+     36.672344,
+     "La Carolina - La Noria"
+    ],
+    [
+     -4.5053473,
+     36.671844,
+     "Huertecilla - Paredones"
+    ]
+   ],
+   "r2": []
   },
   "91": {
    "name": "Estación de Autobuses - Jardín Botánico. ",
    "s1": "La Concepción",
-   "s2": "Estación de Autobuses"
+   "s2": "Estación de Autobuses",
+   "r1": [
+    [
+     -4.431181,
+     36.71227,
+     "Estación María Zambrano"
+    ],
+    [
+     -4.4297657,
+     36.715267,
+     "Callejones del Perchel"
+    ],
+    [
+     -4.4250216,
+     36.72018,
+     "Pasillo de Santa Isabel"
+    ],
+    [
+     -4.4250317,
+     36.732082,
+     "Jorge Silvela - Cruz Roja"
+    ],
+    [
+     -4.4255757,
+     36.755424,
+     "San José"
+    ],
+    [
+     -4.425399,
+     36.756863,
+     "Cmno. Casamerbeja"
+    ]
+   ],
+   "r2": [
+    [
+     -4.4260736,
+     36.75996,
+     "Jardín Botánico La Concepción"
+    ],
+    [
+     -4.4255276,
+     36.75676,
+     "Cmno. Casamerbeja"
+    ],
+    [
+     -4.427633,
+     36.73358,
+     "Estadio La Rosaleda"
+    ],
+    [
+     -4.427085,
+     36.729572,
+     "Paseo de Martiricos"
+    ],
+    [
+     -4.425751,
+     36.720303,
+     "Santo Domingo - Perchel"
+    ],
+    [
+     -4.426784,
+     36.71526,
+     "Cuarteles - Perchel"
+    ]
+   ]
   },
   "92": {
    "name": "Bus Turístico. Línea Roja",
    "s1": "",
-   "s2": "Estacion Autobuses"
+   "s2": "Estacion Autobuses",
+   "r1": [
+    [
+     -4.431181,
+     36.71227,
+     "Estación María Zambrano"
+    ],
+    [
+     -4.4279037,
+     36.716595,
+     "Av. Andalucía - Guadalmedina"
+    ],
+    [
+     -4.4204826,
+     36.716484,
+     "Puerto"
+    ],
+    [
+     -4.4156833,
+     36.71947,
+     "Parque - Rectorado"
+    ],
+    [
+     -4.4124494,
+     36.717815,
+     "Comandancia de Marina"
+    ],
+    [
+     -4.4104023,
+     36.717552,
+     "Playa Malagueta"
+    ],
+    [
+     -4.4104576,
+     36.720894,
+     "Plaza de Toros"
+    ],
+    [
+     -4.4101644,
+     36.72332,
+     "Castillo de Gibralfaro"
+    ],
+    [
+     -4.4136906,
+     36.728985,
+     "Santuario de la Victoria"
+    ],
+    [
+     -4.416717,
+     36.723293,
+     "Plaza de la Merced"
+    ]
+   ],
+   "r2": []
   },
   "93": {
    "name": "Bus Turístico Línea Azul Museos",
    "s1": "",
-   "s2": "Estacion Autobuses"
+   "s2": "Estacion Autobuses",
+   "r1": [
+    [
+     -4.431181,
+     36.71227,
+     "Estación María Zambrano"
+    ],
+    [
+     -4.4398146,
+     36.699497,
+     "Sor Teresa Prat - Tabacalera"
+    ],
+    [
+     -4.4204826,
+     36.716484,
+     "Puerto"
+    ],
+    [
+     -4.413127,
+     36.720123,
+     "Parque - Torrijos"
+    ]
+   ],
+   "r2": []
   }
  }
 }

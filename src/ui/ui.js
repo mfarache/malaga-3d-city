@@ -492,6 +492,25 @@ export class MalagaUI {
         text-overflow: ellipsis;
       }
 
+      .live-map-filters {
+        display: flex;
+        gap: 10px;
+        padding: 9px 18px;
+        border-bottom: 1px solid var(--glass-border);
+      }
+      .live-map-filters select {
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid var(--glass-border);
+        color: #e2e8f0;
+        border-radius: 7px;
+        padding: 5px 9px;
+        font-size: 12.5px;
+        max-width: 260px;
+        cursor: pointer;
+      }
+      .live-map-filters select:disabled { opacity: 0.45; cursor: default; }
+      .live-map-filters select:focus { outline: 1px solid #38e8ff; }
+
       .live-map-wrap { flex: 1; position: relative; }
       .live-map-wrap canvas {
         position: absolute;
@@ -856,6 +875,10 @@ export class MalagaUI {
             <div><strong>EMT en directo</strong> · <span id="live-map-count"></span><span class="live-map-age" id="live-map-age"></span></div>
             <button class="live-map-close" id="live-map-close">✕ Cerrar</button>
           </div>
+          <div class="live-map-filters">
+            <select id="live-filter-line"><option value="">Todas las líneas</option></select>
+            <select id="live-filter-dir" disabled><option value="">Ambas direcciones</option></select>
+          </div>
           <div class="live-map-body">
             <div class="live-bus-list" id="live-bus-list"></div>
             <div class="live-map-wrap"><canvas id="live-map-canvas"></canvas></div>
@@ -1006,6 +1029,20 @@ export class MalagaUI {
     });
     const liveCanvas = this.container.querySelector('#live-map-canvas');
     liveCanvas.addEventListener('click', (e) => this.liveMapPick(e));
+    const lineSel = this.container.querySelector('#live-filter-line');
+    const dirSel = this.container.querySelector('#live-filter-dir');
+    lineSel.addEventListener('change', () => {
+      this._liveFilter.line = lineSel.value;
+      this._liveFilter.dir = '';
+      this.fillDirOptions();
+      this._liveBusSig = '';
+      this.renderLiveMap();
+    });
+    dirSel.addEventListener('change', () => {
+      this._liveFilter.dir = dirSel.value;
+      this._liveBusSig = '';
+      this.renderLiveMap();
+    });
     liveCanvas.addEventListener('mousemove', (e) => {
       const b = this.liveBusAt(e);
       const id = b ? b.id : null;
@@ -1281,7 +1318,9 @@ export class MalagaUI {
     overlay.classList.toggle('hidden', !open);
     if (open) {
       this._liveHover = null;
+      this._liveFilter = this._liveFilter || { line: '', dir: '' };
       this._liveBusSig = '';
+      this._liveLineSig = '';
       this.renderLiveMap();
       this._liveTimer = setInterval(() => this.renderLiveMap(), 1500);
     } else {
@@ -1295,7 +1334,22 @@ export class MalagaUI {
   }
 
   liveFrame() {
-    return this.callbacks.getLiveFrame ? this.callbacks.getLiveFrame() : null;
+    return this.callbacks.getLiveFrame ? this.callbacks.getLiveFrame(this._liveFilter) : null;
+  }
+
+  fillDirOptions() {
+    const dirSel = this.container.querySelector('#live-filter-dir');
+    const f = this._liveFilter;
+    const L = f?.line && this._liveLines?.[f.line];
+    dirSel.innerHTML = '<option value="">Ambas direcciones</option>';
+    if (L) {
+      if (L.s1) dirSel.innerHTML += `<option value="1">→ ${L.s1}</option>`;
+      if (L.s2) dirSel.innerHTML += `<option value="2">→ ${L.s2}</option>`;
+      dirSel.disabled = false;
+      dirSel.value = f.dir || '';
+    } else {
+      dirSel.disabled = true;
+    }
   }
 
   liveProject(x, z, w, h, bounds) {
@@ -1309,16 +1363,38 @@ export class MalagaUI {
     if (!this.isLiveMapOpen()) return;
     const frame = this.liveFrame();
     if (!frame) return;
-    const { bounds, buses, age } = frame;
+    const { bounds, age } = frame;
+    this._liveLines = frame.lines;
+    const f = this._liveFilter || { line: '', dir: '' };
+
+    // Line selector — rebuilt only when the live line set changes
+    const liveLines = [...new Set(frame.buses.map((b) => b.line))]
+      .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
+    if (f.line && !liveLines.includes(f.line)) {
+      f.line = ''; f.dir = ''; this.fillDirOptions();
+      this.container.querySelector('#live-filter-line').value = '';
+    }
+    const lineSig = liveLines.join(',');
+    if (lineSig !== this._liveLineSig) {
+      this._liveLineSig = lineSig;
+      const sel = this.container.querySelector('#live-filter-line');
+      sel.innerHTML = '<option value="">Todas las líneas</option>' +
+        liveLines.map((l) => `<option value="${l}">Línea ${l}</option>`).join('');
+      sel.value = f.line;
+    }
+
+    const buses = frame.buses.filter((b) =>
+      (!f.line || b.line === f.line) && (!f.dir || String(b.dir) === String(f.dir)));
 
     // Header
-    this.container.querySelector('#live-map-count').textContent = `${buses.length} autobuses`;
+    this.container.querySelector('#live-map-count').textContent =
+      f.line || f.dir ? `${buses.length} de ${frame.buses.length} autobuses` : `${buses.length} autobuses`;
     this.container.querySelector('#live-map-age').textContent =
       age != null ? `· datos hace ${age < 90 ? Math.max(1, Math.round(age)) + ' s' : Math.round(age / 60) + ' min'}` : '';
 
     // List — rebuilt only when the fleet set changes (keeps scroll/hover)
     const sorted = [...buses].sort((a, b) => String(a.line).localeCompare(String(b.line), undefined, { numeric: true }) || String(a.id).localeCompare(String(b.id)));
-    const sig = sorted.map((b) => b.id + b.line).join(',');
+    const sig = f.line + '|' + f.dir + '|' + sorted.map((b) => b.id + b.line).join(',');
     if (sig !== this._liveBusSig) {
       this._liveBusSig = sig;
       const list = this.container.querySelector('#live-bus-list');
@@ -1347,6 +1423,40 @@ export class MalagaUI {
       ctx.globalAlpha = 0.55;
       try { ctx.drawImage(frame.img, 0, 0, w, h); } catch { /* texture not drawable */ }
       ctx.globalAlpha = 1;
+    }
+    // Route trace + stops for the filtered line/direction
+    if (frame.routes) {
+      for (const r of frame.routes) {
+        const col = r.dir === 1 ? 'rgba(56, 232, 255,' : 'rgba(255, 180, 60,';
+        ctx.strokeStyle = col + '0.5)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        r.stops.forEach((s, i) => {
+          const [px, py] = this.liveProject(s.x, s.z, w, h, bounds);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.fillStyle = col + '0.85)';
+        for (const s of r.stops) {
+          const [px, py] = this.liveProject(s.x, s.z, w, h, bounds);
+          ctx.beginPath();
+          ctx.arc(px, py, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // terminus label at the last stop
+        if (r.terminus) {
+          const t = r.stops[r.stops.length - 1];
+          const [px, py] = this.liveProject(t.x, t.z, w, h, bounds);
+          ctx.font = 'bold 10px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.strokeStyle = 'rgba(0,0,0,.8)';
+          ctx.lineWidth = 3;
+          ctx.strokeText(r.terminus, px + 5, py);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(r.terminus, px + 5, py);
+        }
+      }
     }
     this._liveDots = new Map();
     for (const b of buses) {

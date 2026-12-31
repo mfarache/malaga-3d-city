@@ -746,13 +746,25 @@ async function init() {
       const camPos = new THREE.Vector3(x + dist * 0.6, elev + 80, z + dist * 0.6);
       flyTo.flyTo(camPos, new THREE.Vector3(x, elev + 8, z), 2.0);
     },
-    getLiveFrame: () => {
+    getLiveFrame: (filter) => {
       const st = liveLayer.status();
+      const L = filter?.line && emtLines?.lines?.[filter.line];
       return {
         img: orthoTexture?.image,
         bounds: mmBounds,
         age: st.busAge,
         lines: emtLines?.lines || null,
+        routes: L ? [1, 2]
+          .filter((s) => !filter.dir || +filter.dir === s)
+          .map((s) => ({
+            dir: s,
+            terminus: L['s' + s],
+            stops: (L['r' + s] || []).map(([lon, lat, name]) => {
+              const [x, z] = projectToLocal(lon, lat);
+              return { x, z, name };
+            })
+          }))
+          .filter((r) => r.stops.length > 1) : null,
         buses: [...liveLayer.buses.entries()]
           .filter(([, b]) => b.cx != null)
           .map(([id, b]) => ({ id: String(id), line: b.line, dir: b.dir, x: b.cx, z: b.cz }))

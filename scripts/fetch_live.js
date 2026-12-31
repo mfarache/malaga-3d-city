@@ -49,7 +49,14 @@ async function fetchLines() {
   for (const l of arr) {
     const key = String(l.codLineaStr ?? l.codLinea ?? '').replace(/\.0$/, '');
     if (!key) continue;
-    lines[key] = { name: l.nombreLinea || '', s1: l.cabeceraVuelta || '', s2: l.cabeceraIda || '' };
+    const route = (s) => (l.paradas || [])
+      .filter((p) => p.sentido === s)
+      .map((p) => [p.parada.longitud, p.parada.latitud, p.parada.nombreParada]);
+    lines[key] = {
+      name: l.nombreLinea || '',
+      s1: l.cabeceraVuelta || '', s2: l.cabeceraIda || '',
+      r1: route(1), r2: route(2)
+    };
   }
   console.log(`EMT lines: ${Object.keys(lines).length}`);
   return { fetchedAt: new Date().toISOString(), lines };
