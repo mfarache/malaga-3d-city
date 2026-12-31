@@ -159,6 +159,52 @@ export function buildLiveLayer(scene, opts = {}) {
     for (const k of buses.keys()) { if (String(k) === String(id)) { ping.id = k; ping.until = Date.now() + 9000; return; } }
   }
 
+  // Focused bus: 3D route tube + floating label, until the next selection
+  let routeMesh = null, labelSprite = null, focusId = null;
+
+  function makeLabel(text) {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 112;
+    const c = cv.getContext('2d');
+    const r = 26;
+    c.fillStyle = 'rgba(8, 24, 34, 0.92)';
+    c.beginPath(); c.roundRect(4, 4, 504, 104, r); c.fill();
+    c.strokeStyle = '#38e8ff'; c.lineWidth = 4; c.stroke();
+    c.fillStyle = '#fff';
+    c.font = 'bold 46px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(text, 256, 58);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.scale.set(34, 7.5, 1);
+    sp.renderOrder = 61;
+    return sp;
+  }
+
+  function clearBusFocus() {
+    if (routeMesh) { routeMesh.geometry.dispose(); routeMesh.material.dispose(); group.remove(routeMesh); routeMesh = null; }
+    if (labelSprite) { labelSprite.material.map.dispose(); labelSprite.material.dispose(); group.remove(labelSprite); labelSprite = null; }
+    focusId = null;
+  }
+
+  function focusBus(f) {
+    clearBusFocus();
+    if (f.stops?.length > 1) {
+      const pts = f.stops.map((s) => new THREE.Vector3(s.x, getTerrainElevation(s.x, s.z) + 13, s.z));
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const geo = new THREE.TubeGeometry(curve, Math.max(24, pts.length * 2), 1.4, 6, false);
+      const col = f.dir === 1 ? 0x38e8ff : 0xffb43c;
+      routeMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthTest: false }));
+      routeMesh.renderOrder = 59;
+      group.add(routeMesh);
+    }
+    labelSprite = makeLabel(`Línea ${f.line}${f.dest ? ` → ${f.dest}` : ''}`);
+    group.add(labelSprite);
+    focusId = String(f.id);
+    pingBus(f.id);
+  }
+
   // ---------- frame update ----------
   const dummy = new THREE.Object3D();
   function update(delta) {
@@ -209,10 +255,19 @@ export function buildLiveLayer(scene, opts = {}) {
         pingRing.material.opacity = 0.85 - 0.35 * Math.sin(Date.now() / 140);
       }
     }
+    if (focusId != null && labelSprite) {
+      const b = buses.get(focusId);
+      if (b) labelSprite.position.set(b.cx, b.y + 9, b.cz);
+    }
   }
 
   function setVisible(part, v) {
-    if (part === 'buses' && busMesh) { busMesh.visible = v; busHeads.visible = v; busTails.visible = v; }
+    if (part === 'buses') {
+      if (busMesh) { busMesh.visible = v; busHeads.visible = v; busTails.visible = v; }
+      pingRing.visible = v && ping.id != null;
+      if (routeMesh) routeMesh.visible = v;
+      if (labelSprite) labelSprite.visible = v;
+    }
   }
 
   function status() {
@@ -224,5 +279,5 @@ export function buildLiveLayer(scene, opts = {}) {
     };
   }
 
-  return { group, update, status, setVisible, pingBus, headMat, tailMat, buses };
+  return { group, update, status, setVisible, pingBus, focusBus, clearBusFocus, headMat, tailMat, buses };
 }

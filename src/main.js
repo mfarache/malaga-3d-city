@@ -778,7 +778,12 @@ async function init() {
       const dist = 80;
       const camPos = new THREE.Vector3(bus.x + dist * 0.6, elev + 140, bus.z + dist * 0.6);
       flyTo.flyTo(camPos, new THREE.Vector3(bus.x, elev + 3, bus.z), 1.8);
-      liveLayer.pingBus(bus.id);
+      const L = emtLines?.lines?.[bus.line];
+      const stops = (L?.['r' + bus.dir] || []).map(([lon, lat, name]) => {
+        const [x, z] = projectToLocal(lon, lat);
+        return { x, z, name };
+      });
+      liveLayer.focusBus({ id: bus.id, line: bus.line, dir: bus.dir, dest: L?.['s' + bus.dir], stops });
     }
   });
 

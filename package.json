@@ -14,7 +14,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:cf": "npm run fetch-live && npm run build && node scripts/prune_dist.js",
-    "deploy:cf": "npm run build:cf && wrangler pages deploy dist --commit-dirty=true",
+    "deploy:cf": "npm run build:cf && wrangler pages deploy dist --branch=main --commit-dirty=true",
     "preview": "vite preview"
   },
   "dependencies": {
