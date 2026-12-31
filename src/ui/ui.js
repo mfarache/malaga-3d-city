@@ -1639,7 +1639,7 @@ export class MalagaUI {
         ctx.strokeStyle = col + '0.5)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        r.stops.forEach((s, i) => {
+        (r.geom?.length > 1 ? r.geom : r.stops).forEach((s, i) => {
           const [px, py] = this.liveProject(s.x, s.z, w, h, bounds);
           if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         });

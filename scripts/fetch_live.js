@@ -17,6 +17,7 @@ import path from 'node:path';
 
 const EMT_URL = 'https://datosabiertos.malaga.eu/recursos/transporte/EMT/EMTlineasUbicaciones/lineasyubicaciones.geojson';
 const LINES_URL = 'https://datosabiertos.malaga.eu/recursos/transporte/EMT/EMTLineasYParadas/lineasyparadas.geojson';
+const GTFS = 'https://datosabiertos.malaga.eu/recursos/transporte/EMT/lineasYHorarios';
 
 const outIdx = process.argv.indexOf('--out');
 const outDir = outIdx >= 0 ? process.argv[outIdx + 1] : 'public/data/live';
@@ -38,9 +39,86 @@ async function fetchBuses() {
   return { fetchedAt: new Date().toISOString(), buses };
 }
 
+// Minimal quoted-field-aware CSV parser → array of row arrays.
+function parseCSV(text) {
+  const rows = [];
+  let row = [], cur = '', inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+      else cur += c;
+    } else if (c === '"') inQ = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+async function fetchCSV(name) {
+  const res = await fetch(`${GTFS}/${name}.csv`);
+  if (!res.ok) throw new Error(`GTFS ${name} ${res.status}`);
+  const rows = parseCSV(await res.text());
+  const head = rows[0], col = Object.fromEntries(head.map((h, i) => [h, i]));
+  return { rows: rows.slice(1), col };
+}
+
+// Approximate meters between two [lon,lat] points (comparison-only).
+const mDist = (a, b) =>
+  Math.hypot((a[0] - b[0]) * Math.cos(b[1] * Math.PI / 180) * 111320, (a[1] - b[1]) * 110540);
+
+// GTFS route shapes — the real driven road path per line/direction, used to
+// simulate buses along the streets instead of a spline through the stops.
+// Returns Map "shortName|dir(0|1)" -> downsampled [[lon,lat], ...].
+async function fetchShapes() {
+  const [trips, routes, shapes] = await Promise.all([fetchCSV('trips'), fetchCSV('routes'), fetchCSV('shapes')]);
+
+  const shortName = {}; // route_id -> route_short_name (matches codLinea)
+  for (const r of routes.rows) shortName[r[routes.col.route_id]] = String(r[routes.col.route_short_name]);
+
+  const shapeCounts = new Map(); // "route|dir|shape" -> trips
+  for (const t of trips.rows) {
+    const k = `${t[trips.col.route_id]}|${t[trips.col.direction_id]}|${t[trips.col.shape_id]}`;
+    shapeCounts.set(k, (shapeCounts.get(k) || 0) + 1);
+  }
+  const modal = new Map(); // "short|dir" -> shape_id (most trips)
+  for (const [k, c] of shapeCounts) {
+    const [r, d, s] = k.split('|');
+    const key = `${shortName[r]}|${d}`;
+    if (!modal.has(key) || c > modal.get(key).c) modal.set(key, { s: +s, c });
+  }
+
+  const byShape = new Map(); // shape_id -> [[lon,lat,dist]]
+  for (const r of shapes.rows) {
+    const id = +r[shapes.col.shape_id];
+    if (!byShape.has(id)) byShape.set(id, []);
+    byShape.get(id).push([+r[shapes.col.shape_pt_lon], +r[shapes.col.shape_pt_lat], +r[shapes.col.shape_pt_sequence], +r[shapes.col.shape_dist_traveled]]);
+  }
+  for (const pts of byShape.values()) pts.sort((a, b) => a[2] - b[2]);
+
+  const out = new Map();
+  for (const [key, { s }] of modal) {
+    const pts = byShape.get(s);
+    if (!pts || pts.length < 2) continue;
+    const keep = [pts[0]];
+    let last = pts[0][3];
+    for (const p of pts.slice(1, -1)) {
+      if (p[3] - last >= 12 || !Number.isFinite(p[3])) { keep.push(p); last = p[3]; }
+    }
+    keep.push(pts[pts.length - 1]);
+    out.set(key, keep.map((p) => [+p[0].toFixed(6), +p[1].toFixed(6)]));
+  }
+  console.log(`GTFS shapes: ${out.size} direction geometries`);
+  return out;
+}
+
 // Line metadata — terminus names per direction. Verified against stop
 // itineraries: sentido 1 runs toward cabeceraVuelta, sentido 2 toward
 // cabeceraIda (e.g. L75 s2 starts at "Aeropuerto - Llegadas").
+// g1/g2 = GTFS road geometry when available; direction_id ↔ sentido is
+// assigned per line by matching shape termini to r1/r2 terminus stops.
 async function fetchLines() {
   const res = await fetch(LINES_URL);
   if (!res.ok) throw new Error(`EMT lines ${res.status}`);
@@ -59,6 +137,33 @@ async function fetchLines() {
     };
   }
   console.log(`EMT lines: ${Object.keys(lines).length}`);
+
+  try {
+    const geoms = await fetchShapes();
+    const end = (a) => a[a.length - 1];
+    const termDist = (shape, stops) => mDist(shape[0], stops[0]) + mDist(end(shape), end(stops));
+    let matched = 0;
+    for (const [key, L] of Object.entries(lines)) {
+      const d0 = geoms.get(`${key}|0`), d1 = geoms.get(`${key}|1`);
+      const r1 = L.r1, r2 = L.r2;
+      if (d0 && d1 && r1?.length > 1 && r2?.length > 1) {
+        const a = termDist(d0, r1) + termDist(d1, r2);
+        const b = termDist(d0, r2) + termDist(d1, r1);
+        L.g1 = a <= b ? d0 : d1;
+        L.g2 = a <= b ? d1 : d0;
+        matched++;
+      } else if ((d0 || d1) && (r1?.length > 1 || r2?.length > 1)) {
+        const g = d0 || d1;
+        const t1 = r1?.length > 1 ? termDist(g, r1) : Infinity;
+        const t2 = r2?.length > 1 ? termDist(g, r2) : Infinity;
+        L[t1 <= t2 ? 'g1' : 'g2'] = g;
+        matched++;
+      }
+    }
+    console.log(`Route geometry matched for ${matched} lines`);
+  } catch (e) {
+    console.error(`GTFS shapes skipped: ${e.message}`);
+  }
   return { fetchedAt: new Date().toISOString(), lines };
 }
 

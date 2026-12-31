@@ -18,7 +18,7 @@ export const VEHICLE_DEFS = {
   taxi:      { len: 4.30, width: 1.80, flip: false },
   suv:       { len: 4.40, width: 1.90, flip: false },
   van:       { len: 4.70, width: 1.90, flip: false },
-  bus:       { len: 10.6, width: 2.50, flip: false }
+  bus:       { len: 10.6, width: 2.50, flip: false, fit: { width: 2.55, height: 3.15 } }
 };
 
 export const CAR_MODELS = ['sedan', 'hatchback', 'taxi', 'suv'];
@@ -62,6 +62,13 @@ function bakeGeometry(gltf, def) {
   const size = geo.boundingBox.getSize(new THREE.Vector3());
   const s = def.len / Math.max(size.x, size.z);
   geo.scale(s, s, s);
+  // optional non-uniform fit for models whose proportions differ from the
+  // target dims (e.g. a slender minibus stretched to full city-bus size)
+  if (def.fit) {
+    geo.computeBoundingBox();
+    const cur = geo.boundingBox.getSize(new THREE.Vector3());
+    geo.scale(1, def.fit.height ? def.fit.height / cur.y : 1, def.fit.width ? def.fit.width / cur.z : 1);
+  }
   geo.computeBoundingBox();
   const bb = geo.boundingBox;
   const ctr = bb.getCenter(new THREE.Vector3());

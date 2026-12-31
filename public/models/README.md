@@ -20,6 +20,9 @@
 
 - `vehicles/sedan.glb`, `vehicles/hatchback.glb`, `vehicles/taxi.glb`,
   `vehicles/suv.glb` — car models via poly.pizza. License: CC0 / Public Domain.
-- `vehicles/van.glb`, `vehicles/bus.glb` — "Van" and "Bus" by Poly by Google
-  via poly.pizza. License: CC-BY (credit: Google Poly archive).
+- `vehicles/van.glb` — "Van" by Poly by Google via poly.pizza.
+  License: CC-BY (credit: Google Poly archive).
+- `vehicles/bus.glb` — "City Transit Bus" by Mint
+  (https://mint.gg/free-3d-models/city-transit-bus). License: CC0 1.0
+  (https://creativecommons.org/publicdomain/zero/1.0/).
   All simplified with gltf-transform for real-time use.

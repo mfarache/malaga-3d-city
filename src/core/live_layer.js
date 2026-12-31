@@ -72,26 +72,57 @@ export function buildLiveLayer(scene, opts = {}) {
   const routeIndex = new Map(); // "line|dir" -> { p: Float32Array xz pairs, n, ds, total }
   const rp = { x: 0, z: 0, tx: 0, tz: 0 }; // scratch for routePoint
 
+  // GTFS shape [[lon,lat],...] → uniform ~15 m arc-length resample.
+  function resampleGeom(geom) {
+    const xs = [], zs = [];
+    for (const [lon, lat] of geom) {
+      const [x, z] = projectToLocal(lon, lat);
+      xs.push(x); zs.push(z);
+    }
+    let total = 0;
+    const cum = [0];
+    for (let i = 1; i < xs.length; i++) { total += Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]); cum.push(total); }
+    if (!(total > 0)) return null;
+    const n = Math.max(2, Math.round(total / 15) + 1), ds = total / (n - 1);
+    const p = new Float32Array(n * 2);
+    let j = 0;
+    for (let i = 0; i < n; i++) {
+      const s = Math.min(total, i * ds);
+      while (j < xs.length - 2 && cum[j + 1] < s) j++;
+      const t = cum[j + 1] > cum[j] ? (s - cum[j]) / (cum[j + 1] - cum[j]) : 0;
+      p[i * 2] = xs[j] + (xs[j + 1] - xs[j]) * t;
+      p[i * 2 + 1] = zs[j] + (zs[j + 1] - zs[j]) * t;
+    }
+    return { p, n, ds, total };
+  }
+
+  // Stop sequence → CatmullRom resample (fallback when no GTFS shape).
+  function curveFromStops(stops) {
+    const curve = new THREE.CatmullRomCurve3(
+      stops.map(([lon, lat]) => {
+        const [x, z] = projectToLocal(lon, lat);
+        return new THREE.Vector3(x, 0, z);
+      })
+    );
+    const total = curve.getLength();
+    if (!(total > 0)) return null;
+    const div = Math.max(48, Math.min(4000, Math.round(total / 15))); // ~15 m spacing
+    const sp = curve.getSpacedPoints(div); // div+1 points, uniform arc spacing
+    const p = new Float32Array((div + 1) * 2);
+    sp.forEach((v, i) => { p[i * 2] = v.x; p[i * 2 + 1] = v.z; });
+    return { p, n: div + 1, ds: total / div, total };
+  }
+
   function setRoutes(lines) {
     routeIndex.clear();
     if (!lines) return;
     for (const [line, L] of Object.entries(lines)) {
       for (const dir of [1, 2]) {
-        const stops = L['r' + dir];
-        if (!Array.isArray(stops) || stops.length < 2) continue;
-        const curve = new THREE.CatmullRomCurve3(
-          stops.map(([lon, lat]) => {
-            const [x, z] = projectToLocal(lon, lat);
-            return new THREE.Vector3(x, 0, z);
-          })
-        );
-        const total = curve.getLength();
-        if (!(total > 0)) continue;
-        const div = Math.max(48, Math.min(4000, Math.round(total / 15))); // ~15 m spacing
-        const sp = curve.getSpacedPoints(div); // div+1 points, uniform arc spacing
-        const p = new Float32Array((div + 1) * 2);
-        sp.forEach((v, i) => { p[i * 2] = v.x; p[i * 2 + 1] = v.z; });
-        routeIndex.set(`${line}|${dir}`, { p, n: div + 1, ds: total / div, total });
+        const geom = L['g' + dir], stops = L['r' + dir];
+        const route =
+          (Array.isArray(geom) && geom.length > 1 && resampleGeom(geom)) ||
+          (Array.isArray(stops) && stops.length > 1 && curveFromStops(stops));
+        if (route) routeIndex.set(`${line}|${dir}`, route);
       }
     }
   }
@@ -287,11 +318,31 @@ export function buildLiveLayer(scene, opts = {}) {
 
   function focusBus(f) {
     clearBusFocus();
-    if (f.stops?.length > 1) {
+    const route = routeIndex.get(`${f.line}|${f.dir}`);
+    let curve = null, segs = 0;
+    if (route) {
+      // exact tube over the simulated polyline so the drawn route is the
+      // very path buses drive on (subsampled ~60 m, elevated above terrain)
+      const path = new THREE.CurvePath();
+      let prev = null;
+      for (let i = 0; i < route.n; i += 4) {
+        const x = route.p[i * 2], z = route.p[i * 2 + 1];
+        const v = new THREE.Vector3(x, getTerrainElevation(x, z) + 13, z);
+        if (prev) path.add(new THREE.LineCurve3(prev, v));
+        prev = v;
+      }
+      const x = route.p[(route.n - 1) * 2], z = route.p[(route.n - 1) * 2 + 1];
+      const last = new THREE.Vector3(x, getTerrainElevation(x, z) + 13, z);
+      if (prev && (prev.x !== x || prev.z !== z)) path.add(new THREE.LineCurve3(prev, last));
+      if (path.curves.length) { curve = path; segs = Math.max(24, path.curves.length * 2); }
+    } else if (f.stops?.length > 1) {
       const pts = f.stops.map((s) => new THREE.Vector3(s.x, getTerrainElevation(s.x, s.z) + 13, s.z));
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const geo = new THREE.TubeGeometry(curve, Math.max(24, pts.length * 2), 1.4, 6, false);
-      const col = f.dir === 1 ? 0x38e8ff : 0xffb43c;
+      curve = new THREE.CatmullRomCurve3(pts);
+      segs = Math.max(24, pts.length * 2);
+    }
+    if (curve) {
+      const geo = new THREE.TubeGeometry(curve, segs, 1.4, 6, false);
+      const col = +f.dir === 1 ? 0x38e8ff : 0xffb43c;
       routeMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthTest: false }));
       routeMesh.renderOrder = 59;
       group.add(routeMesh);

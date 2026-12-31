@@ -762,6 +762,10 @@ async function init() {
           .map((s) => ({
             dir: s,
             terminus: L['s' + s],
+            geom: (L['g' + s] || []).map(([lon, lat]) => {
+              const [x, z] = projectToLocal(lon, lat);
+              return { x, z };
+            }),
             stops: (L['r' + s] || []).map(([lon, lat, name]) => {
               const [x, z] = projectToLocal(lon, lat);
               return { x, z, name };
