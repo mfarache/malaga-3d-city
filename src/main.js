@@ -1029,7 +1029,7 @@ async function init() {
     ];
   }
   function drawMinimap() {
-    if (!mmCtx) return;
+    if (!mmCtx || minimapCanvas.clientWidth === 0) return;
     mmCtx.clearRect(0, 0, MM_SIZE, MM_SIZE);
     mmCtx.drawImage(mmBase, 0, 0, MM_SIZE, MM_SIZE);
     // Landmark dots

@@ -13,7 +13,10 @@ export class MalagaUI {
     this.callbacks = callbacks;
     this.activeTour = null;
     this.activeService = null;
-    this.isSidebarOpen = true;
+    this.mq = window.matchMedia('(max-width: 768px)');
+    this.isSidebarOpen = !this.mq.matches;
+    this.mapPref = null; // null = auto: minimap hidden on phones, shown on desktop
+    this.menuOpen = false;
     this.currentFilter = '';
 
     this.initStyles();
@@ -668,6 +671,73 @@ export class MalagaUI {
       .gull-hint, .walk-hint { display: none; position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); font-size: 12px; color: rgba(255, 255, 255, 0.88); background: rgba(10, 25, 35, 0.78); border: 1px solid var(--glass-border); padding: 7px 14px; border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 40; pointer-events: none; letter-spacing: 0.3px; white-space: nowrap; }
       .ui-root.gull .gull-hint { display: block; }
       .ui-root.walk .walk-hint { display: block; }
+
+      /* Hamburger menu (mobile) */
+      .malaga-topbar-right { display: flex; align-items: center; gap: 10px; }
+      .menu-toggle { display: none; }
+      .mobile-menu {
+        display: none;
+        position: absolute;
+        top: 60px;
+        right: 10px;
+        width: min(320px, calc(100vw - 20px));
+        max-height: calc(100% - 150px);
+        overflow-y: auto;
+        flex-direction: column;
+        gap: 8px;
+        background: var(--glass-bg);
+        border: 1px solid var(--glass-border);
+        border-radius: 14px;
+        padding: 14px 16px;
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+        pointer-events: auto;
+        z-index: 38;
+      }
+      .mobile-menu.open { display: flex; }
+      .menu-section-title {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--text-muted);
+        margin: 6px 0 2px;
+      }
+      .mobile-menu .malaga-topbar-actions { flex-direction: column; align-items: stretch; gap: 8px; }
+      .mobile-menu .malaga-topbar-actions .malaga-btn { justify-content: flex-start; padding: 10px 12px; }
+      .mobile-menu .layer-toggles { flex-direction: column; align-items: flex-start; gap: 6px; }
+      .mobile-menu .layer-item { font-size: 13px; padding: 4px 0; }
+      .mobile-menu .layer-item input[type="checkbox"] { width: 16px; height: 16px; }
+
+      /* Phone layout: controls collapse into the ☰ menu */
+      @media (max-width: 768px) {
+        .malaga-topbar { padding: 10px 14px; }
+        .malaga-logo-badge { width: 34px; height: 34px; font-size: 17px; border-radius: 8px; }
+        .malaga-title-group h1 { font-size: 16px; }
+        .malaga-title-group p { display: none; }
+        .menu-toggle { display: flex; }
+        .malaga-body { position: relative; }
+        .malaga-sidebar { position: absolute; top: 0; bottom: 0; left: 0; width: min(340px, 88vw); margin: 0; border-radius: 0 14px 14px 0; z-index: 30; }
+        .malaga-bottombar { margin: 0 10px 10px; padding: 8px 12px; column-gap: 10px; }
+        .coord-readout { display: none; }
+        .sidebar-toggle-btn { top: 62px; left: 10px; }
+        .map-widgets { right: 12px; bottom: 64px; }
+        .info-card { right: 12px; width: min(280px, calc(100vw - 24px)); }
+        .stats-badge { font-size: 10px; }
+
+        /* Live EMT overlay: badge-only bus rail so the map gets the width */
+        .live-map-card { width: calc(100% - 16px); height: calc(100% - 90px); border-radius: 12px; }
+        .live-map-head { padding: 8px 12px; font-size: 12px; }
+        .live-map-close-label { display: none; }
+        .live-map-close { padding: 5px 9px; }
+        .live-map-filters { padding: 7px 10px; gap: 8px; }
+        .live-map-filters select { flex: 1; min-width: 0; max-width: none; font-size: 12px; padding: 5px 7px; }
+        .live-bus-list { width: 60px; padding: 5px; }
+        .live-bus-row { padding: 5px 6px; justify-content: center; }
+        .live-bus-row .bus-dest { display: none; }
+        .live-bus-row .line-badge { min-width: 30px; height: 20px; font-size: 12px; }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -691,7 +761,8 @@ export class MalagaUI {
             </div>
           </div>
 
-          <div class="malaga-topbar-actions">
+          <div class="malaga-topbar-right">
+            <div class="malaga-topbar-actions" id="topbar-actions">
             <button class="malaga-btn" id="btn-reset-view" title="Restablecer vista general">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
               Vista General
@@ -707,6 +778,10 @@ export class MalagaUI {
             <button class="malaga-btn" id="btn-walk" title="Pasear con un perro (C)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5.5" cy="9" r="1.8"/><circle cx="10" cy="6.5" r="1.8"/><circle cx="14" cy="6.5" r="1.8"/><circle cx="18.5" cy="9" r="1.8"/><path d="M12 20c-2.8 0-4.4-2-4.4-3.8 0-2 1.8-3.6 4.4-3.6s4.4 1.6 4.4 3.6c0 1.8-1.6 3.8-4.4 3.8z"/></svg>
               Paseo
+            </button>
+            </div>
+            <button class="malaga-btn menu-toggle" id="btn-menu" title="Menú" aria-label="Abrir menú">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
             </button>
           </div>
         </header>
@@ -762,7 +837,7 @@ export class MalagaUI {
 
         <!-- Bottom Bar -->
         <footer class="malaga-bottombar">
-          <div class="layer-toggles">
+          <div class="layer-toggles" id="layer-toggles">
             <label class="layer-item">
               <input type="checkbox" id="toggle-buildings" checked />
               <span>Edificios (12,130)</span>
@@ -846,6 +921,19 @@ export class MalagaUI {
             <button class="guide-btn" id="guide-close">Salir</button>
           </div>
         </div>
+
+        <!-- Mobile ☰ menu: mode buttons + layer toggles are relocated here on phones -->
+        <div class="mobile-menu" id="mobile-menu">
+          <div class="menu-section-title">Modos de vista</div>
+          <div id="menu-actions-slot"></div>
+          <div class="menu-section-title">Capas</div>
+          <div id="menu-layers-slot"></div>
+          <div class="menu-section-title">Widgets</div>
+          <label class="layer-item">
+            <input type="checkbox" id="toggle-map" checked />
+            <span>Mapa y brújula</span>
+          </label>
+        </div>
       </div>
 
       <!-- Floating Toggle for Sidebar -->
@@ -869,7 +957,7 @@ export class MalagaUI {
         <div class="live-map-card">
           <div class="live-map-head">
             <div><strong>EMT en directo</strong> · <span id="live-map-count"></span><span class="live-map-age" id="live-map-age"></span></div>
-            <button class="live-map-close" id="live-map-close">✕ Cerrar</button>
+            <button class="live-map-close" id="live-map-close">✕ <span class="live-map-close-label">Cerrar</span></button>
           </div>
           <div class="live-map-filters">
             <select id="live-filter-line"><option value="">Todas las líneas</option></select>
@@ -941,6 +1029,7 @@ export class MalagaUI {
     if (guidedBtn) {
       guidedBtn.addEventListener('click', () => {
         if (this.callbacks.onStartGuidedTour) this.callbacks.onStartGuidedTour();
+        this.closeSidebarOnMobile();
       });
     }
     const guidePrev = this.container.querySelector('#guide-prev');
@@ -960,6 +1049,7 @@ export class MalagaUI {
         if (this.callbacks.onSelectTour) {
           this.callbacks.onSelectTour(tourKey);
         }
+        this.closeSidebarOnMobile();
       });
     });
 
@@ -1049,6 +1139,79 @@ export class MalagaUI {
         this.renderPOIList();
       });
     });
+
+    // ☰ menu (mobile): toggle, close on action pick / outside tap / Esc
+    const menuBtn = this.container.querySelector('#btn-menu');
+    const menu = this.container.querySelector('#mobile-menu');
+    menuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setMenuOpen(!this.menuOpen);
+    });
+    menu.addEventListener('click', (e) => {
+      if (e.target.closest('.malaga-btn')) this.setMenuOpen(false);
+    });
+    window.addEventListener('pointerdown', (e) => {
+      if (this.menuOpen && !menu.contains(e.target) && !menuBtn.contains(e.target)) this.setMenuOpen(false);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.menuOpen) this.setMenuOpen(false);
+    });
+
+    // Minimap/compass visibility (menu option; hidden by default on phones)
+    const mapToggle = this.container.querySelector('#toggle-map');
+    mapToggle.addEventListener('change', (e) => {
+      this.mapPref = e.target.checked;
+      this.applyMapVisibility();
+    });
+
+    this.mq.addEventListener('change', () => this.applyLayoutMode());
+    this.applyLayoutMode();
+  }
+
+  setMenuOpen(open) {
+    this.menuOpen = open;
+    const menu = this.container.querySelector('#mobile-menu');
+    const btn = this.container.querySelector('#btn-menu');
+    if (menu) menu.classList.toggle('open', open);
+    if (btn) btn.classList.toggle('active', open);
+  }
+
+  /**
+   * Relocate topbar actions + layer toggles into the ☰ menu on phones
+   * (and back on desktop). DOM moves keep the existing listeners intact.
+   */
+  applyLayoutMode() {
+    const mobile = this.mq.matches;
+    const actions = this.container.querySelector('#topbar-actions');
+    const layers = this.container.querySelector('#layer-toggles');
+    const sidebar = this.container.querySelector('#malaga-sidebar');
+    if (mobile) {
+      this.container.querySelector('#menu-actions-slot').appendChild(actions);
+      this.container.querySelector('#menu-layers-slot').appendChild(layers);
+    } else {
+      this.setMenuOpen(false);
+      this.container.querySelector('.malaga-topbar-right').prepend(actions);
+      this.container.querySelector('.malaga-bottombar').prepend(layers);
+    }
+    this.isSidebarOpen = !mobile;
+    if (sidebar) sidebar.classList.toggle('collapsed', !this.isSidebarOpen);
+    this.applyMapVisibility();
+  }
+
+  applyMapVisibility() {
+    const widgets = this.container.querySelector('.map-widgets');
+    const visible = this.mapPref !== null ? this.mapPref : !this.mq.matches;
+    if (widgets) widgets.style.display = visible ? '' : 'none';
+    const cb = this.container.querySelector('#toggle-map');
+    if (cb) cb.checked = visible;
+  }
+
+  /** Collapse the sidebar after picking a destination on phones. */
+  closeSidebarOnMobile() {
+    if (!this.mq.matches) return;
+    this.isSidebarOpen = false;
+    const sidebar = this.container.querySelector('#malaga-sidebar');
+    if (sidebar) sidebar.classList.add('collapsed');
   }
 
   /**
@@ -1110,6 +1273,7 @@ export class MalagaUI {
             this.callbacks.onSelectService(item, this.activeService);
             listEl.querySelectorAll('.poi-card').forEach(c => c.classList.remove('active'));
             card.classList.add('active');
+            this.closeSidebarOnMobile();
           }
         });
       });
@@ -1149,6 +1313,7 @@ export class MalagaUI {
           // Highlight selected
           listEl.querySelectorAll('.poi-card').forEach(c => c.classList.remove('active'));
           card.classList.add('active');
+          this.closeSidebarOnMobile();
         }
       });
     });
@@ -1430,11 +1595,11 @@ export class MalagaUI {
           ctx.arc(px, py, 2, 0, Math.PI * 2);
           ctx.fill();
         }
-        // terminus label at the last stop
+        // terminus label at the last stop (smaller font on narrow maps)
         if (r.terminus) {
           const t = r.stops[r.stops.length - 1];
           const [px, py] = this.liveProject(t.x, t.z, w, h, bounds);
-          ctx.font = 'bold 10px system-ui, sans-serif';
+          ctx.font = `bold ${w < 480 ? 8.5 : 10}px system-ui, sans-serif`;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.strokeStyle = 'rgba(0,0,0,.8)';
