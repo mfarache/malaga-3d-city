@@ -60,7 +60,22 @@ export function buildLiveLayer(scene, opts = {}) {
   const ships = new Map(); // mmsi -> {x,z,cx,cz,vx,vz,yaw,yawT,y,sc,len,cls,missing,tPos,name}
   const shipMeshes = {};   // cls -> InstancedMesh
   const shipDefs = {};     // cls -> vehicle def (len, geo height)
+  const shipInstanceIds = new Map(); // cls -> [mmsi,...] matching instance-matrix order (for 3D picking)
   let shipLastPoll = -Infinity, shipLastOk = 0;
+
+  // 3D picking support: which InstancedMeshes to raycast, and resolve a
+  // raycast hit's instanceId back to its vessel record.
+  function getShipMeshes() { return Object.values(shipMeshes); }
+  function getShipAt(mesh, instanceId) {
+    for (const [cls, m] of Object.entries(shipMeshes)) {
+      if (m === mesh) {
+        const id = shipInstanceIds.get(cls)?.[instanceId];
+        const ship = id != null ? ships.get(id) : null;
+        return ship ? { id, ship } : null;
+      }
+    }
+    return null;
+  }
 
   loadVehicles().then((models) => {
     for (const cls of SHIP_CLASSES) {
@@ -354,6 +369,19 @@ export function buildLiveLayer(scene, opts = {}) {
       s.name = (p.shipname || p.name || '').trim() || s.name;
       s.len = +p.length || 0;
       s.cls = shipClass(p.type, s.len);
+      // feed fields for the vessel card (vary by AIS message type)
+      s.sog = +p.sog || 0;
+      s.cog = cog >= 0 && cog < 360 ? cog : null;
+      s.head = head >= 0 && head < 360 ? head : null;
+      s.status = Number.isFinite(+p.nav_status) ? +p.nav_status : null;
+      s.typeCode = +p.type || null;
+      s.beam = +p.beam || null;
+      s.draught = +p.draught || null;
+      s.flag = p.flag || null;
+      s.imo = p.imo || null;
+      s.callsign = p.callsign || null;
+      s.dest = p.destination || null;
+      s.eta = p.eta || null;
       // true heading beats COG for yaw when reported (511 = n/a)
       const yawDeg = head >= 0 && head < 360 ? head : (still ? null : dirDeg);
       if (yawDeg != null) {
@@ -377,13 +405,16 @@ export function buildLiveLayer(scene, opts = {}) {
   pingRing.renderOrder = 60;
   pingRing.visible = false;
   group.add(pingRing);
-  const ping = { id: null, until: 0 };
+  const ping = { id: null, until: 0, kind: 'bus' };
   function pingBus(id) {
-    for (const k of buses.keys()) { if (String(k) === String(id)) { ping.id = k; ping.until = Date.now() + 9000; return; } }
+    for (const k of buses.keys()) { if (String(k) === String(id)) { ping.id = k; ping.kind = 'bus'; ping.until = Date.now() + 9000; return; } }
+  }
+  function pingShip(id) {
+    for (const k of ships.keys()) { if (String(k) === String(id)) { ping.id = k; ping.kind = 'ship'; ping.until = Date.now() + 9000; return; } }
   }
 
-  // Focused bus: 3D route tube + floating label, until the next selection
-  let routeMesh = null, labelSprite = null, focusId = null;
+  // Focused bus/ship: route tube (buses) + floating label, until the next selection
+  let routeMesh = null, labelSprite = null, focusId = null, focusKind = 'bus';
 
   function makeLabel(text) {
     const cv = document.createElement('canvas');
@@ -408,7 +439,7 @@ export function buildLiveLayer(scene, opts = {}) {
   function clearBusFocus() {
     if (routeMesh) { routeMesh.geometry.dispose(); routeMesh.material.dispose(); group.remove(routeMesh); routeMesh = null; }
     if (labelSprite) { labelSprite.material.map.dispose(); labelSprite.material.dispose(); group.remove(labelSprite); labelSprite = null; }
-    focusId = null;
+    focusId = null; focusKind = 'bus';
   }
 
   function focusBus(f) {
@@ -444,8 +475,18 @@ export function buildLiveLayer(scene, opts = {}) {
     }
     labelSprite = makeLabel(`Línea ${f.line}${f.dest ? ` → ${f.dest}` : ''}`);
     group.add(labelSprite);
-    focusId = String(f.id);
+    focusId = String(f.id); focusKind = 'bus';
     pingBus(f.id);
+  }
+
+  function focusShip(id) {
+    clearBusFocus();
+    const s = ships.get(String(id));
+    if (!s) return;
+    labelSprite = makeLabel(s.name || `MMSI ${id}`);
+    group.add(labelSprite);
+    focusId = String(id); focusKind = 'ship';
+    pingShip(id);
   }
 
   // ---------- frame update ----------
@@ -508,7 +549,9 @@ export function buildLiveLayer(scene, opts = {}) {
         const def = shipDefs[s.cls];
         if (!s.sized && def) {
           s.sc = s.len > 4 ? Math.min(2.5, Math.max(0.4, s.len / def.len)) : 1;
-          s.y = SEA_Y - 0.3 * (def.geo.boundingBox?.max.y || 8) * s.sc;
+          const hgt = (def.geo.boundingBox?.max.y || 8) * s.sc;
+          s.y = SEA_Y - 0.3 * hgt;
+          s.topY = SEA_Y + 0.78 * hgt; // above the funnel/mast for the label
           s.sized = true;
         }
         const age = Math.min(Math.max(0, now - s.tPos), SHIP_PREDICT_MS);
@@ -520,7 +563,8 @@ export function buildLiveLayer(scene, opts = {}) {
         s.yaw += dy * chase;
       }
       for (const m of Object.values(shipMeshes)) m.count = 0;
-      for (const s of ships.values()) {
+      for (const cls of shipInstanceIds.keys()) shipInstanceIds.set(cls, []);
+      for (const [id, s] of ships) {
         const m = shipMeshes[s.cls];
         if (!m || m.count >= MAX_SHIPS) continue;
         dummy.position.set(s.cx, s.sized ? s.y : SEA_Y - 2, s.cz);
@@ -528,23 +572,27 @@ export function buildLiveLayer(scene, opts = {}) {
         dummy.scale.setScalar(s.sized ? s.sc : 1);
         dummy.updateMatrix();
         m.setMatrixAt(m.count++, dummy.matrix);
+        if (!shipInstanceIds.has(s.cls)) shipInstanceIds.set(s.cls, []);
+        shipInstanceIds.get(s.cls).push(id);
       }
       for (const m of Object.values(shipMeshes)) m.instanceMatrix.needsUpdate = true;
     }
     if (ping.id != null) {
-      const b = buses.get(ping.id);
-      if (!b || Date.now() > ping.until) { ping.id = null; pingRing.visible = false; }
+      const isShip = ping.kind === 'ship';
+      const t = isShip ? ships.get(ping.id) : buses.get(ping.id);
+      if (!t || Date.now() > ping.until) { ping.id = null; pingRing.visible = false; }
       else {
         const s = 1 + 0.35 * Math.sin(Date.now() / 140);
+        const ringScale = isShip ? Math.min(40, Math.max(5, (t.len || 15) / 9)) : 1;
         pingRing.visible = true;
-        pingRing.position.set(b.cx, b.y + 2.5, b.cz);
-        pingRing.scale.setScalar(s);
+        pingRing.position.set(t.cx, (isShip ? SEA_Y + 0.8 : t.y + 2.5), t.cz);
+        pingRing.scale.setScalar(s * ringScale);
         pingRing.material.opacity = 0.85 - 0.35 * Math.sin(Date.now() / 140);
       }
     }
     if (focusId != null && labelSprite) {
-      const b = buses.get(focusId);
-      if (b) labelSprite.position.set(b.cx, b.y + 9, b.cz);
+      const t = focusKind === 'ship' ? ships.get(focusId) : buses.get(focusId);
+      if (t) labelSprite.position.set(t.cx, (focusKind === 'ship' ? (t.topY ?? SEA_Y + 10) + 4 : t.y + 9), t.cz);
     }
   }
 
@@ -570,5 +618,5 @@ export function buildLiveLayer(scene, opts = {}) {
     };
   }
 
-  return { group, update, status, setVisible, pingBus, focusBus, clearBusFocus, headMat, tailMat, buses, ships, setRoutes };
+  return { group, update, status, setVisible, pingBus, pingShip, focusBus, focusShip, clearBusFocus, headMat, tailMat, buses, ships, getShipMeshes, getShipAt, setRoutes };
 }

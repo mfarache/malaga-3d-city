@@ -636,6 +636,30 @@ async function init() {
     }
   }
 
+  // Flat view of a vessel record for the overlay map, detail card and 3D HUD
+  const toShipView = (id, s) => ({
+    id, name: s.name || null, cls: s.cls, x: s.cx, z: s.cz, yaw: s.yaw,
+    len: s.len || null, beam: s.beam, sog: s.sog, cog: s.cog, head: s.head,
+    status: s.status, type: s.typeCode, dest: s.dest, eta: s.eta,
+    flag: s.flag, imo: s.imo, callsign: s.callsign, draught: s.draught,
+    age: s.tPos ? Math.max(0, (Date.now() - s.tPos) / 1000) : null,
+    moving: Math.hypot(s.vx || 0, s.vz || 0) > 0.15
+  });
+
+  // OSM coastline/pier polylines (lon/lat → local) for the AIS vessel map
+  let _shipCoast = null;
+  function shipCoast() {
+    if (!_shipCoast) {
+      _shipCoast = (naturalData?.waterAndCoast || [])
+        .filter((w) => w.tags?.natural === 'coastline' || w.tags?.man_made === 'pier' || w.tags?.man_made === 'quay')
+        .map((w) => (w.geometry || []).map(([lon, lat]) => {
+          const [x, z] = projectToLocal(lon, lat);
+          return { x, z };
+        })).filter((l) => l.length > 1);
+    }
+    return _shipCoast;
+  }
+
   const ui = new MalagaUI(appContainer, {
     onResetView: () => {
       stopCinematic();
@@ -791,6 +815,23 @@ async function init() {
         return { x, z, name };
       });
       liveLayer.focusBus({ id: bus.id, line: bus.line, dir: bus.dir, dest: L?.['s' + bus.dir], stops });
+    },
+    getShipFrame: () => ({
+      img: orthoTexture?.image,
+      ortho: mmBounds,
+      coast: shipCoast(),
+      ships: [...liveLayer.ships.entries()].map(([id, s]) => toShipView(id, s))
+    }),
+    onSelectLiveShip: (ship) => {
+      stopCinematic();
+      closeGuide();
+      ui.toggleShipMap(false);
+      const len = ship.len || 20;
+      const dist = Math.max(150, len * 2.4);
+      const camPos = new THREE.Vector3(ship.x + dist * 0.55, Math.max(70, len * 0.8), ship.z + dist * 0.8);
+      flyTo.flyTo(camPos, new THREE.Vector3(ship.x, 5, ship.z), 2.0);
+      liveLayer.focusShip(ship.id);
+      ui.showShipHud(ship);
     }
   });
 
@@ -932,10 +973,12 @@ async function init() {
     selectedBuilding = null;
     clearHighlight();
     ui.hideBuildingInfo();
+    ui.hideShipHud();
   }
 
   function selectBuilding(item) {
     clearHighlight();
+    ui.hideShipHud();
     selectedBuilding = item;
     const b = item.b;
     const height = THREE.MathUtils.clamp(b.h ?? b.osmHeight ?? 12, 3, 120);
@@ -985,6 +1028,19 @@ async function init() {
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(_ndc, camera);
+    const shipTargets = liveLayer.getShipMeshes().filter((m) => m.visible && m.count > 0);
+    if (shipTargets.length) {
+      const shipHit = raycaster.intersectObjects(shipTargets, false)[0];
+      if (shipHit?.instanceId != null) {
+        const found = liveLayer.getShipAt(shipHit.object, shipHit.instanceId);
+        if (found?.ship) {
+          clearSelection();
+          liveLayer.pingShip(found.id);
+          ui.showShipHud(toShipView(found.id, found.ship));
+          return;
+        }
+      }
+    }
     const targets = [];
     for (const m of cityResult.wallsMeshes) if (m.visible) targets.push(m);
     for (const m of cityResult.lodMeshes) if (m.visible) targets.push(m);
@@ -1319,10 +1375,11 @@ async function init() {
       if (ls.busAge != null) {
         const age = t('live.age', { age: ls.busAge < 90 ? Math.max(1, Math.round(ls.busAge)) + ' s' : Math.round(ls.busAge / 60) + ' min' });
         const retry = ls.pollAge != null && ls.pollAge > 160 ? t('live.retry') : '';
-        const ships = ls.ships ? t('live.ships', { n: ls.ships }) : '';
-        ui.updateLive(t('live.status', { n: ls.buses, age, retry, ships }));
+        ui.updateLive(t('live.status', { n: ls.buses, age, retry, ships: '' }));
+        ui.updateShips(ls.ships ? t('live.ships', { n: ls.ships }) : '');
       } else {
         ui.updateLive('');
+        ui.updateShips(ls.ships ? t('live.ships', { n: ls.ships }) : '');
       }
       // Dynamic resolution for the post chain: drop a step when struggling,
       // recover when there is headroom (hysteresis avoids oscillation)

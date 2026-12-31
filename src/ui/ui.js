@@ -9,6 +9,10 @@
 
 import { t, lf, LANGS, getLang, setLang, onLangChange, applyI18n } from './i18n.js';
 
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 export class MalagaUI {
   constructor(container, callbacks) {
     this.container = container;
@@ -542,6 +546,106 @@ export class MalagaUI {
         cursor: crosshair;
       }
 
+      .live-ship-row { gap: 9px; }
+      .ship-dot {
+        width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0;
+        transform: rotate(45deg);
+      }
+      .ship-dot.yacht { background: #4dd6ff; }
+      .ship-dot.cruise-ship { background: #ffd15c; }
+      .ship-dot.cargo-ship { background: #ff9a5c; }
+      .ship-name { flex: 0 1 auto; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ship-sub { flex: 1; color: var(--text-muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+
+      .ship-detail {
+        border-top: 1px solid var(--glass-border);
+        padding: 10px 16px 12px;
+        font-size: 12px;
+        color: #e2e8f0;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 5px 20px;
+        max-height: 128px;
+        overflow-y: auto;
+      }
+      .ship-detail.hidden { display: none; }
+      .ship-detail .sd-head {
+        grid-column: 1 / -1;
+        display: flex; align-items: center; gap: 10px;
+        padding-bottom: 4px;
+      }
+      .ship-detail .sd-head strong { font-size: 14px; }
+      .ship-detail .sd-flag { color: var(--text-muted); }
+      .ship-detail .sd-k { color: var(--text-muted); margin-right: 6px; }
+      .ship-go {
+        margin-left: auto;
+        background: rgba(56, 232, 255, 0.14);
+        border: 1px solid rgba(56, 232, 255, 0.5);
+        color: #8fd8ea;
+        border-radius: 7px;
+        padding: 5px 13px;
+        font-size: 12.5px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ship-go:hover { background: rgba(56, 232, 255, 0.28); color: #fff; }
+
+      /* Futuristic vessel HUD — shown when a ship is clicked in the 3D scene */
+      .ship-hud {
+        position: fixed;
+        left: 50%;
+        bottom: 64px;
+        transform: translateX(-50%);
+        min-width: 480px;
+        max-width: 640px;
+        background: rgba(6, 18, 26, 0.92);
+        border: 1px solid rgba(56, 232, 255, 0.45);
+        box-shadow: 0 0 24px rgba(56, 232, 255, 0.16), inset 0 0 48px rgba(56, 232, 255, 0.04);
+        clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+        color: #dff4fb;
+        z-index: 60;
+        pointer-events: auto;
+      }
+      .ship-hud.hidden { display: none; }
+      .ship-hud-head {
+        display: flex; align-items: center; gap: 10px;
+        padding: 10px 14px 9px;
+        border-bottom: 1px solid rgba(56, 232, 255, 0.25);
+        background: linear-gradient(90deg, rgba(56, 232, 255, 0.12), transparent 70%);
+      }
+      .ship-hud-head .hud-dot {
+        width: 8px; height: 8px; flex-shrink: 0;
+        background: #38e8ff;
+        transform: rotate(45deg);
+        box-shadow: 0 0 8px #38e8ff;
+      }
+      .ship-hud-head strong { font-size: 14px; letter-spacing: 0.6px; }
+      .ship-hud-head .hud-flag { color: #8fd8ea; font-size: 11px; letter-spacing: 1.2px; }
+      .ship-hud-close {
+        margin-left: auto;
+        background: none; border: none;
+        color: #8fd8ea; cursor: pointer;
+        font-size: 14px; padding: 2px 6px;
+      }
+      .ship-hud-close:hover { color: #fff; }
+      .ship-hud-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 9px 18px;
+        padding: 12px 16px 14px;
+        font-size: 12px;
+      }
+      .ship-hud-grid .hud-k {
+        display: block;
+        color: #5f93a8;
+        font-size: 9.5px;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        margin-bottom: 1px;
+      }
+      .ship-hud-grid .hud-v { color: #eaf8ff; font-variant-numeric: tabular-nums; }
+      .ship-hud-grid .hud-span { grid-column: 1 / -1; }
+
       /* Sidebar Toggle Floating Button */
       .sidebar-toggle-btn {
         position: absolute;
@@ -900,6 +1004,7 @@ export class MalagaUI {
           </div>
 
           <div class="live-status" id="live-status"></div>
+          <div class="live-status" id="live-ships"></div>
 
           <div class="coord-readout" id="coord-readout">—</div>
 
@@ -988,6 +1093,24 @@ export class MalagaUI {
           </div>
         </div>
       </div>
+
+      <!-- Live AIS vessel map overlay (chart-style, auto-fit) -->
+      <div class="live-overlay hidden" id="ship-overlay">
+        <div class="live-map-card">
+          <div class="live-map-head">
+            <div><strong data-i18n="ships.title">Barcos AIS</strong> · <span id="ship-map-count"></span></div>
+            <button class="live-map-close" id="ship-map-close">✕ <span class="live-map-close-label" data-i18n="live.close">Cerrar</span></button>
+          </div>
+          <div class="live-map-body">
+            <div class="live-bus-list" id="ship-list"></div>
+            <div class="live-map-wrap"><canvas id="ship-map-canvas"></canvas></div>
+          </div>
+          <div class="ship-detail hidden" id="ship-detail"></div>
+        </div>
+      </div>
+
+      <!-- 3D vessel HUD card (click a ship in the scene) -->
+      <div class="ship-hud hidden" id="ship-hud"></div>
     `;
     uiRoot.className = 'ui-root';
     this.container.appendChild(uiRoot);
@@ -1143,6 +1266,68 @@ export class MalagaUI {
       const b = this.liveBusAt(e);
       const id = b ? b.id : null;
       if (id !== this._liveHover) { this._liveHover = id; this.drawLiveDots(); }
+    });
+
+    // Vessel overlay: click the vessels status to open; backdrop/✕/Esc closes
+    const liveShips = this.container.querySelector('#live-ships');
+    const shipOverlay = this.container.querySelector('#ship-overlay');
+    if (liveShips) liveShips.addEventListener('click', () => this.toggleShipMap(true));
+    shipOverlay.addEventListener('click', (e) => { if (e.target === shipOverlay) this.toggleShipMap(false); });
+    this.container.querySelector('#ship-map-close').addEventListener('click', () => this.toggleShipMap(false));
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !shipOverlay.classList.contains('hidden')) this.toggleShipMap(false);
+      else if (e.key === 'Escape') this.hideShipHud();
+    });
+    const shipCanvas = this.container.querySelector('#ship-map-canvas');
+    shipCanvas.addEventListener('click', (e) => { if (!this._shipDragged) this.shipMapPick(e); });
+    shipCanvas.addEventListener('dblclick', () => { this._shipView = null; this.renderShipMap(); });
+    shipCanvas.addEventListener('mousemove', (e) => {
+      const s = this.shipAt(e);
+      const id = s ? s.id : null;
+      if (id !== this._shipHover) { this._shipHover = id; this.renderShipMap(); }
+    });
+    // wheel zoom toward cursor + drag pan (auto-fit resumes on dblclick)
+    shipCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const b = this._shipBounds;
+      if (!b) return;
+      const rect = shipCanvas.getBoundingClientRect();
+      const k = e.deltaY > 0 ? 1.22 : 0.82;
+      const sx = b.xMax - b.xMin, sz = b.zMax - b.zMin;
+      const wx = b.xMin + (e.clientX - rect.left) / rect.width * sx;
+      const wz = b.zMin + (e.clientY - rect.top) / rect.height * sz;
+      const cx = (b.xMin + b.xMax) / 2, cz = (b.zMin + b.zMax) / 2;
+      const nx = cx + (wx - cx) * (1 - k), nz = cz + (wz - cz) * (1 - k);
+      const minSpan = 900, maxSpan = 80000;
+      const nsx = Math.min(maxSpan, Math.max(minSpan, sx * k));
+      const nsz = nsx * rect.height / Math.max(1, rect.width);
+      this._shipView = { xMin: nx - nsx / 2, xMax: nx + nsx / 2, zMin: nz - nsz / 2, zMax: nz + nsz / 2 };
+      this.renderShipMap();
+    }, { passive: false });
+    let shipDrag = null;
+    shipCanvas.addEventListener('pointerdown', (e) => {
+      if (!this._shipBounds) return;
+      shipDrag = { x: e.clientX, y: e.clientY, b: this._shipBounds, moved: false };
+      shipCanvas.setPointerCapture(e.pointerId);
+    });
+    shipCanvas.addEventListener('pointermove', (e) => {
+      if (!shipDrag) return;
+      const rect = shipCanvas.getBoundingClientRect();
+      const sx = shipDrag.b.xMax - shipDrag.b.xMin, sz = shipDrag.b.zMax - shipDrag.b.zMin;
+      const dx = e.clientX - shipDrag.x, dy = e.clientY - shipDrag.y;
+      if (Math.hypot(dx, dy) > 4) shipDrag.moved = true;
+      if (!shipDrag.moved) return;
+      const ox = dx / rect.width * sx, oz = dy / rect.height * sz;
+      this._shipView = {
+        xMin: shipDrag.b.xMin - ox, xMax: shipDrag.b.xMax - ox,
+        zMin: shipDrag.b.zMin - oz, zMax: shipDrag.b.zMax - oz
+      };
+      this.renderShipMap();
+    });
+    shipCanvas.addEventListener('pointerup', () => {
+      this._shipDragged = shipDrag?.moved || false;
+      shipDrag = null;
+      setTimeout(() => { this._shipDragged = false; }, 0);
     });
 
     // Service layer picker: selecting a chip lists that layer's locations
@@ -1710,5 +1895,280 @@ export class MalagaUI {
   liveMapPick(e) {
     const bus = this.liveBusAt(e);
     if (bus && this.callbacks.onSelectLiveBus) this.callbacks.onSelectLiveBus(bus);
+  }
+
+  updateShips(text) {
+    const el = this.container.querySelector('#live-ships');
+    if (el) el.textContent = text;
+  }
+
+  /* ---------- AIS vessel map overlay (chart-style, auto-fit bounds) ---------- */
+
+  toggleShipMap(open) {
+    const overlay = this.container.querySelector('#ship-overlay');
+    overlay.classList.toggle('hidden', !open);
+    if (open) {
+      this._shipSel = null;
+      this._shipHover = null;
+      this._shipSig = '';
+      this._shipView = null; // null = auto-fit; wheel/drag sets an explicit view
+      this.renderShipMap();
+      this._shipTimer = setInterval(() => this.renderShipMap(), 1500);
+    } else {
+      clearInterval(this._shipTimer);
+      this._shipTimer = null;
+    }
+  }
+
+  isShipMapOpen() {
+    return !this.container.querySelector('#ship-overlay').classList.contains('hidden');
+  }
+
+  shipFrame() {
+    return this.callbacks.getShipFrame ? this.callbacks.getShipFrame() : null;
+  }
+
+  shipTypeText(type) {
+    const ty = +type;
+    const k = ty >= 60 && ty <= 69 ? 'passenger'
+      : ty >= 70 && ty <= 79 ? 'cargo'
+      : ty >= 80 && ty <= 89 ? 'tanker'
+      : ty === 30 ? 'fishing'
+      : ty === 36 ? 'sailing'
+      : ty === 37 ? 'pleasure'
+      : ty === 31 || ty === 32 || ty === 52 ? 'tug'
+      : ty === 35 ? 'military'
+      : ty >= 40 && ty <= 49 ? 'hsc'
+      : 'other';
+    return t(`ship.t.${k}`);
+  }
+
+  shipStatusText(st) {
+    if (st == null) return '—';
+    const key = `ship.st.${st}`;
+    const v = t(key);
+    return v === key ? `#${st}` : v;
+  }
+
+  // Auto-fit map bounds to the live vessel set, preserving canvas aspect
+  // (true north-up chart proportions).
+  shipBounds(ships, w, h) {
+    let xMin = Infinity, xMax = -Infinity, zMin = Infinity, zMax = -Infinity;
+    for (const s of ships) {
+      if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
+      if (s.z < zMin) zMin = s.z; if (s.z > zMax) zMax = s.z;
+    }
+    if (!Number.isFinite(xMin)) { xMin = -2000; xMax = 2000; zMin = -500; zMax = 4500; }
+    let sx = Math.max(2600, (xMax - xMin) * 1.22);
+    let sz = Math.max(2600, (zMax - zMin) * 1.22);
+    const cx = (xMin + xMax) / 2, cz = (zMin + zMax) / 2;
+    const needZ = sx * h / Math.max(1, w);
+    if (sz < needZ) sz = needZ; else sx = sz * w / Math.max(1, h);
+    return { xMin: cx - sx / 2, xMax: cx + sx / 2, zMin: cz - sz / 2, zMax: cz + sz / 2 };
+  }
+
+  renderShipMap() {
+    if (!this.isShipMapOpen()) return;
+    const frame = this.shipFrame();
+    if (!frame) return;
+    const ships = frame.ships || [];
+    this.container.querySelector('#ship-map-count').textContent = t('ships.count', { n: ships.length });
+
+    // Vessel list — signature-gated like the bus list (sorted biggest first)
+    const sorted = [...ships].sort((a, b) =>
+      (b.len || 0) - (a.len || 0) || String(a.name || a.id).localeCompare(String(b.name || b.id)));
+    const sig = sorted.map((s) => s.id).join(',');
+    if (sig !== this._shipSig) {
+      this._shipSig = sig;
+      const list = this.container.querySelector('#ship-list');
+      list.innerHTML = sorted.map((s) => {
+        const sub = s.moving
+          ? `${(s.sog || 0).toFixed(1)} kn`
+          : (s.status != null ? this.shipStatusText(s.status) : this.shipTypeText(s.type));
+        return `<div class="live-bus-row live-ship-row" data-ship="${esc(s.id)}"><span class="ship-dot ${s.cls}"></span><span class="ship-name">${esc(s.name || t('ships.unnamed', { id: s.id }))}</span><span class="ship-sub">${esc(sub)}</span></div>`;
+      }).join('');
+      list.querySelectorAll('.live-ship-row').forEach((row) => {
+        row.addEventListener('click', () => {
+          const ship = this.shipFrame()?.ships.find((s) => s.id === row.dataset.ship);
+          if (ship) this.selectShip(ship);
+        });
+      });
+    }
+
+    // Canvas — dark chart + orthophoto where it exists + coastline
+    const canvas = this.container.querySelector('#ship-map-canvas');
+    const wrap = canvas.parentElement;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0a141c';
+    ctx.fillRect(0, 0, w, h);
+    const bounds = this._shipView || this.shipBounds(ships, w, h);
+    this._shipBounds = bounds;
+    const proj = (x, z) => this.liveProject(x, z, w, h, bounds);
+    if (frame.img && frame.img.width && frame.ortho) {
+      const o = frame.ortho;
+      const [ax, ay] = proj(o.xMin, o.zMin), [bx, by] = proj(o.xMax, o.zMax);
+      ctx.globalAlpha = 0.6;
+      try { ctx.drawImage(frame.img, ax, ay, bx - ax, by - ay); } catch { /* texture not drawable */ }
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = 'rgba(125, 211, 235, 0.55)';
+    ctx.lineWidth = 1.2;
+    for (const line of frame.coast || []) {
+      ctx.beginPath();
+      line.forEach((p, i) => {
+        const [px, py] = proj(p.x, p.z);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+
+    // Vessel markers — swallowtail arrows rotated to heading/course
+    this._shipDots = new Map();
+    for (const s of ships) {
+      const [px, py] = proj(s.x, s.z);
+      const off = px < -30 || px > w + 30 || py < -30 || py > h + 30;
+      this._shipDots.set(s.id, { px, py, ship: s, off });
+      if (off) continue;
+      const sel = s.id === this._shipSel, hov = s.id === this._shipHover;
+      const r = Math.min(13, Math.max(5.5, 5 + (s.len || 0) / 70));
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(-(s.yaw || 0)); // world yaw → map rotation (north = up)
+      ctx.fillStyle = s.cls === 'cruise-ship' ? '#ffd15c' : s.cls === 'cargo-ship' ? '#ff9a5c' : '#4dd6ff';
+      ctx.beginPath();
+      ctx.moveTo(r, 0);
+      ctx.lineTo(-r * 0.72, -r * 0.62);
+      ctx.lineTo(-r * 0.4, 0);
+      ctx.lineTo(-r * 0.72, r * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      if (s.moving) { // wake tick trailing behind
+        ctx.strokeStyle = 'rgba(255,255,255,.4)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.8, 0);
+        ctx.lineTo(-r * 0.8 - Math.min(26, 6 + (s.sog || 0) * 2), 0);
+        ctx.stroke();
+      }
+      if (sel || hov) {
+        ctx.strokeStyle = sel ? '#fff' : 'rgba(255,255,255,.75)';
+        ctx.lineWidth = sel ? 1.6 : 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (sel || hov) {
+        const nm = s.name || `MMSI ${s.id}`;
+        ctx.font = `bold ${w < 480 ? 9 : 11}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.strokeStyle = 'rgba(0,0,0,.85)';
+        ctx.lineWidth = 3;
+        ctx.strokeText(nm, px, py - r - 4);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(nm, px, py - r - 4);
+      }
+    }
+    this.container.querySelectorAll('.live-ship-row').forEach((r) =>
+      r.classList.toggle('hovered', r.dataset.ship === (this._shipHover || this._shipSel)));
+    // keep the detail strip in sync with live data (position age, speed…)
+    if (this._shipSel) {
+      const s = ships.find((x) => x.id === this._shipSel);
+      if (s) this.renderShipDetail(s);
+      else { this._shipSel = null; this.renderShipDetail(null); }
+    }
+  }
+
+  selectShip(s) {
+    this._shipSel = s.id;
+    this.renderShipMap();
+  }
+
+  renderShipDetail(s) {
+    const el = this.container.querySelector('#ship-detail');
+    if (!s) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    const rows = [];
+    const push = (k, v) => { if (v != null && v !== '') rows.push(`<div><span class="sd-k">${k}</span>${v}</div>`); };
+    if (s.type != null) push(t('ships.f.type'), esc(this.shipTypeText(s.type)));
+    push(t('ships.f.flag'), esc(s.flag));
+    push(t('ships.f.mmsi'), esc(s.id));
+    push(t('ships.f.imo'), s.imo != null ? esc(String(s.imo)) : null);
+    push(t('ships.f.callsign'), esc(s.callsign));
+    if (s.len || s.beam) push(t('ships.f.dims'), `${s.len ?? '?'} m × ${s.beam ?? '?'} m`);
+    push(t('ships.f.draught'), s.draught != null ? `${s.draught} m` : null);
+    push(t('ships.f.sog'), s.sog != null ? `${s.sog.toFixed(1)} kn` : null);
+    push(t('ships.f.cog'), s.cog != null ? `${Math.round(s.cog)}°` : null);
+    push(t('ships.f.hdg'), s.head != null ? `${Math.round(s.head)}°` : null);
+    if (s.status != null) push(t('ships.f.status'), esc(this.shipStatusText(s.status)));
+    if (s.dest) push(t('ships.f.dest'), esc(s.dest) + (s.eta ? ` · ETA ${esc(s.eta)}` : ''));
+    if (s.age != null) push(t('ships.f.pos'), t('live.age', { age: s.age < 90 ? Math.max(1, Math.round(s.age)) + ' s' : Math.round(s.age / 60) + ' min' }));
+    el.innerHTML =
+      `<div class="sd-head"><strong>${esc(s.name || t('ships.unnamed', { id: s.id }))}</strong>` +
+      `<span class="sd-flag">${s.flag ? esc(s.flag) : ''}</span>` +
+      `<button class="ship-go">${t('ships.go')} →</button></div>` + rows.join('');
+    el.classList.remove('hidden');
+    el.querySelector('.ship-go').addEventListener('click', () => {
+      if (this.callbacks.onSelectLiveShip) this.callbacks.onSelectLiveShip(s);
+    });
+  }
+
+  shipAt(e) {
+    if (!this._shipDots) return null;
+    const rect = e.target.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    let best = null, bestD = 16;
+    for (const d of this._shipDots.values()) {
+      if (d.off) continue;
+      const dist = Math.hypot(d.px - mx, d.py - my);
+      if (dist < bestD) { bestD = dist; best = d.ship; }
+    }
+    return best;
+  }
+
+  shipMapPick(e) {
+    const s = this.shipAt(e);
+    if (s) this.selectShip(s);
+  }
+
+  /* ---------- 3D vessel HUD card ---------- */
+
+  showShipHud(s) {
+    const el = this.container.querySelector('#ship-hud');
+    if (!el || !s) return;
+    const rows = [];
+    const push = (k, v, span = false) => {
+      if (v != null && v !== '') rows.push(`<div${span ? ' class="hud-span"' : ''}><span class="hud-k">${k}</span><span class="hud-v">${v}</span></div>`);
+    };
+    if (s.type != null) push(t('ships.f.type'), esc(this.shipTypeText(s.type)));
+    push(t('ships.f.mmsi'), esc(s.id));
+    push(t('ships.f.imo'), s.imo != null ? esc(String(s.imo)) : null);
+    push(t('ships.f.callsign'), esc(s.callsign));
+    if (s.len || s.beam) push(t('ships.f.dims'), `${s.len ?? '?'} m × ${s.beam ?? '?'} m`);
+    push(t('ships.f.draught'), s.draught != null ? `${s.draught} m` : null);
+    push(t('ships.f.sog'), s.sog != null ? `${s.sog.toFixed(1)} kn` : null);
+    push(t('ships.f.cog'), s.cog != null ? `${Math.round(s.cog)}°` : null);
+    push(t('ships.f.hdg'), s.head != null ? `${Math.round(s.head)}°` : null);
+    if (s.status != null) push(t('ships.f.status'), esc(this.shipStatusText(s.status)));
+    if (s.dest) push(t('ships.f.dest'), esc(s.dest) + (s.eta ? ` · ETA ${esc(s.eta)}` : ''), true);
+    push(t('ships.f.pos'), s.age != null
+      ? t('live.age', { age: s.age < 90 ? Math.max(1, Math.round(s.age)) + ' s' : Math.round(s.age / 60) + ' min' })
+      : null);
+    const clsLabel = s.cls === 'cruise-ship' ? this.shipTypeText(60)
+      : s.cls === 'cargo-ship' ? this.shipTypeText(70)
+      : null;
+    el.innerHTML =
+      `<div class="ship-hud-head"><span class="hud-dot"></span>` +
+      `<strong>${esc(s.name || t('ships.unnamed', { id: s.id }))}</strong>` +
+      `<span class="hud-flag">${esc([clsLabel, s.flag].filter(Boolean).join(' · '))}</span>` +
+      `<button class="ship-hud-close">✕</button></div>` +
+      `<div class="ship-hud-grid">${rows.join('')}</div>`;
+    el.classList.remove('hidden');
+    el.querySelector('.ship-hud-close').addEventListener('click', () => this.hideShipHud());
+  }
+
+  hideShipHud() {
+    const el = this.container.querySelector('#ship-hud');
+    if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
   }
 }
