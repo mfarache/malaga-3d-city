@@ -6208,13 +6208,20 @@ function createContactBlobs(spots, name = 'malaga_contact_blobs') {
  * glass bands, flybridge, radar mast + antennas and a stern swim platform.
  * Sized via opts so both bay yachts and Muelle Uno superyachts share the code.
  */
-function createMotorYachtGeometry({ length = 16, beam = 4.8, decks = 2 } = {}) {
+function createMotorYachtGeometry({ length = 16, beam = 4.8, decks = 2, style = 'flybridge', accent = 0x1c3252 } = {}) {
   const L = length, B = beam / 2, HS = length / 16;
-  const cHull = new THREE.Color().setRGB(0.96, 0.96, 0.94, THREE.SRGBColorSpace);
-  const cNavy = new THREE.Color().setRGB(0.09, 0.13, 0.20, THREE.SRGBColorSpace);
-  const cDeck = new THREE.Color().setRGB(0.88, 0.86, 0.80, THREE.SRGBColorSpace);
-  const cGlass = new THREE.Color().setRGB(0.07, 0.10, 0.13, THREE.SRGBColorSpace);
-  const cMetal = new THREE.Color().setRGB(0.62, 0.65, 0.68, THREE.SRGBColorSpace);
+  const cHull = new THREE.Color().setRGB(0.965, 0.965, 0.945, THREE.SRGBColorSpace);
+  const cNavy = new THREE.Color().setRGB(0.10, 0.14, 0.21, THREE.SRGBColorSpace);
+  const cAccent = new THREE.Color(accent);
+  const cTeak = new THREE.Color().setRGB(0.66, 0.52, 0.34, THREE.SRGBColorSpace);
+  const cGlass = new THREE.Color().setRGB(0.05, 0.08, 0.11, THREE.SRGBColorSpace);
+  const cMetal = new THREE.Color().setRGB(0.72, 0.74, 0.77, THREE.SRGBColorSpace);
+  const cRub = new THREE.Color().setRGB(0.10, 0.11, 0.12, THREE.SRGBColorSpace);
+  const cDome = new THREE.Color().setRGB(0.98, 0.98, 0.96, THREE.SRGBColorSpace);
+  const cCush = new THREE.Color().setRGB(0.78, 0.81, 0.85, THREE.SRGBColorSpace);
+  const cRed = new THREE.Color().setRGB(0.80, 0.12, 0.08, THREE.SRGBColorSpace);
+  const cGreen = new THREE.Color().setRGB(0.08, 0.60, 0.28, THREE.SRGBColorSpace);
+  const cFlag = new THREE.Color().setRGB(0.85, 0.72, 0.10, THREE.SRGBColorSpace);
 
   // hull stations stern -> bow: [xFrac, topW, botW, keelY, deckY]
   const stations = [
@@ -6227,21 +6234,31 @@ function createMotorYachtGeometry({ length = 16, beam = 4.8, decks = 2 } = {}) {
     [ 0.475, 0.30, 0.08,  0.30, 1.55],
     [ 0.500, 0.03, 0.00,  0.70, 1.40]
   ];
-  const RING = 7; // keel, chineS, topsideS, sheerS, sheerP, topsideP, chineP
+  // keel, chine, bootLo, bootHi, topside, sheer — mirrored on port
+  const RING = 11;
   const ringPt = (st, m) => {
     const x = st[0] * L, wt = st[1] * B, wb = st[2] * B, k = st[3] * HS, d = st[4] * HS;
+    const wl = wt * 0.985;
+    const bLo = Math.max(0.14 * HS, k + 0.05 * HS), bHi = bLo + 0.20 * HS;
     switch (m) {
       case 0: return [x, k, 0];
       case 1: return [x, k + 0.35 * HS, wb];
-      case 2: return [x, d - 0.42 * HS, wt];
-      case 3: return [x, d, wt];
-      case 4: return [x, d, -wt];
-      case 5: return [x, d - 0.42 * HS, -wt];
+      case 2: return [x, bLo, wl * 0.97];
+      case 3: return [x, bHi, wl];
+      case 4: return [x, d - 0.42 * HS, wt];
+      case 5: return [x, d, wt];
+      case 6: return [x, d, -wt];
+      case 7: return [x, d - 0.42 * HS, -wt];
+      case 8: return [x, bHi, -wl];
+      case 9: return [x, bLo, -wl * 0.97];
       default: return [x, k + 0.35 * HS, -wb];
     }
   };
-  const vertColor = (m, y) =>
-    (m === 3 || m === 4) ? cDeck : (m === 2 || m === 5) ? cHull : (y < 0.15 ? cNavy : cHull);
+  const vertColor = (m) =>
+    (m <= 1 || m === 10) ? cNavy
+    : (m === 5 || m === 6) ? cRub
+    : (m === 4 || m === 7) ? cHull
+    : cAccent;
 
   const verts = [], cols = [];
   const push = (p, m) => {
@@ -6266,7 +6283,7 @@ function createMotorYachtGeometry({ length = 16, beam = 4.8, decks = 2 } = {}) {
     const m2 = (m + 1) % RING;
     const p1 = ringPt(st0, m2), p0 = ringPt(st0, m);
     const pC = [cx, cy, 0];
-    push(pC, 0); push(p1, m2); push(p0, m);
+    push(pC, 4); push(p1, m2); push(p0, m);
   }
 
   const geos = [];
@@ -6292,38 +6309,127 @@ function createMotorYachtGeometry({ length = 16, beam = 4.8, decks = 2 } = {}) {
   };
 
   const deckY = 1.52 * HS;
-  // swim platform + transom door
-  box(0.07 * L, 0.14 * HS, B * 1.5, -0.525 * L, 0.45 * HS, 0, cDeck);
-  // main deckhouse + wraparound window band + sloped windshield
-  box(0.46 * L, 1.05 * HS, 2 * B * 0.78, -0.10 * L, deckY + 0.52 * HS, 0, cHull);
-  box(0.47 * L, 0.30 * HS, 2 * B * 0.79, -0.10 * L, deckY + 0.80 * HS, 0, cGlass);
+  const dome = (r, x, y, z) => {
+    const g = new THREE.SphereGeometry(r, 10, 8);
+    g.translate(x, y, z);
+    g.deleteAttribute('uv');
+    paintGeometry(g, cDome);
+    geos.push(toNonIndexedSafe(g));
+  };
+  const railSeg = (p0, p1, color = cMetal) => {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 0.01) return;
+    const g = new THREE.BoxGeometry(len, 0.04 * HS, 0.04 * HS);
+    g.rotateZ(Math.asin(dy / len));
+    g.rotateY(Math.atan2(-dz, dx));
+    g.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2);
+    g.deleteAttribute('uv');
+    paintGeometry(g, color);
+    geos.push(toNonIndexedSafe(g));
+  };
+
+  // swim platform (teak) + jet tender sitting on it
+  box(0.07 * L, 0.14 * HS, B * 1.5, -0.525 * L, 0.45 * HS, 0, cTeak);
+  box(0.045 * L, 0.10 * HS, B * 0.95, -0.525 * L, 0.60 * HS, 0, cDome);
+  // aft cockpit: teak sole + corner sofas
+  box(0.15 * L, 0.05 * HS, B * 1.55, -0.42 * L, 1.33 * HS, 0, cTeak);
+  box(0.12 * L, 0.26 * HS, 0.38 * HS, -0.42 * L, 1.48 * HS, B * 0.62, cCush);
+  box(0.12 * L, 0.26 * HS, 0.38 * HS, -0.42 * L, 1.48 * HS, -B * 0.62, cCush);
+  // main deckhouse + wraparound window band + mullions
+  const houseL = (style === 'coupe' ? 0.52 : 0.46) * L;
+  const houseX = (style === 'coupe' ? -0.07 : -0.10) * L;
+  box(houseL, 1.05 * HS, 2 * B * 0.78, houseX, deckY + 0.52 * HS, 0, cHull);
+  box(houseL + 0.01 * L, 0.30 * HS, 2 * B * 0.79, houseX, deckY + 0.80 * HS, 0, cGlass);
+  for (let i = 1; i <= 4; i++)
+    box(0.016 * L, 0.31 * HS, 2 * B * 0.795, houseX - houseL / 2 + (houseL / 5) * i, deckY + 0.80 * HS, 0, cHull);
   const ws = new THREE.BoxGeometry(0.10 * L, 0.62 * HS, 2 * B * 0.72);
   ws.rotateZ(-0.5);
-  ws.translate(0.135 * L, deckY + 0.55 * HS, 0);
+  ws.translate(houseX + 0.235 * L, deckY + 0.55 * HS, 0);
   ws.deleteAttribute('uv');
   paintGeometry(ws, cGlass);
   geos.push(toNonIndexedSafe(ws));
-  if (decks >= 2) {
-    // flybridge + windscreen + helm console
+  // flush hull-side windows along the widest topsides
+  const winXs = decks >= 3 ? [-0.28, -0.18, -0.08, 0.02, 0.12] : [-0.15, -0.05, 0.05];
+  for (const xf of winXs) for (const sd of [1, -1])
+    box(0.055 * L, 0.12 * HS, 0.05 * HS, xf * L, 0.95 * HS, sd * B * 0.985, cGlass);
+
+  if (style === 'flybridge' || style === 'sedan' || style === 'mega') {
+    // flybridge + windscreen
     const fy = deckY + 1.05 * HS;
     box(0.28 * L, 0.85 * HS, 2 * B * 0.60, -0.11 * L, fy + 0.42 * HS, 0, cHull);
     box(0.29 * L, 0.24 * HS, 2 * B * 0.61, -0.11 * L, fy + 0.66 * HS, 0, cGlass);
     box(0.30 * L, 0.10 * HS, 2 * B * 0.62, -0.11 * L, fy + 0.87 * HS, 0, cHull);
+    if (style === 'sedan') {
+      // classic mast + radar bar + antenna whips
+      cyl(0.05 * HS, 0.08 * HS, 1.3 * HS, -0.13 * L, fy + 1.4 * HS, 0, cMetal);
+      box(0.16 * L, 0.10 * HS, 1.0 * HS, -0.13 * L, fy + 2.0 * HS, 0, cMetal);
+      cyl(0.015 * HS, 0.02 * HS, 1.5 * HS, -0.16 * L, fy + 1.6 * HS, 0.35 * HS, cMetal);
+      cyl(0.015 * HS, 0.02 * HS, 1.5 * HS, -0.16 * L, fy + 1.6 * HS, -0.35 * HS, cMetal);
+    } else {
+      // hardtop bimini on pillars + aft radar arch with domes
+      box(0.32 * L, 0.09 * HS, 2 * B * 0.68, -0.11 * L, fy + 1.02 * HS, 0, cDome);
+      for (const px of [-0.24, 0.02]) for (const pz of [-1, 1])
+        box(0.025 * L, 0.55 * HS, 0.10 * HS, px * L, fy + 0.72 * HS, pz * B * 0.58, cHull);
+      for (const pz of [-1, 1])
+        railSeg([-0.25 * L, fy + 0.05 * HS, pz * B * 0.62], [-0.31 * L, fy + 1.05 * HS, pz * B * 0.66], cHull);
+      box(0.04 * L, 0.10 * HS, 2 * B * 0.66, -0.31 * L, fy + 1.05 * HS, 0, cHull);
+      dome(0.42 * HS, -0.33 * L, fy + 1.32 * HS, 0);
+      dome(0.26 * HS, -0.31 * L, fy + 1.15 * HS, B * 0.40);
+      dome(0.26 * HS, -0.31 * L, fy + 1.15 * HS, -B * 0.40);
+      box(0.04 * HS, 0.06 * HS, 0.04 * HS, -0.31 * L, fy + 1.14 * HS, B * 0.67, cGreen);
+      box(0.04 * HS, 0.06 * HS, 0.04 * HS, -0.31 * L, fy + 1.14 * HS, -B * 0.67, cRed);
+    }
+  }
+  if (style === 'coupe') {
+    // low sport roof + raked arch — the Med coupe look
+    const ry = deckY + 1.08 * HS;
+    box(0.34 * L, 0.10 * HS, 2 * B * 0.70, -0.10 * L, ry, 0, cHull);
+    for (const pz of [-1, 1])
+      railSeg([-0.26 * L, deckY + 0.15 * HS, pz * B * 0.60], [-0.34 * L, deckY + 1.02 * HS, pz * B * 0.64], cHull);
+    box(0.035 * L, 0.09 * HS, 2 * B * 0.64, -0.34 * L, deckY + 1.02 * HS, 0, cRub);
+    dome(0.38 * HS, -0.14 * L, ry + 0.30 * HS, 0);
+    dome(0.24 * HS, -0.34 * L, deckY + 1.12 * HS, B * 0.35);
+    dome(0.24 * HS, -0.34 * L, deckY + 1.12 * HS, -B * 0.35);
   }
   if (decks >= 3) {
     const ty = deckY + 1.90 * HS;
     box(0.17 * L, 0.72 * HS, 2 * B * 0.44, -0.12 * L, ty + 0.36 * HS, 0, cHull);
     box(0.18 * L, 0.20 * HS, 2 * B * 0.45, -0.12 * L, ty + 0.52 * HS, 0, cGlass);
-    box(0.19 * L, 0.09 * HS, 2 * B * 0.46, -0.12 * L, ty + 0.74 * HS, 0, cHull);
+    box(0.19 * L, 0.09 * HS, 2 * B * 0.46, -0.12 * L, ty + 0.74 * HS, 0, cDome);
+    // aft sundeck + helipad with painted rim
+    box(0.16 * L, 0.10 * HS, 2 * B * 0.55, -0.30 * L, ty + 0.70 * HS, 0, cHull);
+    const pad = new THREE.CylinderGeometry(0.10 * L, 0.10 * L, 0.05 * HS, 14);
+    pad.translate(-0.30 * L, ty + 0.80 * HS, 0);
+    pad.deleteAttribute('uv');
+    paintGeometry(pad, cRub);
+    geos.push(toNonIndexedSafe(pad));
+    const rim = new THREE.TorusGeometry(0.082 * L, 0.010 * L, 6, 24);
+    rim.rotateX(Math.PI / 2);
+    rim.translate(-0.30 * L, ty + 0.84 * HS, 0);
+    rim.deleteAttribute('uv');
+    paintGeometry(rim, cDome);
+    geos.push(toNonIndexedSafe(rim));
   }
-  // radar mast + antenna whips + radar bar
-  const mastTop = deckY + (decks >= 3 ? 2.6 : decks === 2 ? 1.9 : 1.4) * HS;
-  cyl(0.05 * HS, 0.08 * HS, 1.3 * HS, -0.13 * L, mastTop - 0.65 * HS + 0.65 * HS, 0, cMetal);
-  box(0.16 * L, 0.10 * HS, 1.0 * HS, -0.13 * L, mastTop + 0.05 * HS, 0, cMetal); // radar bar
-  cyl(0.015 * HS, 0.02 * HS, 1.5 * HS, -0.16 * L, mastTop + 0.7 * HS, 0.35 * HS, cMetal);
-  cyl(0.015 * HS, 0.02 * HS, 1.5 * HS, -0.16 * L, mastTop + 0.7 * HS, -0.35 * HS, cMetal);
-  // bow anchor roller
+  // perimeter railing along the sheer + bow pulpit
+  const railH = 0.30 * HS;
+  for (let s = 0; s + 1 < stations.length - 1; s++) {
+    const a = stations[s], b = stations[s + 1];
+    if (a[1] < 0.30 || b[1] < 0.30) continue;
+    for (const sd of [1, -1]) {
+      railSeg([a[0] * L, a[4] * HS + railH, a[1] * B * sd], [b[0] * L, b[4] * HS + railH, b[1] * B * sd]);
+      box(0.035 * HS, railH, 0.035 * HS, a[0] * L, a[4] * HS + railH / 2, a[1] * B * sd, cMetal);
+    }
+  }
+  const bowSt = stations[stations.length - 2];
+  for (const sd of [1, -1])
+    railSeg([bowSt[0] * L, bowSt[4] * HS + railH, bowSt[1] * B * sd], [0.50 * L, 2.05 * HS, 0]);
+  // foredeck sunpad + windlass + stern ensign
+  box(0.13 * L, 0.09 * HS, B * 1.3, 0.28 * L, 1.70 * HS, 0, cCush);
+  box(0.05 * L, 0.12 * HS, 0.12 * HS, 0.44 * L, 1.72 * HS, 0, cMetal);
   box(0.05 * L, 0.10 * HS, 0.10 * HS, 0.50 * L, 1.45 * HS, 0, cMetal);
+  cyl(0.012 * HS, 0.012 * HS, 0.8 * HS, -0.54 * L, deckY + 0.40 * HS, 0, cMetal);
+  box(0.10 * HS, 0.065 * HS, 0.01 * HS, -0.54 * L + 0.05 * HS, deckY + 0.74 * HS, 0, cFlag);
 
   return mergeGeometries(geos, false);
 }
@@ -6891,10 +6997,26 @@ export function buildWaterfrontPromenade(scene) {
     group.add(bollards);
   }
 
-  // Moored yachts bow/stern-to along the Muelle Uno quay edge
-  const yachtGeo = createMotorYachtGeometry({ length: 20, beam: 5.4, decks: 2 });
-  const superyachtGeo = createMotorYachtGeometry({ length: 34, beam: 7.4, decks: 3 });
-  const yachtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.18 });
+  // Moored yachts bow/stern-to along the Muelle Uno quay edge — three model
+  // variants (flybridge / coupe / sedan, each with its own boot-stripe accent)
+  // plus per-instance gelcoat tints so no two berths look alike.
+  const yachtModels = [
+    createMotorYachtGeometry({ length: 20, beam: 5.4, decks: 2, style: 'flybridge', accent: 0x1c3252 }),
+    createMotorYachtGeometry({ length: 18, beam: 5.0, decks: 1, style: 'coupe', accent: 0x5f2230 }),
+    createMotorYachtGeometry({ length: 16, beam: 4.6, decks: 2, style: 'sedan', accent: 0x1d4a42 })
+  ];
+  const superyachtGeo = createMotorYachtGeometry({ length: 34, beam: 7.4, decks: 3, style: 'mega', accent: 0x1c3252 });
+  const yachtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.40, envMapIntensity: 1.3 });
+  const yachtShades = [
+    [1, 1, 1], [1, 1, 1],                     // crisp gelcoat white
+    [0.95, 0.93, 0.87], [0.98, 0.93, 0.82],   // warm white / champagne
+    [0.80, 0.83, 0.88], [0.66, 0.70, 0.76],   // silver / grey
+    [0.78, 0.68, 0.52],                       // sand / bronze metallic
+    [0.40, 0.44, 0.54], [0.30, 0.38, 0.55],   // graphite / deep ocean blue
+    [0.44, 0.26, 0.30]                        // dark burgundy sport hull
+  ];
+  const superShades = [[1, 1, 1], [1, 1, 1], [0.96, 0.93, 0.85], [0.85, 0.88, 0.91], [0.70, 0.74, 0.80]];
+  const shadeCol = new THREE.Color();
   const yachtSpots = [];
   const superSpots = [];
   let berth = 0;
@@ -6911,20 +7033,26 @@ export function buildWaterfrontPromenade(scene) {
     // every third berth gets a superyacht — Muelle Uno's megayacht line-up
     if (++berth % 3 === 0) superSpots.push(spot); else yachtSpots.push(spot);
   }
-  if (yachtSpots.length > 0) {
-    const yachts = new THREE.InstancedMesh(yachtGeo, yachtMat, yachtSpots.length);
-    yachtSpots.forEach(([px, pz, yaw], i) => {
+  const modelGroups = yachtModels.map(() => []);
+  yachtSpots.forEach(s => modelGroups[(rand() * yachtModels.length) | 0].push(s));
+  modelGroups.forEach((spots, gi) => {
+    if (!spots.length) return;
+    const mesh = new THREE.InstancedMesh(yachtModels[gi], yachtMat, spots.length);
+    spots.forEach(([px, pz, yaw], i) => {
       dummy.position.set(px, 0.15, pz);
       dummy.rotation.set(0, yaw, 0);
       const sc = 0.85 + rand() * 0.4;
       dummy.scale.set(sc, sc, sc);
       dummy.updateMatrix();
-      yachts.setMatrixAt(i, dummy.matrix);
+      mesh.setMatrixAt(i, dummy.matrix);
+      const sh = yachtShades[(rand() * yachtShades.length) | 0];
+      mesh.setColorAt(i, shadeCol.setRGB(sh[0], sh[1], sh[2], THREE.SRGBColorSpace));
     });
-    yachts.castShadow = true;
-    yachts.name = 'malaga_moored_yachts';
-    group.add(yachts);
-  }
+    mesh.instanceColor.needsUpdate = true;
+    mesh.castShadow = true;
+    mesh.name = 'malaga_moored_yachts';
+    group.add(mesh);
+  });
   if (superSpots.length > 0) {
     const supers = new THREE.InstancedMesh(superyachtGeo, yachtMat, superSpots.length);
     superSpots.forEach(([px, pz, yaw], i) => {
@@ -6934,7 +7062,10 @@ export function buildWaterfrontPromenade(scene) {
       dummy.scale.set(sc, sc, sc);
       dummy.updateMatrix();
       supers.setMatrixAt(i, dummy.matrix);
+      const sh = superShades[(rand() * superShades.length) | 0];
+      supers.setColorAt(i, shadeCol.setRGB(sh[0], sh[1], sh[2], THREE.SRGBColorSpace));
     });
+    supers.instanceColor.needsUpdate = true;
     supers.castShadow = true;
     supers.name = 'malaga_superyachts';
     group.add(supers);
