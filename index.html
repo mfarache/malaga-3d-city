@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Málaga 3D • Gemelo Digital Interactivo | Costa del Sol</title>
+  <title>Málaga 3D • La ciudad en 3D | Costa del Sol</title>
   <meta name="description" content="Explora Málaga en 3D interactivo: La Alcazaba, Castillo de Gibralfaro, Catedral, Playa de la Malagueta y Puerto de Málaga." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏖️</text></svg>" />
   <style>
@@ -165,17 +165,6 @@
       font-weight: 700;
       letter-spacing: 0.5px;
     }
-    .landing-chip {
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 1.2px;
-      color: #facc15;
-      background: rgba(212, 175, 55, 0.18);
-      border: 1px solid rgba(212, 175, 55, 0.35);
-      padding: 3px 8px;
-      border-radius: 6px;
-      text-transform: uppercase;
-    }
     .landing-title {
       font-size: clamp(34px, 6.5vw, 62px);
       font-weight: 800;
@@ -300,10 +289,31 @@
       letter-spacing: 0.3px;
       padding: 0 16px;
     }
+    .landing-lang {
+      position: absolute;
+      top: 22px;
+      right: 26px;
+      z-index: 2;
+      background: rgba(10, 20, 28, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .landing-lang:hover { background: rgba(10, 20, 28, 0.75); }
+    .landing-lang option { background: #0f202b; color: #fff; }
     @media (max-width: 640px) {
       .landing-ctas { flex-direction: column; width: 100%; max-width: 300px; }
       .landing-cta { width: 100%; }
       .landing-features { gap: 6px; }
+      .landing-lang { top: 14px; right: 14px; }
     }
   </style>
 </head>
@@ -314,45 +324,45 @@
       <div class="loader-card">
         <div class="loader-badge">M</div>
         <h2 class="loader-title">Málaga 3D</h2>
-        <p class="loader-subtitle">Generando Gemelo Digital de la Costa del Sol...</p>
+        <p class="loader-subtitle" data-i18n="loader.subtitle">Preparando Málaga en 3D...</p>
         <div class="progress-container">
           <div class="progress-bar" id="progress-bar"></div>
         </div>
-        <div class="loader-status" id="loader-status">Iniciando...</div>
+        <div class="loader-status" id="loader-status" data-i18n="loader.status">Iniciando...</div>
       </div>
     </div>
 
     <!-- Landing page -->
     <div id="landing">
+      <select class="landing-lang" id="landing-lang" title="Idioma" aria-label="Idioma" data-i18n-title="nav.lang" data-i18n-aria="nav.lang"></select>
       <div class="landing-inner">
         <div class="landing-brand">
           <div class="landing-badge">M</div>
           <div class="landing-brand-text">
             <span class="landing-name">Málaga 3D</span>
-            <span class="landing-chip">Digital Twin</span>
           </div>
         </div>
-        <h1 class="landing-title">Málaga, viva en <span class="accent">3D</span></h1>
-        <p class="landing-sub">
-          Un gemelo digital interactivo de la ciudad construido con datos reales:
+        <h1 class="landing-title" data-i18n-html="landing.title">Málaga, viva en <span class="accent">3D</span></h1>
+        <p class="landing-sub" data-i18n="landing.sub">
+          Una experiencia 3D interactiva de la ciudad construida con datos reales:
           edificios y alturas LiDAR, palmeras, playas, y los autobuses de la EMT
           moviéndose en directo.
         </p>
         <ul class="landing-features">
-          <li>12.130 edificios reales</li>
-          <li>Autobuses EMT en directo</li>
-          <li>Tours guiados y modos de vuelo</li>
+          <li data-i18n="landing.feat.buildings">12.130 edificios reales</li>
+          <li data-i18n="landing.feat.live">Autobuses EMT en directo</li>
+          <li data-i18n="landing.feat.tours">Tours guiados y modos de vuelo</li>
         </ul>
         <div class="landing-ctas">
-          <button class="landing-cta primary" id="landing-enter">Explorar en 3D</button>
-          <button class="landing-cta ghost" id="landing-tour">▶ Recorrido guiado</button>
+          <button class="landing-cta primary" id="landing-enter" data-i18n="landing.cta.explore">Explorar en 3D</button>
+          <button class="landing-cta ghost" id="landing-tour" data-i18n="landing.cta.tour">▶ Recorrido guiado</button>
         </div>
         <div class="landing-load">
           <div class="landing-load-bar"><div id="landing-progress-bar" class="indeterminate"></div></div>
-          <span class="landing-status" id="landing-status">Conectando con el gemelo digital…</span>
+          <span class="landing-status" id="landing-status" data-i18n="landing.loading">Preparando la experiencia 3D…</span>
         </div>
       </div>
-      <div class="landing-footer">
+      <div class="landing-footer" data-i18n="landing.footer">
         Datos abiertos · OpenStreetMap · IGN PNOA · LiDAR Nacional · EMT Málaga
       </div>
     </div>
@@ -377,6 +387,27 @@
         dismissLanding();
       });
     })();
+  </script>
+  <script type="module">
+    // Apply the saved/browser language to the landing & loader immediately —
+    // this tiny module resolves long before the heavy app bundle does.
+    import { initI18n, applyI18n, LANGS, getLang, setLang, onLangChange } from '/src/ui/i18n.js';
+    initI18n();
+    // Landing language picker — options come from the catalog's LANGS list,
+    // so a new language appears here and in the app automatically.
+    const langSel = document.getElementById('landing-lang');
+    if (langSel) {
+      for (const l of LANGS) {
+        const o = document.createElement('option');
+        o.value = l.code;
+        o.textContent = l.label;
+        langSel.appendChild(o);
+      }
+      langSel.value = getLang();
+      langSel.addEventListener('change', () => setLang(langSel.value));
+    }
+    // Re-stamp the DOM (landing + loader) and keep this picker in sync
+    onLangChange(() => { applyI18n(); if (langSel) langSel.value = getLang(); });
   </script>
   <script type="module" src="/src/main.js"></script>
 </body>

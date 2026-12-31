@@ -13,6 +13,7 @@ import { createGull } from './core/gull.js';
 import { createDog } from './core/dog.js';
 import { buildLiveLayer } from './core/live_layer.js';
 import { MalagaUI } from './ui/ui.js';
+import { t } from './ui/i18n.js';
 import { projectToLocal, localToLonLat, getTerrainElevation, calculateRingArea, setTerrainGrid } from './geo/projection.js';
 
 // --- DOM Elements ---
@@ -94,19 +95,19 @@ function buildBuildingIndex(buildingsData) {
 }
 
 const USO_LABELS = {
-  '0': 'Otro / sin uso',
-  '1': 'Residencial',
-  '2': 'Industrial',
-  '3': 'Comercial / Terciario',
-  '4': 'Dotacional / Equipamiento',
-  '5': 'Servicios'
+  '0': 'uso.0',
+  '1': 'uso.1',
+  '2': 'uso.2',
+  '3': 'uso.3',
+  '4': 'uso.4',
+  '5': 'uso.5'
 };
 
 /**
  * Main initialization routine
  */
 async function init() {
-  setProgress(10, 'Inicializando motor WebGL y escena...');
+  setProgress(10, t('load.init'));
 
   // 1. Core Three.js scene, camera, renderer, lights (Sky + IBL + sun)
   const { renderer, scene, camera, controls, sunDirection, sunLight, setSun, sky } = createCoreScene(appContainer);
@@ -119,7 +120,7 @@ async function init() {
   controls.update();
 
   // 2. Load Geospatial Datasets + real elevation + orthophoto metadata
-  setProgress(25, 'Descargando datos geoespaciales de Málaga...');
+  setProgress(25, t('load.data'));
 
   const [buildingsData, roadsData, naturalData, poisData, terrainData, orthoMeta, terrainGrid, servicesData, emtLines] = await Promise.all([
     fetchJSON('data/malaga_buildings_compact.json'),
@@ -138,7 +139,7 @@ async function init() {
   const landmarks = poisData.landmarks || [];
 
   // 3. Build Terrain (real elevation + PNOA orthophoto) & Sea
-  setProgress(40, 'Generando relieve topográfico (Gibralfaro, Victoria, Costa)...');
+  setProgress(40, t('load.terrain'));
   let orthoTexture = null;
   if (orthoMeta) {
     try {
@@ -154,7 +155,7 @@ async function init() {
   const seaMesh = buildSea(scene, sunDirection);
 
   // 4. Build City Buildings (12,130 footprints, LiDAR heights, chunked tiles)
-  setProgress(55, 'Compilando 12,130 edificios y tejados de teja árabe...');
+  setProgress(55, t('load.buildings'));
   const cityResult = buildCityBuildings(buildingsData, landmarks);
   cityResult.wallsMeshes.forEach(m => scene.add(m));
   cityResult.roofsMeshes.forEach(m => scene.add(m));
@@ -205,32 +206,32 @@ async function init() {
   }
 
   // 5. Build Road Network (13,298 calles, avenidas y paseos)
-  setProgress(70, 'Trazando red viaria, carriles y aceras...');
+  setProgress(70, t('load.roads'));
   const riverGuide = getGuadalmedinaLine(naturalData);
   const roadResult = buildRoadNetwork(scene, roadsData, riverGuide);
 
   // 6. Build Vegetation (Palmeras de la Malagueta, parques y arbolado)
-  setProgress(80, 'Plantando palmeras y vegetación mediterránea...');
+  setProgress(80, t('load.trees'));
   const vegResult = buildVegetation(scene, naturalData, landmarks);
 
   // 6a. Park ground cover (grass patches, paths, benches, lamps, fountains, trees)
   const parkGround = buildParkGround(scene, naturalData, vegResult.windTime, roadsData);
 
   // 6b. Street life (sidewalks, OSM trees & lamps, parked cars)
-  setProgress(84, 'Añadiendo aceras, farolas, árboles y tráfico aparcado...');
+  setProgress(84, t('load.street'));
   const streetLife = buildStreetLife(scene, roadsData, poisData, vegResult.windTime, riverGuide);
 
   // 6c. Living traffic along the road network
   const traffic = buildTraffic(scene, roadsData, riverGuide);
 
   // 7. Build Water Features (Puerto, Guadalmedina, dársenas y espigones)
-  setProgress(88, 'Modelando el puerto de Málaga y zonas portuarias...');
+  setProgress(88, t('load.port'));
   buildWaterFeatures(scene, naturalData, roadsData);
   const beachSand = buildBeachSand(scene, naturalData);
   buildQuaySurfaces(scene, naturalData);
 
   // 8. Build Iconic Landmarks (Alcazaba, Gibralfaro, Catedral, La Farola)
-  setProgress(94, 'Erigiendo monumentos: Alcazaba, Gibralfaro, Catedral y La Farola...');
+  setProgress(94, t('load.landmarks'));
   const landmarksGroup = buildLandmarks(scene, landmarks);
   buildExtraLandmarks(landmarks, landmarksGroup);
 
@@ -249,7 +250,7 @@ async function init() {
   const liveLayer = buildLiveLayer(scene);
 
   // 9. Initialize Interactive UI
-  setProgress(98, 'Activando interfaz de usuario y controles de vuelo...');
+  setProgress(98, t('load.ui'));
 
   let photoMode = false;
   let showReel = null; // { shots, index, t }
@@ -961,12 +962,12 @@ async function init() {
 
     const [lon, lat] = localToLonLat(gx, gz);
     ui.showBuildingInfo({
-      title: b.osmName || `Edificio #${b.id}`,
-      subtitle: `Huella Catastro/OSM · ${item.pts.length - 1} puntos`,
+      title: b.osmName || t('info.building', { id: b.id }),
+      subtitle: t('info.footprint', { n: item.pts.length - 1 }),
       height,
       area,
       vertices: item.pts.length - 1,
-      usoLabel: USO_LABELS[b.uso] || 'Desconocido',
+      usoLabel: t(USO_LABELS[b.uso] || 'uso.unknown'),
       roof: b.rc || null,
       lat,
       lon
@@ -1158,7 +1159,7 @@ async function init() {
   window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, getTerrainElevation, projectToLocal, startGuidedTour };
 
   // Hide loading overlay
-  setProgress(100, '¡Málaga 3D listo!');
+  setProgress(100, t('load.done'));
   setTimeout(() => {
     loadingOverlay.classList.add('hidden');
     // Queued from the landing's "Recorrido guiado" CTA during loading
@@ -1308,12 +1309,12 @@ async function init() {
     fpsTime += delta;
     if (fpsTime >= 1.0) {
       const fps = frameCount / fpsTime;
-      ui.updateStats(`WebGL • ${Math.round(fps)} FPS • Málaga, España (${totalVertices} vértices)`);
+      ui.updateStats(t('stats.text', { fps: Math.round(fps), verts: totalVertices }));
       const ls = liveLayer.status();
       if (ls.busAge != null) {
-        const age = `datos hace ${ls.busAge < 90 ? Math.max(1, Math.round(ls.busAge)) + ' s' : Math.round(ls.busAge / 60) + ' min'}`;
-        const retry = ls.pollAge != null && ls.pollAge > 160 ? ' · reintentando' : '';
-        ui.updateLive(`EN VIVO · ${ls.buses} autobuses EMT · ${age}${retry}`);
+        const age = t('live.age', { age: ls.busAge < 90 ? Math.max(1, Math.round(ls.busAge)) + ' s' : Math.round(ls.busAge / 60) + ' min' });
+        const retry = ls.pollAge != null && ls.pollAge > 160 ? t('live.retry') : '';
+        ui.updateLive(t('live.status', { n: ls.buses, age, retry }));
       } else {
         ui.updateLive('');
       }

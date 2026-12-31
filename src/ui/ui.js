@@ -7,6 +7,8 @@
  * - Toggle controls for city layers (Buildings, Roads, Trees, Water)
  */
 
+import { t, lf, LANGS, getLang, setLang, onLangChange, applyI18n } from './i18n.js';
+
 export class MalagaUI {
   constructor(container, callbacks) {
     this.container = container;
@@ -136,6 +138,23 @@ export class MalagaUI {
         border-color: #38bdf8;
         box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
       }
+
+      /* Language switcher */
+      .lang-select {
+        pointer-events: auto;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        color: #fff;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        font-family: inherit;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      .lang-select:hover { background: rgba(255, 255, 255, 0.18); }
+      .lang-select option { background: #0f202b; color: #fff; }
 
       /* Main Body Content Area (Sidebar + Canvas Viewport) */
       .malaga-body {
@@ -756,32 +775,33 @@ export class MalagaUI {
               <h1>
                 <span>Málaga 3D</span>
               </h1>
-              <p>Experiencia 3D interactiva • Costa del Sol, Andalucía, España</p>
+              <p data-i18n="nav.subtitle">Experiencia 3D interactiva • Costa del Sol, Andalucía, España</p>
             </div>
           </div>
 
           <div class="malaga-topbar-right">
             <div class="malaga-topbar-actions" id="topbar-actions">
-            <button class="malaga-btn" id="btn-reset-view" title="Restablecer vista general">
+            <button class="malaga-btn" id="btn-reset-view" title="Restablecer vista general" data-i18n-title="nav.reset.title">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-              Vista General
+              <span data-i18n="nav.overview">Vista General</span>
             </button>
-            <button class="malaga-btn" id="btn-cinematic" title="Modo cine (P)">
+            <button class="malaga-btn" id="btn-cinematic" title="Modo cine (P)" data-i18n-title="nav.cine.title">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-              Cine
+              <span data-i18n="nav.cine">Cine</span>
             </button>
-            <button class="malaga-btn" id="btn-gull" title="Volar como una gaviota (G)">
+            <button class="malaga-btn" id="btn-gull" title="Volar como una gaviota (G)" data-i18n-title="nav.gull.title">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12c3-4.5 6.5-4.5 10 0 3.5-4.5 7-4.5 10 0"/><path d="M12 12v3.5l-2 2M12 15.5l2 2"/></svg>
-              Gaviota
+              <span data-i18n="nav.gull">Gaviota</span>
             </button>
-            <button class="malaga-btn" id="btn-walk" title="Pasear con un perro (C)">
+            <button class="malaga-btn" id="btn-walk" title="Pasear con un perro (C)" data-i18n-title="nav.walk.title">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5.5" cy="9" r="1.8"/><circle cx="10" cy="6.5" r="1.8"/><circle cx="14" cy="6.5" r="1.8"/><circle cx="18.5" cy="9" r="1.8"/><path d="M12 20c-2.8 0-4.4-2-4.4-3.8 0-2 1.8-3.6 4.4-3.6s4.4 1.6 4.4 3.6c0 1.8-1.6 3.8-4.4 3.8z"/></svg>
-              Paseo
+              <span data-i18n="nav.walk">Paseo</span>
             </button>
             </div>
-            <button class="malaga-btn menu-toggle" id="btn-menu" title="Menú" aria-label="Abrir menú">
+            <button class="malaga-btn menu-toggle" id="btn-menu" title="Menú" aria-label="Abrir menú" data-i18n-title="nav.menu.title" data-i18n-aria="nav.menu.aria">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
             </button>
+            <select class="lang-select" id="lang-select" title="Idioma" aria-label="Idioma" data-i18n-title="nav.lang" data-i18n-aria="nav.lang"></select>
           </div>
         </header>
 
@@ -790,41 +810,41 @@ export class MalagaUI {
           <!-- Left Sidebar -->
           <aside class="malaga-sidebar" id="malaga-sidebar">
             <div class="sidebar-header">
-              <div class="sidebar-section-title">Explorar Málaga en 3D</div>
+              <div class="sidebar-section-title" data-i18n="sidebar.title">Explorar Málaga en 3D</div>
               <div class="sidebar-search-box">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input type="text" id="poi-search-input" placeholder="Buscar lugares (Alcazaba, Catedral, Playa...)" />
+                <input type="text" id="poi-search-input" placeholder="Buscar lugares (Alcazaba, Catedral, Playa...)" data-i18n-ph="sidebar.search" />
               </div>
 
-              <div class="sidebar-section-title" style="margin-top: 6px;">Vistas Rápidas y Tours</div>
+              <div class="sidebar-section-title" style="margin-top: 6px;" data-i18n="sidebar.tours">Vistas Rápidas y Tours</div>
               <div class="tour-chips" id="tour-chips">
-                <button class="tour-chip active" data-tour="overview">Vista Aérea</button>
-                <button class="tour-chip" data-tour="gibralfaro">Castillo Gibralfaro</button>
-                <button class="tour-chip" data-tour="alcazaba">Alcazaba y Teatro</button>
-                <button class="tour-chip" data-tour="cathedral">Catedral</button>
-                <button class="tour-chip" data-tour="malagueta">Playa Malagueta</button>
-                <button class="tour-chip" data-tour="port">Puerto y Muelle Uno</button>
+                <button class="tour-chip active" data-tour="overview" data-i18n="tour.overview">Vista Aérea</button>
+                <button class="tour-chip" data-tour="gibralfaro" data-i18n="tour.gibralfaro">Castillo Gibralfaro</button>
+                <button class="tour-chip" data-tour="alcazaba" data-i18n="tour.alcazaba">Alcazaba y Teatro</button>
+                <button class="tour-chip" data-tour="cathedral" data-i18n="tour.cathedral">Catedral</button>
+                <button class="tour-chip" data-tour="malagueta" data-i18n="tour.malagueta">Playa Malagueta</button>
+                <button class="tour-chip" data-tour="port" data-i18n="tour.port">Puerto y Muelle Uno</button>
               </div>
-              <div class="sidebar-section-sub">Servicios y Transporte</div>
+              <div class="sidebar-section-sub" data-i18n="sidebar.services">Servicios y Transporte</div>
               <div class="tour-chips" id="service-chips">
-                <button class="tour-chip" data-service="hospitals">Hospitales</button>
-                <button class="tour-chip" data-service="metro">Metro</button>
-                <button class="tour-chip" data-service="taxi">Taxi</button>
-                <button class="tour-chip" data-service="bus">Bus EMT</button>
+                <button class="tour-chip" data-service="hospitals" data-i18n="service.hospitals">Hospitales</button>
+                <button class="tour-chip" data-service="metro" data-i18n="service.metro">Metro</button>
+                <button class="tour-chip" data-service="taxi" data-i18n="service.taxi">Taxi</button>
+                <button class="tour-chip" data-service="bus" data-i18n="service.bus">Bus EMT</button>
               </div>
 
-              <div class="sidebar-section-title" style="margin-top: 6px;">Hora del Día</div>
+              <div class="sidebar-section-title" style="margin-top: 6px;" data-i18n="sidebar.sun">Hora del Día</div>
               <div class="tour-chips" id="sun-chips">
-                <button class="tour-chip" data-sun="midday">Mediodía</button>
-                <button class="tour-chip active" data-sun="afternoon">Tarde</button>
-                <button class="tour-chip" data-sun="sunset">Atardecer</button>
-                <button class="tour-chip" data-sun="night">Noche</button>
-                <button class="tour-chip" data-sun="cycle">Ciclo Día</button>
+                <button class="tour-chip" data-sun="midday" data-i18n="sun.midday">Mediodía</button>
+                <button class="tour-chip active" data-sun="afternoon" data-i18n="sun.afternoon">Tarde</button>
+                <button class="tour-chip" data-sun="sunset" data-i18n="sun.sunset">Atardecer</button>
+                <button class="tour-chip" data-sun="night" data-i18n="sun.night">Noche</button>
+                <button class="tour-chip" data-sun="cycle" data-i18n="sun.cycle">Ciclo Día</button>
               </div>
 
-              <div class="sidebar-section-title" style="margin-top: 6px;">Visita Guiada</div>
+              <div class="sidebar-section-title" style="margin-top: 6px;" data-i18n="sidebar.guided">Visita Guiada</div>
               <div class="tour-chips">
-                <button class="tour-chip" id="btn-guided-tour">▶ Recorrido guiado</button>
+                <button class="tour-chip" id="btn-guided-tour" data-i18n="sidebar.guided.start">▶ Recorrido guiado</button>
               </div>
             </div>
 
@@ -839,43 +859,43 @@ export class MalagaUI {
           <div class="layer-toggles" id="layer-toggles">
             <label class="layer-item">
               <input type="checkbox" id="toggle-buildings" checked />
-              <span>Edificios (12,130)</span>
+              <span data-i18n="layers.buildings">Edificios (12.130)</span>
             </label>
             <label class="layer-item">
               <input type="checkbox" id="toggle-roads" checked />
-              <span>Calles y Avenidas</span>
+              <span data-i18n="layers.roads">Calles y Avenidas</span>
             </label>
             <label class="layer-item">
               <input type="checkbox" id="toggle-trees" checked />
-              <span>Palmeras y Vegetación</span>
+              <span data-i18n="layers.trees">Palmeras y Vegetación</span>
             </label>
             <label class="layer-item">
               <input type="checkbox" id="toggle-landmarks" checked />
-              <span>Monumentos e Iconos</span>
+              <span data-i18n="layers.landmarks">Monumentos e Iconos</span>
             </label>
             <label class="layer-item">
               <input type="checkbox" id="toggle-people" checked />
-              <span>Personas en la calle</span>
+              <span data-i18n="layers.people">Personas en la calle</span>
             </label>
             <label class="layer-item">
               <input type="checkbox" id="toggle-hospitals" checked />
-              <span>Hospitales y Salud</span>
+              <span data-i18n="layers.hospitals">Hospitales y Salud</span>
             </label>
             <label class="layer-item">
               <input type="checkbox" id="toggle-metro" checked />
-              <span>Metro de Málaga</span>
+              <span data-i18n="layers.metro">Metro de Málaga</span>
             </label>
             <label class="layer-item">
               <input type="checkbox" id="toggle-taxi" checked />
-              <span>Paradas de Taxi</span>
+              <span data-i18n="layers.taxi">Paradas de Taxi</span>
             </label>
             <label class="layer-item">
               <input type="checkbox" id="toggle-bus" checked />
-              <span>Paradas de Bus EMT</span>
+              <span data-i18n="layers.bus">Paradas de Bus EMT</span>
             </label>
             <label class="layer-item">
               <input type="checkbox" id="toggle-emtLive" checked />
-              <span>EMT en directo</span>
+              <span data-i18n="layers.emtLive">EMT en directo</span>
             </label>
           </div>
 
@@ -915,28 +935,28 @@ export class MalagaUI {
           <div class="guide-subtitle" id="guide-subtitle"></div>
           <div class="guide-desc" id="guide-desc"></div>
           <div class="guide-actions">
-            <button class="guide-btn" id="guide-prev">← Anterior</button>
-            <button class="guide-btn" id="guide-next">Siguiente →</button>
-            <button class="guide-btn" id="guide-close">Salir</button>
+            <button class="guide-btn" id="guide-prev" data-i18n="guide.prev">← Anterior</button>
+            <button class="guide-btn" id="guide-next" data-i18n="guide.next">Siguiente →</button>
+            <button class="guide-btn" id="guide-close" data-i18n="guide.close">Salir</button>
           </div>
         </div>
 
         <!-- Mobile ☰ menu: mode buttons + layer toggles are relocated here on phones -->
         <div class="mobile-menu" id="mobile-menu">
-          <div class="menu-section-title">Modos de vista</div>
+          <div class="menu-section-title" data-i18n="menu.modes">Modos de vista</div>
           <div id="menu-actions-slot"></div>
-          <div class="menu-section-title">Capas</div>
+          <div class="menu-section-title" data-i18n="menu.layers">Capas</div>
           <div id="menu-layers-slot"></div>
-          <div class="menu-section-title">Widgets</div>
+          <div class="menu-section-title" data-i18n="menu.widgets">Widgets</div>
           <label class="layer-item">
             <input type="checkbox" id="toggle-map" checked />
-            <span>Mapa y brújula</span>
+            <span data-i18n="menu.map">Mapa y brújula</span>
           </label>
         </div>
       </div>
 
       <!-- Floating Toggle for Sidebar -->
-      <button class="sidebar-toggle-btn" id="btn-toggle-sidebar" title="Mostrar/Ocultar panel">
+      <button class="sidebar-toggle-btn" id="btn-toggle-sidebar" title="Mostrar/Ocultar panel" data-i18n-title="sidebar.toggle">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
       </button>
 
@@ -944,23 +964,23 @@ export class MalagaUI {
       <div class="cinematic-bars" id="cinematic-bars">
         <div class="cine-bar cine-bar-top"></div>
         <div class="cine-bar cine-bar-bottom"></div>
-        <div class="cine-hint">Modo Cine · P o Esc para salir</div>
+        <div class="cine-hint" data-i18n="cine.hint">Modo Cine · P o Esc para salir</div>
       </div>
 
       <!-- Gaviota fly mode hint -->
-      <div class="gull-hint" id="gull-hint">Gaviota · W/S o ↑/↓: subir/bajar · A/D o ←/→: girar · Shift: acelerar · Espacio: aletear · Ratón: dirigir · G o Esc: salir</div>
-      <div class="walk-hint" id="walk-hint">Paseo · W/S o ↑/↓: avanzar/retroceder · A/D o ←/→: girar · Shift: correr · Ratón: dirigir · C o Esc: salir</div>
+      <div class="gull-hint" id="gull-hint" data-i18n="gull.hint">Gaviota · W/S o ↑/↓: subir/bajar · A/D o ←/→: girar · Shift: acelerar · Espacio: aletear · Ratón: dirigir · G o Esc: salir</div>
+      <div class="walk-hint" id="walk-hint" data-i18n="walk.hint">Paseo · W/S o ↑/↓: avanzar/retroceder · A/D o ←/→: girar · Shift: correr · Ratón: dirigir · C o Esc: salir</div>
 
       <!-- Live EMT map overlay -->
       <div class="live-overlay hidden" id="live-overlay">
         <div class="live-map-card">
           <div class="live-map-head">
-            <div><strong>EMT en directo</strong> · <span id="live-map-count"></span><span class="live-map-age" id="live-map-age"></span></div>
-            <button class="live-map-close" id="live-map-close">✕ <span class="live-map-close-label">Cerrar</span></button>
+            <div><strong data-i18n="live.title">EMT en directo</strong> · <span id="live-map-count"></span><span class="live-map-age" id="live-map-age"></span></div>
+            <button class="live-map-close" id="live-map-close">✕ <span class="live-map-close-label" data-i18n="live.close">Cerrar</span></button>
           </div>
           <div class="live-map-filters">
-            <select id="live-filter-line"><option value="">Todas las líneas</option></select>
-            <select id="live-filter-dir" disabled><option value="">Ambas direcciones</option></select>
+            <select id="live-filter-line"><option value="" data-i18n="live.allLines">Todas las líneas</option></select>
+            <select id="live-filter-dir" disabled><option value="" data-i18n="live.bothDirs">Ambas direcciones</option></select>
           </div>
           <div class="live-map-body">
             <div class="live-bus-list" id="live-bus-list"></div>
@@ -1163,6 +1183,29 @@ export class MalagaUI {
       this.applyMapVisibility();
     });
 
+    // Language switcher — options come from the catalog's LANGS list, so a
+    // new language just needs a MESSAGES entry + a LANGS item in i18n.js
+    const langSel = this.container.querySelector('#lang-select');
+    for (const l of LANGS) {
+      const opt = document.createElement('option');
+      opt.value = l.code;
+      opt.textContent = l.label;
+      langSel.appendChild(opt);
+    }
+    langSel.value = getLang();
+    langSel.addEventListener('change', () => setLang(langSel.value));
+    onLangChange(() => {
+      langSel.value = getLang();
+      applyI18n(this.container);
+      // Force the live overlay's cached DOM fragments to rebuild translated
+      this._liveBusSig = '';
+      this._liveLineSig = '';
+      this.renderPOIList();
+      if (this.isLiveMapOpen()) this.renderLiveMap();
+    });
+    // Stamp the initial render (initI18n already ran before this UI existed)
+    applyI18n(this.container);
+
     this.mq.addEventListener('change', () => this.applyLayoutMode());
     this.applyLayoutMode();
   }
@@ -1227,16 +1270,28 @@ export class MalagaUI {
    * Each item is { name, coordinates: [lon, lat], ... }.
    */
   setServices(services) {
+    // Store raw items — badge/address strings are resolved at render time via
+    // t() so they follow the active language
     this.services = {
-      hospitals: (services?.hospitals || []).map(s => ({ ...s, badge: s.kind === 'hospital' ? 'Hospital' : 'Centro de salud' })),
-      metro: (services?.metroStations || []).map(s => ({ ...s, badge: 'Metro', address: s.underground ? 'Estación subterránea' : 'Estación en superficie' })),
-      taxi: (services?.taxiStops || []).map(s => ({ ...s, badge: 'Taxi' })),
-      bus: (services?.busStops || []).map(s => ({
-        ...s,
-        badge: 'Bus',
-        address: (s.lines && s.lines.length ? `Líneas ${s.lines.join(', ')}` : '') + (s.address ? ` · ${s.address}` : '')
-      }))
+      hospitals: services?.hospitals || [],
+      metro: services?.metroStations || [],
+      taxi: services?.taxiStops || [],
+      bus: services?.busStops || []
     };
+  }
+
+  serviceBadge(key, s) {
+    if (key === 'hospitals') return t(s.kind === 'hospital' ? 'badge.hospital' : 'badge.health');
+    return t(`badge.${key === 'bus' ? 'bus' : key}`);
+  }
+
+  serviceAddress(key, s) {
+    if (key === 'metro') return t(s.underground ? 'badge.underground' : 'badge.surface');
+    if (key === 'bus') {
+      return (s.lines && s.lines.length ? t('poi.lines', { lines: s.lines.join(', ') }) : '') +
+        (s.address ? ` · ${s.address}` : '');
+    }
+    return s.address || '';
   }
 
   renderPOIList() {
@@ -1258,10 +1313,10 @@ export class MalagaUI {
       listEl.innerHTML = filtered.map((s) => `
         <div class="poi-card" data-coords="${s.coordinates[0]},${s.coordinates[1]}">
           <div class="poi-card-title">
-            <span>${s.name || 'Sin nombre'}</span>
-            <span class="poi-card-badge">${s.badge || ''}</span>
+            <span>${s.name || t('poi.unnamed')}</span>
+            <span class="poi-card-badge">${this.serviceBadge(this.activeService, s)}</span>
           </div>
-          <div class="poi-card-subtitle">${s.address || ''}</div>
+          <div class="poi-card-subtitle">${this.serviceAddress(this.activeService, s)}</div>
         </div>
       `).join('');
       listEl.querySelectorAll('.poi-card').forEach(card => {
@@ -1285,9 +1340,9 @@ export class MalagaUI {
       const q = this.currentFilter;
       return (
         l.name.toLowerCase().includes(q) ||
-        (l.subtitle && l.subtitle.toLowerCase().includes(q)) ||
-        (l.category && l.category.toLowerCase().includes(q)) ||
-        (l.description && l.description.toLowerCase().includes(q))
+        lf(l, 'subtitle').toLowerCase().includes(q) ||
+        lf(l, 'category').toLowerCase().includes(q) ||
+        lf(l, 'description').toLowerCase().includes(q)
       );
     });
 
@@ -1295,10 +1350,10 @@ export class MalagaUI {
       <div class="poi-card" data-poi-id="${l.id}" data-index="${idx}">
         <div class="poi-card-title">
           <span>${l.name}</span>
-          <span class="poi-card-badge">${l.category || 'POI'}</span>
+          <span class="poi-card-badge">${lf(l, 'category') || 'POI'}</span>
         </div>
-        <div class="poi-card-subtitle">${l.subtitle || ''}</div>
-        <div class="poi-card-desc">${l.description || ''}</div>
+        <div class="poi-card-subtitle">${lf(l, 'subtitle')}</div>
+        <div class="poi-card-desc">${lf(l, 'description')}</div>
       </div>
     `).join('');
 
@@ -1386,14 +1441,14 @@ export class MalagaUI {
       ? `<span class="info-swatch" style="background: rgb(${info.roof[0]}, ${info.roof[1]}, ${info.roof[2]})"></span>rgb(${info.roof[0]}, ${info.roof[1]}, ${info.roof[2]})`
       : '—';
     card.innerHTML = `
-      <button class="info-close" id="info-close" title="Cerrar">✕</button>
+      <button class="info-close" id="info-close" title="${t('info.close')}">✕</button>
       <h3>${info.title}</h3>
       <div class="info-sub">${info.subtitle}</div>
-      <div class="info-row"><span>Altura (LiDAR)</span><span>${info.height.toFixed(1)} m</span></div>
-      <div class="info-row"><span>Huella</span><span>${Math.round(info.area)} m² · ${info.vertices} vértices</span></div>
-      <div class="info-row"><span>Uso</span><span>${info.usoLabel}</span></div>
-      <div class="info-row"><span>Color de tejado</span><span>${roof}</span></div>
-      <div class="info-row"><span>Coordenadas</span><span>${info.lat.toFixed(5)}°, ${info.lon.toFixed(5)}°</span></div>
+      <div class="info-row"><span>${t('info.height')}</span><span>${info.height.toFixed(1)} m</span></div>
+      <div class="info-row"><span>${t('info.area')}</span><span>${t('info.areaFmt', { area: Math.round(info.area), n: info.vertices })}</span></div>
+      <div class="info-row"><span>${t('info.use')}</span><span>${info.usoLabel}</span></div>
+      <div class="info-row"><span>${t('info.roof')}</span><span>${roof}</span></div>
+      <div class="info-row"><span>${t('info.coords')}</span><span>${info.lat.toFixed(5)}°, ${info.lon.toFixed(5)}°</span></div>
     `;
     card.classList.remove('hidden');
     const closeBtn = card.querySelector('#info-close');
@@ -1420,7 +1475,7 @@ export class MalagaUI {
     this.pins = landmarks.map((lm) => {
       const el = document.createElement('button');
       el.className = 'poi-pin';
-      el.innerHTML = `<span class="poi-pin-dot"></span><span class="poi-pin-label">${lm.name || lm.subtitle || lm.id}</span>`;
+      el.innerHTML = `<span class="poi-pin-dot"></span><span class="poi-pin-label">${lm.name || lf(lm, 'subtitle') || lm.id}</span>`;
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         if (onSelect) onSelect(lm);
@@ -1440,10 +1495,10 @@ export class MalagaUI {
     const title = card.querySelector('#guide-title');
     const sub = card.querySelector('#guide-subtitle');
     const desc = card.querySelector('#guide-desc');
-    if (prog) prog.textContent = `RECORRIDO GUIADO · PARADA ${index + 1} / ${total}`;
+    if (prog) prog.textContent = t('guide.progress', { i: index + 1, n: total });
     if (title) title.textContent = landmark.name || landmark.id;
-    if (sub) sub.textContent = [landmark.category, landmark.subtitle].filter(Boolean).join(' · ');
-    if (desc) desc.textContent = landmark.description || '';
+    if (sub) sub.textContent = [lf(landmark, 'category'), lf(landmark, 'subtitle')].filter(Boolean).join(' · ');
+    if (desc) desc.textContent = lf(landmark, 'description');
     card.classList.remove('hidden');
   }
 
@@ -1492,7 +1547,7 @@ export class MalagaUI {
     const dirSel = this.container.querySelector('#live-filter-dir');
     const f = this._liveFilter;
     const L = f?.line && this._liveLines?.[f.line];
-    dirSel.innerHTML = '<option value="">Ambas direcciones</option>';
+    dirSel.innerHTML = `<option value="">${t('live.bothDirs')}</option>`;
     if (L) {
       if (L.s1) dirSel.innerHTML += `<option value="1">→ ${L.s1}</option>`;
       if (L.s2) dirSel.innerHTML += `<option value="2">→ ${L.s2}</option>`;
@@ -1529,8 +1584,8 @@ export class MalagaUI {
     if (lineSig !== this._liveLineSig) {
       this._liveLineSig = lineSig;
       const sel = this.container.querySelector('#live-filter-line');
-      sel.innerHTML = '<option value="">Todas las líneas</option>' +
-        liveLines.map((l) => `<option value="${l}">Línea ${l}</option>`).join('');
+      sel.innerHTML = `<option value="">${t('live.allLines')}</option>` +
+        liveLines.map((l) => `<option value="${l}">${t('live.line', { line: l })}</option>`).join('');
       sel.value = f.line;
     }
 
@@ -1539,9 +1594,11 @@ export class MalagaUI {
 
     // Header
     this.container.querySelector('#live-map-count').textContent =
-      f.line || f.dir ? `${buses.length} de ${frame.buses.length} autobuses` : `${buses.length} autobuses`;
+      f.line || f.dir
+        ? t('live.buses.of', { n: buses.length, total: frame.buses.length })
+        : t('live.buses', { n: buses.length });
     this.container.querySelector('#live-map-age').textContent =
-      age != null ? `· datos hace ${age < 90 ? Math.max(1, Math.round(age)) + ' s' : Math.round(age / 60) + ' min'}` : '';
+      age != null ? `· ${t('live.age', { age: age < 90 ? Math.max(1, Math.round(age)) + ' s' : Math.round(age / 60) + ' min' })}` : '';
 
     // List — rebuilt only when the fleet set changes (keeps scroll/hover)
     const sorted = [...buses].sort((a, b) => String(a.line).localeCompare(String(b.line), undefined, { numeric: true }) || String(a.id).localeCompare(String(b.id)));
@@ -1551,8 +1608,8 @@ export class MalagaUI {
       const list = this.container.querySelector('#live-bus-list');
       list.innerHTML = sorted.map((b) => {
         const dest = frame.lines?.[b.line]?.['s' + (b.dir || '')];
-        const dirTxt = dest ? `→ ${dest}` : (b.dir ? `sentido ${b.dir}` : '');
-        return `<div class="live-bus-row" data-bus="${b.id}" title="Línea ${b.line} · bus ${b.id}"><span class="line-badge">${b.line}</span><span class="bus-dest">${dirTxt || `Línea ${b.line}`}</span></div>`;
+        const dirTxt = dest ? `→ ${dest}` : (b.dir ? t('live.dir', { dir: b.dir }) : '');
+        return `<div class="live-bus-row" data-bus="${b.id}" title="${t('live.busTitle', { line: b.line, id: b.id })}"><span class="line-badge">${b.line}</span><span class="bus-dest">${dirTxt || t('live.line', { line: b.line })}</span></div>`;
       }).join('');
       list.querySelectorAll('.live-bus-row').forEach((row) => {
         row.addEventListener('click', () => {
