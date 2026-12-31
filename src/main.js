@@ -20,10 +20,18 @@ const appContainer = document.getElementById('app');
 const loadingOverlay = document.getElementById('loading-overlay');
 const progressBar = document.getElementById('progress-bar');
 const loaderStatus = document.getElementById('loader-status');
+const landingProgressBar = document.getElementById('landing-progress-bar');
+const landingStatus = document.getElementById('landing-status');
 
 function setProgress(percent, status) {
   if (progressBar) progressBar.style.width = `${percent}%`;
   if (loaderStatus) loaderStatus.textContent = status;
+  // Mirror into the landing page indicator while it's on screen
+  if (landingProgressBar) {
+    landingProgressBar.classList.remove('indeterminate');
+    landingProgressBar.style.width = `${percent}%`;
+  }
+  if (landingStatus) landingStatus.textContent = status;
 }
 
 async function fetchJSON(url) {
@@ -1147,12 +1155,14 @@ async function init() {
   });
 
   // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, getTerrainElevation, projectToLocal };
+  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, getTerrainElevation, projectToLocal, startGuidedTour };
 
   // Hide loading overlay
   setProgress(100, '¡Málaga 3D listo!');
   setTimeout(() => {
     loadingOverlay.classList.add('hidden');
+    // Queued from the landing's "Recorrido guiado" CTA during loading
+    if (window.__malagaPendingTour) { window.__malagaPendingTour = false; startGuidedTour(); }
   }, 400);
 
   // Handle window resize
