@@ -113,7 +113,7 @@ async function init() {
   // 2. Load Geospatial Datasets + real elevation + orthophoto metadata
   setProgress(25, 'Descargando datos geoespaciales de Málaga...');
 
-  const [buildingsData, roadsData, naturalData, poisData, terrainData, orthoMeta, terrainGrid, servicesData] = await Promise.all([
+  const [buildingsData, roadsData, naturalData, poisData, terrainData, orthoMeta, terrainGrid, servicesData, emtLines] = await Promise.all([
     fetchJSON('data/malaga_buildings_compact.json'),
     fetchJSON('data/malaga_roads_compact.json'),
     fetchJSON('data/malaga_natural_compact.json'),
@@ -121,7 +121,8 @@ async function init() {
     fetchJSON('data/terrain.json'),
     fetchJSON('data/ortho_meta.json').catch(() => null),
     fetchJSON('data/terrain_grid.json').catch(() => null),
-    fetchJSON('data/services.json').catch(() => null)
+    fetchJSON('data/services.json').catch(() => null),
+    fetchJSON('data/live/emt_lines.json').catch(() => null)
   ]);
 
   if (terrainGrid) setTerrainGrid(terrainGrid);
@@ -751,6 +752,7 @@ async function init() {
         img: orthoTexture?.image,
         bounds: mmBounds,
         age: st.busAge,
+        lines: emtLines?.lines || null,
         buses: [...liveLayer.buses.entries()]
           .filter(([, b]) => b.cx != null)
           .map(([id, b]) => ({ id: String(id), line: b.line, dir: b.dir, x: b.cx, z: b.cz }))

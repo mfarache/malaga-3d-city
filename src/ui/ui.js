@@ -483,7 +483,14 @@ export class MalagaUI {
         font-weight: 700;
         padding: 0 4px;
       }
-      .live-bus-row .bus-dir { margin-left: auto; color: var(--text-muted); font-size: 11px; }
+      .live-bus-row .bus-dest {
+        flex: 1;
+        color: var(--text-muted);
+        font-size: 11.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
 
       .live-map-wrap { flex: 1; position: relative; }
       .live-map-wrap canvas {
@@ -1315,9 +1322,11 @@ export class MalagaUI {
     if (sig !== this._liveBusSig) {
       this._liveBusSig = sig;
       const list = this.container.querySelector('#live-bus-list');
-      list.innerHTML = sorted.map((b) =>
-        `<div class="live-bus-row" data-bus="${b.id}"><span class="line-badge">${b.line}</span><span>Bus ${b.id}</span><span class="bus-dir">s${b.dir || '—'}</span></div>`
-      ).join('');
+      list.innerHTML = sorted.map((b) => {
+        const dest = frame.lines?.[b.line]?.['s' + (b.dir || '')];
+        const dirTxt = dest ? `→ ${dest}` : (b.dir ? `sentido ${b.dir}` : '');
+        return `<div class="live-bus-row" data-bus="${b.id}" title="Línea ${b.line} · bus ${b.id}"><span class="line-badge">${b.line}</span><span class="bus-dest">${dirTxt || `Línea ${b.line}`}</span></div>`;
+      }).join('');
       list.querySelectorAll('.live-bus-row').forEach((row) => {
         row.addEventListener('click', () => {
           const bus = this.liveFrame().buses.find((b) => b.id === row.dataset.bus);

@@ -1,0 +1,240 @@
+{
+ "fetchedAt": "2026-12-31T09:54:28.571Z",
+ "lines": {
+  "1": {
+   "name": "Parque del Sur - Alameda Principal - San Andrés",
+   "s1": "San Andrés",
+   "s2": "Parque del Sur"
+  },
+  "2": {
+   "name": "Alameda Principal - Alegría de la Huerta",
+   "s1": "Kennedy",
+   "s2": "Alameda Principal"
+  },
+  "3": {
+   "name": "Puerta Blanca - Alameda Principal - El Palo (Olias)",
+   "s1": "El Palo (Olias)",
+   "s2": "Puerta Blanca"
+  },
+  "4": {
+   "name": "Paseo del Parque - Cruz Humilladero - Cortijo Alto",
+   "s1": "Cortijo Alto",
+   "s2": "Paseo del Parque"
+  },
+  "5": {
+   "name": "Alameda Principal - Guadalmar - Parque de Ocio",
+   "s1": "Parque Ocio",
+   "s2": "Alameda Principal"
+  },
+  "7": {
+   "name": "Parque Litoral - Alameda Principal - Carlinda",
+   "s1": "Carlinda",
+   "s2": "Parque Litoral"
+  },
+  "8": {
+   "name": "El Palo - Carlos Haya - Clínico",
+   "s1": "Navarro Ledesma",
+   "s2": "El Palo  (P.Virginia)"
+  },
+  "9": {
+   "name": "Alameda Principal - Churriana por C/Maestro Vert",
+   "s1": "Churriana",
+   "s2": "Alameda Principal "
+  },
+  "11": {
+   "name": "Universidad - Alameda Principal - El Palo (P. Virginia)",
+   "s1": "El Palo  (P.Virginia)",
+   "s2": "Universidad"
+  },
+  "14": {
+   "name": "Paseo de la Farola - Carranque - Teatinos",
+   "s1": "Teatinos",
+   "s2": "Paseo de la Farola"
+  },
+  "15": {
+   "name": "Virreina - Carlos Haya - Santa Paula",
+   "s1": "Santa Paula",
+   "s2": "Virreina"
+  },
+  "17": {
+   "name": "Alameda Principal - Las Virreinas - La Palma ",
+   "s1": "La Palma",
+   "s2": "Alameda Principal"
+  },
+  "18": {
+   "name": "Ciudad Jardín - Teatinos",
+   "s1": "Teatinos",
+   "s2": "Ciudad Jardín"
+  },
+  "19": {
+   "name": "Paseo del Parque - Campanillas - Maqueda (Por O. Gasset)",
+   "s1": "Maqueda",
+   "s2": "Paseo del Parque"
+  },
+  "20": {
+   "name": "Ciudad Jardín - Alameda Principal - Los Prados",
+   "s1": "Los Prados",
+   "s2": "Ciudad Jardín"
+  },
+  "21": {
+   "name": "Paseo del Parque - Carlos Haya - Puerto de la  Torre",
+   "s1": "Puerto de la Torre",
+   "s2": "Paseo del Parque"
+  },
+  "22": {
+   "name": "Avda. de Moliere - Tiro de Pichón - Universidad",
+   "s1": "Universidad",
+   "s2": "Avda. Moliere"
+  },
+  "23": {
+   "name": "Paseo del Parque - El Consul -  Parque Cementerio",
+   "s1": "Parque Cementerio",
+   "s2": "Paseo del Parque"
+  },
+  "25": {
+   "name": "Paseo del Parque - Campanillas - Maqueda",
+   "s1": "Maqueda",
+   "s2": "Paseo del Parque"
+  },
+  "27": {
+   "name": "Avda. M. A. Heredia - Santa Bárbara - P. I. Guadalhorce",
+   "s1": "P. I. Guadalhorce",
+   "s2": "Av. M. A. Heredia"
+  },
+  "28": {
+   "name": "Santa Águeda - Campanillas - Bda. Los Nuñez",
+   "s1": "Bda. Los Nuñez",
+   "s2": "Santa Águeda"
+  },
+  "29": {
+   "name": "Jarazmín - El Palo - Jarazmín",
+   "s1": "",
+   "s2": "Jarazmin"
+  },
+  "30": {
+   "name": "Alameda Principal - Mangas Verdes",
+   "s1": "Mangas Verdes",
+   "s2": "Alameda Principal"
+  },
+  "31": {
+   "name": "Paseo del Parque - Carranque - Palacio Deportes",
+   "s1": "P. Deportes",
+   "s2": "Paseo del Parque"
+  },
+  "32": {
+   "name": "Av. Andalucía - Limonar - Mayorazgo",
+   "s1": "Mayorazgo",
+   "s2": "Av. Andalucía"
+  },
+  "33": {
+   "name": "Av. Andalucía - Cerrado de Calderón",
+   "s1": "Cerrado Calderón",
+   "s2": "Av. Andalucía"
+  },
+  "34": {
+   "name": "Av. Andalucía  - Pedregalejo",
+   "s1": "Pedregalejo",
+   "s2": "Av. Andalucía"
+  },
+  "35": {
+   "name": "Av. Andalucía - Gibralfaro",
+   "s1": "Gibralfaro",
+   "s2": "Av. Andalucía"
+  },
+  "36": {
+   "name": "Av. Andalucía - Conde Ureña",
+   "s1": "Conde Ureña",
+   "s2": "Av. Andalucía"
+  },
+  "37": {
+   "name": "Av. Andalucía - Altamira - Monte Dorado",
+   "s1": "Monte Dorado",
+   "s2": "Av. Andalucía"
+  },
+  "38": {
+   "name": "Paseo del Parque - Granja Suárez - San Alberto",
+   "s1": "San Alberto",
+   "s2": "Paseo del Parque"
+  },
+  "40": {
+   "name": "Paseo de la Farola - Sacaba Beach",
+   "s1": "SACABA BEACH",
+   "s2": "PASEO DE LA FAROLA"
+  },
+  "41": {
+   "name": "Puerta Blanca - Alameda Principal - El Palo (Nocturno 1)",
+   "s1": "El Palo",
+   "s2": "Puerta Blanca"
+  },
+  "42": {
+   "name": "Plaza de la Marina - Circular (Nocturno 2)",
+   "s1": "",
+   "s2": "PLAZA MARINA"
+  },
+  "43": {
+   "name": "Pso. del Parque - Ortega y Gasset -Campanillas  (Nocturno 3)",
+   "s1": "Maqueda",
+   "s2": "Paseo del Parque"
+  },
+  "44": {
+   "name": "Paseo del Parque - Teatinos - Pto. de la Torre (Nocturno 4)",
+   "s1": "Puerto de la Torre",
+   "s2": "Paseo del Parque"
+  },
+  "62": {
+   "name": "CIRCULAR C5 - Puerto de la Torre",
+   "s1": "",
+   "s2": "Universidad"
+  },
+  "70": {
+   "name": "Paseo del Parque - PTA  (Exprés)",
+   "s1": "PTA",
+   "s2": "Paseo del Parque"
+  },
+  "71": {
+   "name": "CIRCULAR 1",
+   "s1": "",
+   "s2": "MTZ. ROSA - SENECA"
+  },
+  "72": {
+   "name": "CIRCULAR 2",
+   "s1": "",
+   "s2": "CMNO. SUAREZ - BLAS LEZO"
+  },
+  "73": {
+   "name": "CIRCULAR C3 - PARQUE CLAVERO",
+   "s1": "",
+   "s2": "MAYORAZGO"
+  },
+  "75": {
+   "name": "Paseo del Parque -  Aeropuerto (Exprés)",
+   "s1": "Aeropuerto",
+   "s2": "Paseo del Parque"
+  },
+  "76": {
+   "name": "CIRCULAR C6 - LA MILAGROSA",
+   "s1": "",
+   "s2": "R.SUAREZ"
+  },
+  "78": {
+   "name": "CIRCULAR C8 - CHURRIANA",
+   "s1": "",
+   "s2": "PZA. INMACULADA"
+  },
+  "91": {
+   "name": "Estación de Autobuses - Jardín Botánico. ",
+   "s1": "La Concepción",
+   "s2": "Estación de Autobuses"
+  },
+  "92": {
+   "name": "Bus Turístico. Línea Roja",
+   "s1": "",
+   "s2": "Estacion Autobuses"
+  },
+  "93": {
+   "name": "Bus Turístico Línea Azul Museos",
+   "s1": "",
+   "s2": "Estacion Autobuses"
+  }
+ }
+}

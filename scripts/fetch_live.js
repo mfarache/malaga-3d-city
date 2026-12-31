@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const EMT_URL = 'https://datosabiertos.malaga.eu/recursos/transporte/EMT/EMTlineasUbicaciones/lineasyubicaciones.geojson';
+const LINES_URL = 'https://datosabiertos.malaga.eu/recursos/transporte/EMT/EMTLineasYParadas/lineasyparadas.geojson';
 
 const outIdx = process.argv.indexOf('--out');
 const outDir = outIdx >= 0 ? process.argv[outIdx + 1] : 'public/data/live';
@@ -37,8 +38,31 @@ async function fetchBuses() {
   return { fetchedAt: new Date().toISOString(), buses };
 }
 
+// Line metadata — terminus names per direction. Verified against stop
+// itineraries: sentido 1 runs toward cabeceraVuelta, sentido 2 toward
+// cabeceraIda (e.g. L75 s2 starts at "Aeropuerto - Llegadas").
+async function fetchLines() {
+  const res = await fetch(LINES_URL);
+  if (!res.ok) throw new Error(`EMT lines ${res.status}`);
+  const arr = await res.json();
+  const lines = {};
+  for (const l of arr) {
+    const key = String(l.codLineaStr ?? l.codLinea ?? '').replace(/\.0$/, '');
+    if (!key) continue;
+    lines[key] = { name: l.nombreLinea || '', s1: l.cabeceraVuelta || '', s2: l.cabeceraIda || '' };
+  }
+  console.log(`EMT lines: ${Object.keys(lines).length}`);
+  return { fetchedAt: new Date().toISOString(), lines };
+}
+
 async function main() {
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, 'buses.geojson'), JSON.stringify(await fetchBuses(), null, 1));
+  let fail = 0;
+  for (const [file, fn] of [['buses.geojson', fetchBuses], ['emt_lines.json', fetchLines]]) {
+    try {
+      fs.writeFileSync(path.join(outDir, file), JSON.stringify(await fn(), null, 1));
+    } catch (e) { fail++; console.error(`${file}: ${e.message}`); }
+  }
+  if (fail === 2) process.exit(1);
 }
-main().catch((e) => { console.error(e.message); process.exit(1); });
+main();
