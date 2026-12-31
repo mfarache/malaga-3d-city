@@ -1,0 +1,3 @@
+# Netlify / Cloudflare Pages: proxy the CORS-less EMT feed under a same-origin
+# path so the live bus layer works without external relays (see live_layer.js).
+/emt-live https://datosabiertos.malaga.eu/recursos/transporte/EMT/EMTlineasUbicaciones/lineasyubicaciones.geojson 200

@@ -13,6 +13,7 @@ An interactive 3D digital twin of Málaga, Spain, built with [Three.js](https://
 - **Muelle Uno + Palmeral de las Sorpresas** — the 376 m wavy pergola on bamboo-cluster supports with 251 hanging slats, palm grove, quay promenade, awnings, market stalls and moored yachts
 - **Río Guadalmedina** — sunken concrete channel with central stream, bank railings, level bridge decks and a bowstring-arch footbridge
 - **Living city** — traffic on real road lanes, animated pedestrians, street life, harbor boats and cranes, flying gulls, a border collie
+- **Live data** — real EMT bus positions (updated ~every minute, interpolated between polls). Click the `EN VIVO` status for a live city map — clicking any bus flies the camera to it and pings it with a beacon
 - **Atmosphere** — time-of-day presets (Mediodía, Tarde, Atardecer, Noche, day cycle), sun rays, SSR, height fog, bloom
 - **Explore modes** — orbit camera, cinematic flythrough, guided tour with narration, seagull fly mode (`Gaviota`), first-person walk mode (`Paseo`)
 - **POI layer** — 33 landmark pins projected live to screen with label collision avoidance; minimap + compass
@@ -45,6 +46,8 @@ which runs:
 | `fetch-lidar` | IGN WCS MDT (5 m) + MDS building heights | `terrain_grid.json`, per-building `h` |
 
 The fetched JSON/JPG assets are committed so the app runs without the pipeline; re-run `npm run setup` only to refresh data.
+
+**Live feeds:** the EMT feed sends no CORS headers, so the client fetches it through a same-origin path, `emt-live`, that each host proxies to the upstream GeoJSON — `vite.config.js` (`server.proxy`) in dev, `vercel.json` on Vercel, `public/_redirects` on Netlify/Cloudflare Pages. If that path isn't proxied (e.g. GitHub Pages), it tries public CORS relays, then the bundled `public/data/live/buses.geojson` snapshot (refresh with `npm run fetch-live` at build time).
 
 ## Project structure
 

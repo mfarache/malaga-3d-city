@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/emt-live",
+      "destination": "https://datosabiertos.malaga.eu/recursos/transporte/EMT/EMTlineasUbicaciones/lineasyubicaciones.geojson"
+    }
+  ]
+}

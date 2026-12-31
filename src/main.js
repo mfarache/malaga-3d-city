@@ -11,6 +11,7 @@ import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js'
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
 import { createGull } from './core/gull.js';
 import { createDog } from './core/dog.js';
+import { buildLiveLayer } from './core/live_layer.js';
 import { MalagaUI } from './ui/ui.js';
 import { projectToLocal, localToLonLat, getTerrainElevation, calculateRingArea, setTerrainGrid } from './geo/projection.js';
 
@@ -234,6 +235,9 @@ async function init() {
 
   // 8d. Animated pedestrians (rigged GLB people on footpaths, stops & beach)
   const pedestrians = buildPedestrians(scene, roadsData, servicesData, poisData);
+
+  // 8e. Live city layer — real EMT bus positions
+  const liveLayer = buildLiveLayer(scene);
 
   // 9. Initialize Interactive UI
   setProgress(98, 'Activando interfaz de usuario y controles de vuelo...');
@@ -596,6 +600,8 @@ async function init() {
       const k = Math.min(1, em * 1.5);
       traffic.headMat.emissiveIntensity = k * 3.0;
       traffic.tailMat.emissiveIntensity = k * 2.2;
+      liveLayer.headMat.emissiveIntensity = k * 3.0;
+      liveLayer.tailMat.emissiveIntensity = k * 2.2;
     }
   }
 
@@ -717,6 +723,8 @@ async function init() {
         pedestrians.setVisible(visible);
       } else if (layerName === 'hospitals' || layerName === 'metro' || layerName === 'taxi' || layerName === 'bus') {
         if (serviceLayers[layerName]) serviceLayers[layerName].visible = visible;
+      } else if (layerName === 'emtLive') {
+        liveLayer.setVisible('buses', visible);
       }
     },
     onServiceLayerChange: (key) => {
@@ -736,6 +744,27 @@ async function init() {
       const dist = 140;
       const camPos = new THREE.Vector3(x + dist * 0.6, elev + 80, z + dist * 0.6);
       flyTo.flyTo(camPos, new THREE.Vector3(x, elev + 8, z), 2.0);
+    },
+    getLiveFrame: () => {
+      const st = liveLayer.status();
+      return {
+        img: orthoTexture?.image,
+        bounds: mmBounds,
+        age: st.busAge,
+        buses: [...liveLayer.buses.entries()]
+          .filter(([, b]) => b.cx != null)
+          .map(([id, b]) => ({ id: String(id), line: b.line, dir: b.dir, x: b.cx, z: b.cz }))
+      };
+    },
+    onSelectLiveBus: (bus) => {
+      stopCinematic();
+      closeGuide();
+      ui.toggleLiveMap(false);
+      const elev = getTerrainElevation(bus.x, bus.z);
+      const dist = 80;
+      const camPos = new THREE.Vector3(bus.x + dist * 0.6, elev + 140, bus.z + dist * 0.6);
+      flyTo.flyTo(camPos, new THREE.Vector3(bus.x, elev + 3, bus.z), 1.8);
+      liveLayer.pingBus(bus.id);
     }
   });
 
@@ -1106,7 +1135,7 @@ async function init() {
   });
 
   // Debug handle for inspection / tooling
-  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState };
+  window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState };
 
   // Hide loading overlay
   setProgress(100, '¡Málaga 3D listo!');
@@ -1226,6 +1255,7 @@ async function init() {
 
     // 3f. Living city: traffic, birds, shoreline foam, drifting clouds
     if (traffic) traffic.update(delta);
+    liveLayer.update(delta);
     if (pedestrians) pedestrians.update(delta, camera, controls.target);
     if (birds) birds.update(elapsed);
     if (harborLife.foamMat?.map) harborLife.foamMat.map.offset.x -= delta * 0.035;
@@ -1257,6 +1287,14 @@ async function init() {
     if (fpsTime >= 1.0) {
       const fps = frameCount / fpsTime;
       ui.updateStats(`WebGL • ${Math.round(fps)} FPS • Málaga, España (${totalVertices} vértices)`);
+      const ls = liveLayer.status();
+      if (ls.busAge != null) {
+        const age = `datos hace ${ls.busAge < 90 ? Math.max(1, Math.round(ls.busAge)) + ' s' : Math.round(ls.busAge / 60) + ' min'}`;
+        const retry = ls.pollAge != null && ls.pollAge > 160 ? ' · reintentando' : '';
+        ui.updateLive(`EN VIVO · ${ls.buses} autobuses EMT · ${age}${retry}`);
+      } else {
+        ui.updateLive('');
+      }
       // Dynamic resolution for the post chain: drop a step when struggling,
       // recover when there is headroom (hysteresis avoids oscillation)
       if (fps < 47 && postQualityIdx > 0) {

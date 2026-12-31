@@ -364,6 +364,136 @@ export class MalagaUI {
         font-family: monospace;
       }
 
+      .live-status {
+        font-size: 11px;
+        color: #4ade80;
+        font-family: monospace;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .live-status::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #4ade80;
+        box-shadow: 0 0 8px #4ade80;
+        flex-shrink: 0;
+        animation: live-pulse 1.6s ease-in-out infinite;
+      }
+
+      .live-status:empty { display: none; }
+
+      @keyframes live-pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.35; }
+      }
+
+      .live-status:not(:empty) { cursor: pointer; }
+      .live-status:not(:empty):hover { text-decoration: underline; }
+
+      /* Live map overlay */
+      .live-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(5, 14, 20, 0.72);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: auto;
+      }
+      .live-overlay.hidden { display: none; }
+
+      .live-map-card {
+        width: min(980px, 94%);
+        height: min(640px, 88%);
+        background: var(--glass-bg);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+      }
+
+      .live-map-head {
+        padding: 12px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--glass-border);
+        font-size: 13px;
+        color: #fff;
+      }
+      .live-map-head .live-map-age { color: var(--text-muted); margin-left: 8px; }
+
+      .live-map-close {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--glass-border);
+        color: #fff;
+        border-radius: 7px;
+        padding: 5px 12px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .live-map-close:hover { background: rgba(255, 255, 255, 0.18); }
+
+      .live-map-body { flex: 1; display: flex; min-height: 0; }
+
+      .live-bus-list {
+        width: 250px;
+        overflow-y: auto;
+        border-right: 1px solid var(--glass-border);
+        padding: 8px;
+        flex-shrink: 0;
+      }
+      .live-bus-list::-webkit-scrollbar { width: 6px; }
+      .live-bus-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 3px; }
+
+      .live-bus-row {
+        padding: 7px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 12.5px;
+        color: #e2e8f0;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .live-bus-row:hover, .live-bus-row.hovered { background: rgba(255, 255, 255, 0.1); }
+      .live-bus-row .line-badge {
+        min-width: 26px;
+        height: 18px;
+        border-radius: 4px;
+        background: var(--malaga-blue);
+        color: #fff;
+        font-size: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        padding: 0 4px;
+      }
+      .live-bus-row .bus-dir { margin-left: auto; color: var(--text-muted); font-size: 11px; }
+
+      .live-map-wrap { flex: 1; position: relative; }
+      .live-map-wrap canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        cursor: crosshair;
+      }
+
       /* Sidebar Toggle Floating Button */
       .sidebar-toggle-btn {
         position: absolute;
@@ -647,7 +777,13 @@ export class MalagaUI {
               <input type="checkbox" id="toggle-bus" checked />
               <span>Paradas de Bus EMT</span>
             </label>
+            <label class="layer-item">
+              <input type="checkbox" id="toggle-emtLive" checked />
+              <span>EMT en directo</span>
+            </label>
           </div>
+
+          <div class="live-status" id="live-status"></div>
 
           <div class="coord-readout" id="coord-readout">—</div>
 
@@ -705,6 +841,20 @@ export class MalagaUI {
       <!-- Gaviota fly mode hint -->
       <div class="gull-hint" id="gull-hint">Gaviota · W/S o ↑/↓: subir/bajar · A/D o ←/→: girar · Shift: acelerar · Espacio: aletear · Ratón: dirigir · G o Esc: salir</div>
       <div class="walk-hint" id="walk-hint">Paseo · W/S o ↑/↓: avanzar/retroceder · A/D o ←/→: girar · Shift: correr · Ratón: dirigir · C o Esc: salir</div>
+
+      <!-- Live EMT map overlay -->
+      <div class="live-overlay hidden" id="live-overlay">
+        <div class="live-map-card">
+          <div class="live-map-head">
+            <div><strong>EMT en directo</strong> · <span id="live-map-count"></span><span class="live-map-age" id="live-map-age"></span></div>
+            <button class="live-map-close" id="live-map-close">✕ Cerrar</button>
+          </div>
+          <div class="live-map-body">
+            <div class="live-bus-list" id="live-bus-list"></div>
+            <div class="live-map-wrap"><canvas id="live-map-canvas"></canvas></div>
+          </div>
+        </div>
+      </div>
     `;
     uiRoot.className = 'ui-root';
     this.container.appendChild(uiRoot);
@@ -831,12 +981,29 @@ export class MalagaUI {
       if (this.callbacks.onToggleLayer) this.callbacks.onToggleLayer('landmarks', e.target.checked);
     });
 
-    for (const name of ['hospitals', 'metro', 'taxi', 'bus', 'people']) {
+    for (const name of ['hospitals', 'metro', 'taxi', 'bus', 'people', 'emtLive']) {
       const el = this.container.querySelector(`#toggle-${name}`);
       if (el) el.addEventListener('change', (e) => {
         if (this.callbacks.onToggleLayer) this.callbacks.onToggleLayer(name, e.target.checked);
       });
     }
+
+    // Live map overlay: click the LIVE status to open; backdrop/✕/Esc closes
+    const liveStatus = this.container.querySelector('#live-status');
+    const liveOverlay = this.container.querySelector('#live-overlay');
+    if (liveStatus) liveStatus.addEventListener('click', () => this.toggleLiveMap(true));
+    liveOverlay.addEventListener('click', (e) => { if (e.target === liveOverlay) this.toggleLiveMap(false); });
+    this.container.querySelector('#live-map-close').addEventListener('click', () => this.toggleLiveMap(false));
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !liveOverlay.classList.contains('hidden')) this.toggleLiveMap(false);
+    });
+    const liveCanvas = this.container.querySelector('#live-map-canvas');
+    liveCanvas.addEventListener('click', (e) => this.liveMapPick(e));
+    liveCanvas.addEventListener('mousemove', (e) => {
+      const b = this.liveBusAt(e);
+      const id = b ? b.id : null;
+      if (id !== this._liveHover) { this._liveHover = id; this.drawLiveDots(); }
+    });
 
     // Service layer picker: selecting a chip lists that layer's locations
     // in the POI list (searchable, click-to-fly)
@@ -1093,5 +1260,128 @@ export class MalagaUI {
   updateStats(text) {
     const statsEl = this.container.querySelector('#render-stats');
     if (statsEl) statsEl.textContent = text;
+  }
+
+  updateLive(text) {
+    const el = this.container.querySelector('#live-status');
+    if (el) el.textContent = text;
+  }
+
+  /* ---------- Live EMT map overlay ---------- */
+
+  toggleLiveMap(open) {
+    const overlay = this.container.querySelector('#live-overlay');
+    overlay.classList.toggle('hidden', !open);
+    if (open) {
+      this._liveHover = null;
+      this._liveBusSig = '';
+      this.renderLiveMap();
+      this._liveTimer = setInterval(() => this.renderLiveMap(), 1500);
+    } else {
+      clearInterval(this._liveTimer);
+      this._liveTimer = null;
+    }
+  }
+
+  isLiveMapOpen() {
+    return !this.container.querySelector('#live-overlay').classList.contains('hidden');
+  }
+
+  liveFrame() {
+    return this.callbacks.getLiveFrame ? this.callbacks.getLiveFrame() : null;
+  }
+
+  liveProject(x, z, w, h, bounds) {
+    return [
+      (x - bounds.xMin) / (bounds.xMax - bounds.xMin) * w,
+      (z - bounds.zMin) / (bounds.zMax - bounds.zMin) * h
+    ];
+  }
+
+  renderLiveMap() {
+    if (!this.isLiveMapOpen()) return;
+    const frame = this.liveFrame();
+    if (!frame) return;
+    const { bounds, buses, age } = frame;
+
+    // Header
+    this.container.querySelector('#live-map-count').textContent = `${buses.length} autobuses`;
+    this.container.querySelector('#live-map-age').textContent =
+      age != null ? `· datos hace ${age < 90 ? Math.max(1, Math.round(age)) + ' s' : Math.round(age / 60) + ' min'}` : '';
+
+    // List — rebuilt only when the fleet set changes (keeps scroll/hover)
+    const sorted = [...buses].sort((a, b) => String(a.line).localeCompare(String(b.line), undefined, { numeric: true }) || String(a.id).localeCompare(String(b.id)));
+    const sig = sorted.map((b) => b.id + b.line).join(',');
+    if (sig !== this._liveBusSig) {
+      this._liveBusSig = sig;
+      const list = this.container.querySelector('#live-bus-list');
+      list.innerHTML = sorted.map((b) =>
+        `<div class="live-bus-row" data-bus="${b.id}"><span class="line-badge">${b.line}</span><span>Bus ${b.id}</span><span class="bus-dir">s${b.dir || '—'}</span></div>`
+      ).join('');
+      list.querySelectorAll('.live-bus-row').forEach((row) => {
+        row.addEventListener('click', () => {
+          const bus = this.liveFrame().buses.find((b) => b.id === row.dataset.bus);
+          if (bus && this.callbacks.onSelectLiveBus) this.callbacks.onSelectLiveBus(bus);
+        });
+      });
+    }
+
+    // Canvas
+    const canvas = this.container.querySelector('#live-map-canvas');
+    const wrap = canvas.parentElement;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0a141c';
+    ctx.fillRect(0, 0, w, h);
+    if (frame.img && frame.img.width) {
+      ctx.globalAlpha = 0.55;
+      try { ctx.drawImage(frame.img, 0, 0, w, h); } catch { /* texture not drawable */ }
+      ctx.globalAlpha = 1;
+    }
+    this._liveDots = new Map();
+    for (const b of buses) {
+      const [px, py] = this.liveProject(b.x, b.z, w, h, bounds);
+      this._liveDots.set(b.id, { px, py, bus: b });
+      const hovered = b.id === this._liveHover;
+      const hue = (parseInt(b.line, 10) || 7) * 47 % 360;
+      ctx.fillStyle = `hsl(${hue}, 72%, 58%)`;
+      ctx.beginPath();
+      ctx.arc(px, py, hovered ? 8 : 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = hovered ? '#38e8ff' : 'rgba(255,255,255,.85)';
+      ctx.lineWidth = hovered ? 2 : 1;
+      ctx.stroke();
+      ctx.fillStyle = '#0b1d26';
+      ctx.font = 'bold 8px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.line, px, py + 0.5);
+    }
+    // Highlight matching list row
+    this.container.querySelectorAll('.live-bus-row').forEach((r) =>
+      r.classList.toggle('hovered', r.dataset.bus === this._liveHover));
+  }
+
+  drawLiveDots() {
+    // Hover changed: repaint the map (list is signature-gated, so it's stable)
+    if (this.isLiveMapOpen()) this.renderLiveMap();
+  }
+
+  liveBusAt(e) {
+    if (!this._liveDots) return null;
+    const rect = e.target.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    let best = null, bestD = 14;
+    for (const d of this._liveDots.values()) {
+      const dist = Math.hypot(d.px - mx, d.py - my);
+      if (dist < bestD) { bestD = dist; best = d.bus; }
+    }
+    return best;
+  }
+
+  liveMapPick(e) {
+    const bus = this.liveBusAt(e);
+    if (bus && this.callbacks.onSelectLiveBus) this.callbacks.onSelectLiveBus(bus);
   }
 }
