@@ -6648,62 +6648,8 @@ export function buildWaterfrontPromenade(scene) {
   ].map(([x, z]) => new THREE.Vector3(x, 0, z));
   const pergCurve = new THREE.CatmullRomCurve3(pergPts);
   const pergLen = pergCurve.getLength();
-  const BEAM_Y = 9.3, SLAT_LEN = 14;
 
   const geos = [];
-  const nSlats = Math.round(pergLen / 1.5);
-  let beamCarry = 0;
-  for (let i = 0; i <= nSlats; i++) {
-    const t = Math.min(i / nSlats, 1);
-    const p = pergCurve.getPointAt(t);
-    const tan = pergCurve.getTangentAt(t);
-    // The beam snakes laterally a few metres either side of the path axis
-    const wave = Math.sin(t * Math.PI * 7.0 + 0.6) * 2.8;
-    const nlx = -tan.z, nlz = tan.x;
-    const bx = p.x + nlx * wave, bz = p.z + nlz * wave;
-    const elev = Math.max(elevWF(bx, bz), 0.5);
-
-    // Slat: thin 14 m blade cantilevering seaward, drooping 2-10 deg
-    const sx = tan.z, sz = -tan.x; // seaward normal
-    const droop = 0.02 + rand() * 0.11;
-    const slat = new THREE.BoxGeometry(SLAT_LEN, 0.55, 0.17);
-    slat.translate(SLAT_LEN / 2, 0, 0);
-    slat.rotateZ(-droop);
-    slat.rotateY(Math.atan2(-sz, sx));
-    slat.translate(bx, elev + BEAM_Y, bz);
-    geos.push(painted(slat, whiteCol));
-
-    // Box beam segments every ~8 m along the wavy spine
-    beamCarry += pergLen / nSlats;
-    if (beamCarry >= 7.5) {
-      beamCarry = 0;
-      const bw = 0.75 + rand() * 0.35;
-      const beam = new THREE.BoxGeometry(8.4, 1.55, bw);
-      beam.rotateY(Math.atan2(-tan.z, tan.x));
-      beam.translate(bx, elev + BEAM_Y + 0.7, bz);
-      geos.push(painted(beam, steelCol));
-    }
-
-    // 16 bamboo-cluster supports alternating the two parallel lines
-    const stIdx = Math.round((i / nSlats) * 31);
-    if (i > 0 && stIdx !== Math.round(((i - 1) / nSlats) * 31) && stIdx % 2 === 0 && stIdx <= 30 && stIdx > 0) {
-      const seaSide = (stIdx / 2) % 2 === 1;
-      const ox = seaSide ? sx * (SLAT_LEN - 1.2) : 0;
-      const oz = seaSide ? sz * (SLAT_LEN - 1.2) : 0;
-      const supH = seaSide ? BEAM_Y - 1.1 : BEAM_Y + 0.6;
-      const sElev = Math.max(elevWF(bx + ox, bz + oz), 0.5);
-      for (const [jx, jz] of [[-0.45, -0.3], [0.4, -0.45], [-0.15, 0.5], [0.5, 0.35]]) {
-        const col = new THREE.CylinderGeometry(0.13, 0.16, supH, 6);
-        col.translate(bx + ox + jx * 0.8, sElev + supH / 2, bz + oz + jz * 0.8);
-        geos.push(painted(col, steelCol));
-      }
-      // small cap plate
-      const cap = new THREE.BoxGeometry(1.6, 0.22, 1.6);
-      cap.translate(bx + ox, sElev + supH, bz + oz);
-      geos.push(painted(cap, steelCol));
-    }
-  }
-  console.log(`Palmeral pergola: ${nSlats} slats over ${pergLen.toFixed(0)} m`);
 
   // ============================================================
   // 2. PAVILIONS, WATER SHEET, BENCHES on the Palmeral
@@ -6758,7 +6704,9 @@ export function buildWaterfrontPromenade(scene) {
   // ============================================================
   // Quay water-edge line (from terrain probe), Pompidou end -> Farola end
   const muelleEdge = [
-    [588, -448], [582, -575], [561, -712], [536, -795]
+    [658, -557], [630, -620], [582, -700], [527, -800], [507, -900],
+    [540, -1000], [610, -1100], [607, -1200], [617, -1250], [682, -1310],
+    [680, -1360], [650, -1410], [608, -1450]
   ].map(([x, z]) => new THREE.Vector3(x, 0, z));
   const muelleCurve = new THREE.CatmullRomCurve3(muelleEdge);
   const muelleLen = muelleCurve.getLength();
@@ -6915,20 +6863,13 @@ export function buildWaterfrontPromenade(scene) {
     return g;
   })();
   const bollardSpots = [];
-  for (let s = 4; s < pergLen; s += 14) {
-    const p = pergCurve.getPointAt(s / pergLen);
-    const tan = pergCurve.getTangentAt(s / pergLen);
-    const sx = tan.z, sz = -tan.x;
-    const px = p.x + sx * (SLAT_LEN + 1.0), pz = p.z + sz * (SLAT_LEN + 1.0);
+  for (let s = 4; s < muelleLen; s += 14) {
+    const p = muelleCurve.getPointAt(s / muelleLen);
+    const tan = muelleCurve.getTangentAt(s / muelleLen);
+    const px = p.x - tan.z * 1.6, pz = p.z + tan.x * 1.6; // apron lip, just landward
     const e = elevWF(px, pz);
     if (e < -0.5 || e > 4) continue;
     bollardSpots.push([px, pz, Math.max(e, 1.3)]);
-  }
-  for (let s = 4; s < muelleLen; s += 14) {
-    const p = muelleCurve.getPointAt(s / muelleLen);
-    const e = elevWF(p.x, p.z);
-    if (e < -0.5 || e > 4) continue;
-    bollardSpots.push([p.x, p.z, Math.max(e, 1.3)]);
   }
   if (bollardSpots.length > 0) {
     const bollardMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.5 });
@@ -6944,27 +6885,25 @@ export function buildWaterfrontPromenade(scene) {
     group.add(bollards);
   }
 
-  // Moored yachts bow/stern-to along the Muelle Uno edge + a few by the Palmeral
+  // Moored yachts bow/stern-to along the Muelle Uno quay edge
   const yachtGeo = createMotorYachtGeometry({ length: 20, beam: 5.4, decks: 2 });
   const superyachtGeo = createMotorYachtGeometry({ length: 34, beam: 7.4, decks: 3 });
   const yachtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.18 });
   const yachtSpots = [];
   const superSpots = [];
+  let berth = 0;
   for (let s = 18; s < muelleLen - 25; s += 30) {
     const p = muelleCurve.getPointAt(s / muelleLen);
     const tan = muelleCurve.getTangentAt(s / muelleLen);
     const sx = tan.z, sz = -tan.x;
-    const spot = [p.x + sx * 13, p.z + sz * 13, Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.15];
+    let px = p.x + sx * 12, pz = p.z + sz * 12;
+    if (elevWF(px, pz) > 0.15) {
+      px = p.x - sx * 12; pz = p.z - sz * 12;             // flip to the water side
+      if (elevWF(px, pz) > 0.15) continue;              // no water either side
+    }
+    const spot = [px, pz, Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.15];
     // every third berth gets a superyacht — Muelle Uno's megayacht line-up
-    if (yachtSpots.length % 3 === 2) superSpots.push(spot); else yachtSpots.push(spot);
-  }
-  for (let s = 40; s < pergLen - 60; s += 42) {
-    const p = pergCurve.getPointAt(s / pergLen);
-    const tan = pergCurve.getTangentAt(s / pergLen);
-    const sx = tan.z, sz = -tan.x;
-    const px = p.x + sx * (SLAT_LEN + 7), pz = p.z + sz * (SLAT_LEN + 7);
-    if (elevWF(px, pz) > 0.2) continue; // must sit in water
-    yachtSpots.push([px, pz, Math.atan2(-tan.z, tan.x) + (rand() - 0.5) * 0.2]);
+    if (++berth % 3 === 0) superSpots.push(spot); else yachtSpots.push(spot);
   }
   if (yachtSpots.length > 0) {
     const yachts = new THREE.InstancedMesh(yachtGeo, yachtMat, yachtSpots.length);
