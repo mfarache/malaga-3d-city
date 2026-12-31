@@ -13,6 +13,8 @@
     "setup": "npm run fetch-data && npm run fetch-services && npm run optimize-data && npm run fetch-imagery && npm run fetch-lidar",
     "dev": "vite",
     "build": "vite build",
+    "build:cf": "npm run fetch-live && npm run build && node scripts/prune_dist.js",
+    "deploy:cf": "npm run build:cf && wrangler pages deploy dist --commit-dirty=true",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -22,6 +24,7 @@
   "devDependencies": {
     "puppeteer": "^26.3.0",
     "sharp": "^0.35.6",
-    "vite": "^7.3.6"
+    "vite": "^7.3.6",
+    "wrangler": "^4.177.0"
   }
 }

@@ -49,6 +49,22 @@ The fetched JSON/JPG assets are committed so the app runs without the pipeline; 
 
 **Live feeds:** the EMT feed sends no CORS headers, so the client fetches it through a same-origin path, `emt-live`, that each host proxies to the upstream GeoJSON — `vite.config.js` (`server.proxy`) in dev, `vercel.json` on Vercel, `public/_redirects` on Netlify/Cloudflare Pages. If that path isn't proxied (e.g. GitHub Pages), it tries public CORS relays, then the bundled `public/data/live/buses.geojson` snapshot (refresh with `npm run fetch-live` at build time).
 
+## Deploying — Cloudflare Pages + Function (no GitHub Actions needed)
+
+The `/emt-live` proxy ships as a **Pages Function** (`functions/emt-live.js` — a Worker bundled with the Pages project, 30 s edge cache, browser UA for the upstream WAF). It deploys automatically with the site; no separate Worker project required.
+
+**Option A — Cloudflare Git integration (automatic, recommended).** Cloudflare builds on its own infra, GitHub Actions is never involved:
+
+1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git** → pick `mfarache/malaga-3d-city`.
+2. Build settings: **Build command** `npm run build:cf`, **output dir** `dist`, env var `NODE_VERSION=22`.
+3. Deploy — every push to `main` now rebuilds on Cloudflare. `https://<project>.pages.dev/emt-live` serves live EMT positions.
+
+**Option B — manual from the laptop.** `npx wrangler login` once, then `npm run deploy:cf` (fetches a fresh bus snapshot, builds, `wrangler pages deploy dist`). For non-interactive use set `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`.
+
+`build:cf` runs `scripts/prune_dist.js` after the build: it strips pipeline intermediates (`buildings.json` is 33 MB — the app only fetches the `*_compact.json` derivatives) so no file hits Cloudflare's 25 MiB cap, and fails the build if anything oversized remains.
+
+Verify after deploy: `curl https://<project>.pages.dev/emt-live` should return GeoJSON; the app's `EN VIVO` line should read `datos hace <60 s` and dev console logs `[live] EMT source: emt-live`.
+
 ## Project structure
 
 ```

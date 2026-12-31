@@ -4,3 +4,15 @@ dist/
 .DS_Store
 *.log
 .vite/
+.wrangler/tmp/bundle-BnAuvJ.pid
+.wrangler/tmp/bundle-OTZHPR.pid
+.wrangler/tmp/pages-pTxsJt.pid
+.wrangler/tmp/pages-YC7JrK.pid
+.wrangler/tmp/pages-YC7JrK/_routes-0.5906558336630314.json
+.wrangler/tmp/pages-YC7JrK/functions-filepath-routing-config-0.09243722799536325.json
+.wrangler/tmp/pages-YC7JrK/functionsRoutes-0.08531088628365568.mjs
+.wrangler/tmp/pages-YC7JrK/functionsWorker-0.9953051790130923.js
+.wrangler/tmp/pages-pTxsJt/_routes-0.7517159875755881.json
+.wrangler/tmp/pages-pTxsJt/functions-filepath-routing-config-0.036100742508331174.json
+.wrangler/tmp/pages-pTxsJt/functionsRoutes-0.6752146955535273.mjs
+.wrangler/tmp/pages-pTxsJt/functionsWorker-0.2958413280342158.js
