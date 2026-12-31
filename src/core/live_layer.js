@@ -1,7 +1,9 @@
 /**
  * Live city layer — real EMT Málaga bus positions from datosabiertos.malaga.eu
- * (~60 s refresh, no key needed), rendered as bus GLB instances interpolated
- * between polls.
+ * (~60 s refresh, no key needed), rendered as bus GLB instances. Each bus is
+ * snapped onto its line/direction route (the same curve focusBus draws) and
+ * creeps forward along it between polls, eased back to each fresh fix; buses
+ * without route data keep the straight-line lerp between fixes.
  *
  * The feed sends no CORS headers, so the client tries in order:
  *   1. `emt-live` — same-origin path; the dev server (vite.config.js proxy)
@@ -25,6 +27,9 @@ const BUS_SOURCES = [
 ];
 const BUS_POLL_MS = 75_000;
 const MAX_BUSES = 240;
+const SNAP_MAX_M = 150;        // fixes further than this from the route = detour → lerp
+const BUS_SPEED = 4.5;         // m/s crawl along the route between polls (~16 km/h)
+const PREDICT_CAP_MS = 90_000; // cap dead reckoning past the last fix
 
 export function buildLiveLayer(scene, opts = {}) {
   const group = new THREE.Group();
@@ -60,6 +65,96 @@ export function buildLiveLayer(scene, opts = {}) {
     busTails.name = 'malaga_live_bus_tails';
     group.add(busMesh, busHeads, busTails);
   });
+
+  // ---------- route index (line|dir → densified route polyline) ----------
+  // Sampled from the same CatmullRomCurve3 through the stops that focusBus
+  // renders, so simulated buses follow the route tube exactly.
+  const routeIndex = new Map(); // "line|dir" -> { p: Float32Array xz pairs, n, ds, total }
+  const rp = { x: 0, z: 0, tx: 0, tz: 0 }; // scratch for routePoint
+
+  function setRoutes(lines) {
+    routeIndex.clear();
+    if (!lines) return;
+    for (const [line, L] of Object.entries(lines)) {
+      for (const dir of [1, 2]) {
+        const stops = L['r' + dir];
+        if (!Array.isArray(stops) || stops.length < 2) continue;
+        const curve = new THREE.CatmullRomCurve3(
+          stops.map(([lon, lat]) => {
+            const [x, z] = projectToLocal(lon, lat);
+            return new THREE.Vector3(x, 0, z);
+          })
+        );
+        const total = curve.getLength();
+        if (!(total > 0)) continue;
+        const div = Math.max(48, Math.min(4000, Math.round(total / 15))); // ~15 m spacing
+        const sp = curve.getSpacedPoints(div); // div+1 points, uniform arc spacing
+        const p = new Float32Array((div + 1) * 2);
+        sp.forEach((v, i) => { p[i * 2] = v.x; p[i * 2 + 1] = v.z; });
+        routeIndex.set(`${line}|${dir}`, { p, n: div + 1, ds: total / div, total });
+      }
+    }
+  }
+
+  // Arc-length position of (x,z) projected on a route polyline: closest
+  // sample, refined by projecting onto its two adjacent segments.
+  function projectOnRoute(route, x, z) {
+    let bi = 0, bd2 = Infinity;
+    for (let i = 0; i < route.n; i++) {
+      const dx = x - route.p[i * 2], dz = z - route.p[i * 2 + 1];
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bd2) { bd2 = d2; bi = i; }
+    }
+    let bs = bi * route.ds, bd = Math.sqrt(bd2);
+    for (const j of [bi - 1, bi]) {
+      if (j < 0 || j >= route.n - 1) continue;
+      const ax = route.p[j * 2], az = route.p[j * 2 + 1];
+      const ex = route.p[j * 2 + 2] - ax, ez = route.p[j * 2 + 3] - az;
+      const ee = ex * ex + ez * ez;
+      const t = ee > 0 ? Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / ee)) : 0;
+      const dx = x - (ax + ex * t), dz = z - (az + ez * t);
+      const d = Math.hypot(dx, dz);
+      if (d < bd) { bd = d; bs = (j + t) * route.ds; }
+    }
+    return { s: bs, dist: bd };
+  }
+
+  // Position + forward tangent at arc-length s on a route polyline.
+  function routePoint(route, s, out) {
+    const f = Math.min(route.n - 1, Math.max(0, s / route.ds));
+    const i = Math.min(route.n - 2, Math.floor(f));
+    const t = f - i;
+    out.x = route.p[i * 2] + (route.p[i * 2 + 2] - route.p[i * 2]) * t;
+    out.z = route.p[i * 2 + 1] + (route.p[i * 2 + 3] - route.p[i * 2 + 1]) * t;
+    const a = Math.max(0, i - 1), c = Math.min(route.n - 1, i + 2); // central difference
+    out.tx = route.p[c * 2] - route.p[a * 2];
+    out.tz = route.p[c * 2 + 1] - route.p[a * 2 + 1];
+    return out;
+  }
+
+  // Anchor a bus fix onto its route as arc-length d at time t0. Between polls
+  // update() dead-reckons the anchor forward at BUS_SPEED while the bus is
+  // believed moving, so motion is continuous and each fix quietly re-anchors.
+  function updateBusRoute(b, r, x, z, now) {
+    const key = r.line && r.dir ? `${r.line}|${r.dir}` : null;
+    const route = key ? routeIndex.get(key) : null;
+    const p = route ? projectOnRoute(route, x, z) : null;
+    if (!p || p.dist > SNAP_MAX_M) {
+      if (b.route) { b.x0 = b.cx; b.z0 = b.cz; } // hand lerp off from the rendered spot
+      b.route = null; b.routeKey = null;
+      return;
+    }
+    if (b.routeKey !== key || b.dRender == null) {
+      b.dRender = p.s;
+      routePoint(route, p.s, rp);
+      b.cx = rp.x; b.cz = rp.z;
+      b.moving = true; // assume rolling until a fix proves otherwise
+    } else {
+      b.moving = p.s - b.d > 5; // fix advanced >5 m since last poll
+    }
+    b.d = p.s; b.t0 = now;
+    b.route = route; b.routeKey = key;
+  }
 
   async function fetchJson(url, timeoutMs = 12_000) {
     const ctl = new AbortController();
@@ -121,6 +216,7 @@ export function buildLiveLayer(scene, opts = {}) {
     if (!data) return;
     busLastOk = Date.now();
     busFetchedAt = data.fetchedAt;
+    const now = Date.now();
     // shift snapshots: current -> previous, fresh -> current
     for (const b of buses.values()) {
       b.x0 = b.x1; b.z0 = b.z1;
@@ -138,6 +234,7 @@ export function buildLiveLayer(scene, opts = {}) {
         if (dx * dx + dz * dz > 4) b.yaw = Math.atan2(-dz, dx); // yaw = atan2(-t.z, t.x)
         b.x1 = x; b.z1 = z; b.y = y; b.line = r.line; b.dir = r.dir; b.at = r.at; b.missing = 0;
       }
+      updateBusRoute(b, r, x, z, now);
     }
     // drop buses absent for several polls (out of service)
     for (const [id, b] of buses) if (b.missing > 6) buses.delete(id);
@@ -214,9 +311,23 @@ export function buildLiveLayer(scene, opts = {}) {
       busLerp += delta * 1000;
       const t = Math.min(1, busLerp / busPollMs);
       const e = t * t * (3 - 2 * t); // smoothstep, same feel as camera tween
+      const chase = 1 - Math.exp(-delta / 4); // ~4 s constant easing fixes in smoothly
       for (const b of buses.values()) {
-        b.cx = b.x0 + (b.x1 - b.x0) * e;
-        b.cz = b.z0 + (b.z1 - b.z0) * e;
+        if (b.route) {
+          // dead-reckon the anchor forward along the route polyline (already
+          // ordered in travel direction); dRender trails it, so corrections
+          // from each fresh fix land smoothly instead of snapping
+          const age = Math.min(now - b.t0, PREDICT_CAP_MS);
+          const dPred = b.moving ? Math.min(b.route.total, b.d + BUS_SPEED * age / 1000) : b.d;
+          b.dRender += (dPred - b.dRender) * chase;
+          routePoint(b.route, b.dRender, rp);
+          b.cx = rp.x; b.cz = rp.z;
+          b.y = getTerrainElevation(rp.x, rp.z) + 0.16;
+          if (rp.tx * rp.tx + rp.tz * rp.tz > 1e-4) b.yaw = Math.atan2(-rp.tz, rp.tx);
+        } else {
+          b.cx = b.x0 + (b.x1 - b.x0) * e;
+          b.cz = b.z0 + (b.z1 - b.z0) * e;
+        }
       }
     }
     if (busMesh && buses.size) {
@@ -279,5 +390,5 @@ export function buildLiveLayer(scene, opts = {}) {
     };
   }
 
-  return { group, update, status, setVisible, pingBus, focusBus, clearBusFocus, headMat, tailMat, buses };
+  return { group, update, status, setVisible, pingBus, focusBus, clearBusFocus, headMat, tailMat, buses, setRoutes };
 }

@@ -246,8 +246,9 @@ async function init() {
   // 8d. Animated pedestrians (rigged GLB people on footpaths, stops & beach)
   const pedestrians = buildPedestrians(scene, roadsData, servicesData, poisData);
 
-  // 8e. Live city layer — real EMT bus positions
+  // 8e. Live city layer — real EMT bus positions, dead-reckoned along line routes
   const liveLayer = buildLiveLayer(scene);
+  liveLayer.setRoutes(emtLines?.lines);
 
   // 9. Initialize Interactive UI
   setProgress(98, t('load.ui'));
