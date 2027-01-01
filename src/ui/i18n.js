@@ -115,6 +115,14 @@ const MESSAGES = {
     'ride.tip': 'Arrastra para mirar · Esc para bajar',
     'ride.bus': '🚌 Línea {line} · Bus {id}',
 
+    'wx.title': 'Tiempo real (Open-Meteo) · clic para cambiar condición',
+    'wx.clear': 'Despejado',
+    'wx.clouds': 'Nublado',
+    'wx.fog': 'Niebla',
+    'wx.rain': 'Lluvia',
+    'wx.snow': 'Nieve',
+    'wx.storm': 'Tormenta',
+
     'guide.progress': 'RECORRIDO GUIADO · PARADA {i} / {n}',
     'guide.prev': '← Anterior',
     'guide.next': 'Siguiente →',
@@ -294,6 +302,14 @@ const MESSAGES = {
     'ride.exit': 'Get off',
     'ride.tip': 'Drag to look around · Esc to get off',
     'ride.bus': '🚌 Line {line} · Bus {id}',
+
+    'wx.title': 'Live weather (Open-Meteo) · click to force a condition',
+    'wx.clear': 'Clear',
+    'wx.clouds': 'Cloudy',
+    'wx.fog': 'Fog',
+    'wx.rain': 'Rain',
+    'wx.snow': 'Snow',
+    'wx.storm': 'Storm',
 
     'guide.progress': 'GUIDED TOUR · STOP {i} / {n}',
     'guide.prev': '← Previous',

@@ -1039,6 +1039,7 @@ export class MalagaUI {
             </label>
           </div>
 
+          <div class="live-status" id="weather-chip" data-i18n-title="wx.title"></div>
           <div class="live-status" id="live-status"></div>
           <div class="live-status" id="live-ships"></div>
 
@@ -1282,6 +1283,12 @@ export class MalagaUI {
         if (this.callbacks.onToggleLayer) this.callbacks.onToggleLayer(name, e.target.checked);
       });
     }
+
+    // Weather chip: click cycles live → forced conditions
+    const weatherChip = this.container.querySelector('#weather-chip');
+    if (weatherChip) weatherChip.addEventListener('click', () => {
+      if (this.callbacks.onWeatherCycle) this.callbacks.onWeatherCycle();
+    });
 
     // Live map overlay: click the LIVE status to open; backdrop/✕/Esc closes
     const liveStatus = this.container.querySelector('#live-status');
@@ -1764,6 +1771,11 @@ export class MalagaUI {
 
   updateLive(text) {
     const el = this.container.querySelector('#live-status');
+    if (el) el.textContent = text;
+  }
+
+  updateWeather(text) {
+    const el = this.container.querySelector('#weather-chip');
     if (el) el.textContent = text;
   }
 

@@ -12,6 +12,7 @@ import { buildExtraLandmarks } from './core/extra_landmarks.js';
 import { createGull } from './core/gull.js';
 import { createDog } from './core/dog.js';
 import { buildLiveLayer } from './core/live_layer.js';
+import { buildWeatherLayer } from './core/weather_layer.js';
 import { MalagaUI } from './ui/ui.js';
 import { t } from './ui/i18n.js';
 import { projectToLocal, localToLonLat, getTerrainElevation, calculateRingArea, setTerrainGrid } from './geo/projection.js';
@@ -713,6 +714,7 @@ async function init() {
   function applyAuxLighting(preset) {
     const em = preset.emissiveIntensity ?? 0;
     currentEmissive = em;
+    const wet = Math.max(THREE.MathUtils.clamp(em * 0.9, 0, 1), wx.wet);
     if (cityResult?.wallMats) {
       for (const m of cityResult.wallMats) m.emissiveIntensity = em;
     }
@@ -733,7 +735,7 @@ async function init() {
       for (const gm of glassMats) gm.emissiveIntensity = Math.min(1, em * 1.2) * 0.9;
     }
     // Wet streets (SSR) at dusk/night + height fog (dawn/haze)
-    if (ssrPass) ssrPass.uniforms.uWet.value = THREE.MathUtils.clamp(em * 0.9, 0, 1);
+    if (ssrPass) ssrPass.uniforms.uWet.value = wet;
     if (heightFogPass) {
       heightFogPass.uniforms.uFogColor.value.copy(scene.fog.color);
       heightFogPass.uniforms.uFogDensity.value = preset.haze ?? 0.0003;
@@ -761,13 +763,156 @@ async function init() {
     const next = CYCLE_FRAMES[(i + 1) % CYCLE_FRAMES.length];
     const f = THREE.MathUtils.smoothstep(t / cur.duration, 0, 1);
     const preset = lerpPreset(cur.preset, next.preset, f);
-    setSun(preset, false);
+    basePreset = preset;
+    setSun(weatherize(preset), false);
     applyAuxLighting(preset);
     envRebuildTimer += delta;
     if (envRebuildTimer > 0.4) {
       envRebuildTimer = 0;
-      setSun(preset, true);
+      setSun(weatherize(preset), true);
     }
+  }
+
+  // --- Live weather (Open-Meteo, keyless + CORS-open like the EMT/AIS
+  // feeds) + manual force modes. `wx` is the smoothed applied state, `wxT`
+  // the target — every setSun goes through weatherize() so conditions layer
+  // on top of the active time-of-day preset.
+  const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=36.7213&longitude=-4.4213&current=weather_code,temperature_2m,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Europe%2FMadrid';
+  const WX_SOURCES = [WX_URL, 'data/live/weather.json']; // snapshot via fetch-live
+  const WX_MODES = ['live', 'clear', 'clouds', 'rain', 'snow', 'storm'];
+  const WX_ICON = { clear: '☀️', clouds: '⛅', fog: '🌫️', rain: '🌧️', snow: '❄️', storm: '⛈️' };
+  let weatherLayer = null;
+  let weatherMode = 'live';
+  let wxLive = null;
+  let wxLastPoll = -Infinity;
+  let wxEnvTimer = 0;
+  let windPhase = 0;
+  const wx = { cloud: 0, dim: 1, hazeAdd: 0, fogK: 1, wet: 0, wind: 3, precip: null, precipI: 0, storm: 0 };
+  const wxT = { ...wx };
+  let basePreset = SUN_PRESETS.afternoon; // latest un-weatherized preset
+
+  // WMO weather code → target scene state
+  function wxFromCode(code, cloudCover = 50, wind = 3, precipMm = 0) {
+    const w = { cloud: 0, dim: 1, hazeAdd: 0, fogK: 1, wet: 0, wind, precip: null, precipI: 0, storm: 0 };
+    if (code == null) return w;
+    if (code >= 95) {
+      Object.assign(w, { cloud: 0.75, dim: 0.3, hazeAdd: 0.0007, fogK: 2.4, wet: 0.8, precip: 'rain', precipI: 1, storm: 1 });
+    } else if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+      Object.assign(w, { cloud: 0.65, dim: 0.55, hazeAdd: 0.0007, fogK: 2, wet: 0.25, precip: 'snow', precipI: 0.85 });
+    } else if (code >= 80 || (code >= 61 && code <= 67) || (code >= 51 && code <= 57)) {
+      const i = code >= 80 || code >= 63 ? 0.9 : 0.55;
+      Object.assign(w, { cloud: 0.6, dim: 0.38, hazeAdd: 0.0005, fogK: 2, wet: 0.6, precip: 'rain', precipI: i });
+    } else if (code === 45 || code === 48) {
+      Object.assign(w, { cloud: 0.55, dim: 0.45, hazeAdd: 0.0013, fogK: 6, wet: 0.15 });
+    } else if (code >= 2) {
+      Object.assign(w, { cloud: Math.min(0.7, 0.15 + cloudCover / 140), dim: 0.62, hazeAdd: 0.00018, fogK: 1.3 });
+    }
+    if (w.precip === 'rain' && precipMm > 0) w.precipI = Math.min(1, 0.45 + precipMm * 0.35);
+    return w;
+  }
+
+  const WX_FORCE = {
+    clear:  { cloud: 0, dim: 1, hazeAdd: 0, fogK: 1, wet: 0, wind: 2, precip: null, precipI: 0, storm: 0 },
+    clouds: { cloud: 0.55, dim: 0.6, hazeAdd: 0.0002, fogK: 1.4, wet: 0, wind: 4, precip: null, precipI: 0, storm: 0 },
+    rain:   { cloud: 0.65, dim: 0.38, hazeAdd: 0.0006, fogK: 2.1, wet: 0.65, wind: 6, precip: 'rain', precipI: 0.9, storm: 0 },
+    snow:   { cloud: 0.65, dim: 0.55, hazeAdd: 0.0007, fogK: 2, wet: 0.25, wind: 3, precip: 'snow', precipI: 0.9, storm: 0 },
+    storm:  { cloud: 0.75, dim: 0.28, hazeAdd: 0.0008, fogK: 2.5, wet: 0.85, wind: 9, precip: 'rain', precipI: 1, storm: 1 }
+  };
+
+  function recomputeWxT() {
+    Object.assign(wxT, weatherMode === 'live'
+      ? wxFromCode(wxLive?.code, wxLive?.cloud, wxLive?.wind, wxLive?.precip)
+      : WX_FORCE[weatherMode]);
+  }
+
+  // Layers current weather on top of a time-of-day preset
+  function weatherize(p) {
+    return {
+      ...p,
+      cloudCoverage: Math.min(1, Math.max(p.cloudCoverage ?? 0.2, wx.cloud)),
+      sunIntensity: (p.sunIntensity ?? 1) * wx.dim,
+      haze: (p.haze ?? 0.0003) + wx.hazeAdd,
+      fogDensity: (p.fogDensity ?? 0.00012) * wx.fogK,
+      envIntensity: (p.envIntensity ?? 0.3) * (0.55 + 0.45 * wx.dim)
+    };
+  }
+
+  function applySun(p, rebuild) {
+    const wp = weatherize(p);
+    setSun(wp, rebuild);
+    applyAuxLighting(wp);
+  }
+
+  async function pollWeather() {
+    wxLastPoll = Date.now();
+    for (const src of WX_SOURCES) {
+      try {
+        const res = await fetch(src, { cache: 'no-store' });
+        const json = res.ok ? await res.json() : null;
+        const c = json?.current;
+        if (!c) continue;
+        wxLive = {
+          code: +c.weather_code, temp: +c.temperature_2m,
+          cloud: +c.cloud_cover || 0, wind: +c.wind_speed_10m || 0,
+          windDir: +c.wind_direction_10m || 0, precip: +c.precipitation || 0
+        };
+        if (weatherMode === 'live') recomputeWxT();
+        return;
+      } catch { /* try next source */ }
+    }
+  }
+
+  function wxChipText() {
+    if (weatherMode !== 'live') return `${WX_ICON[weatherMode]} ${t('wx.' + weatherMode)}`;
+    if (!wxLive) return '🛰️ …';
+    const kind = wx.storm > 0.4 ? 'storm' : (wxT.precip || (wxT.fogK > 3 ? 'fog' : (wxT.cloud > 0.3 ? 'clouds' : 'clear')));
+    return `● LIVE · ${WX_ICON[kind]} ${wxLive.temp != null ? Math.round(wxLive.temp) + '°' : ''}`;
+  }
+
+  // Per-frame: ease wx → wxT, drive the FX layer + wind/sea coupling, and
+  // re-apply the base preset while a transition is still converging so the
+  // lighting fades with the weather instead of snapping on preset changes.
+  function updateWeatherFx(delta, elapsed) {
+    const k = Math.min(1, delta * 0.7);
+    wx.cloud += (wxT.cloud - wx.cloud) * k;
+    wx.dim += (wxT.dim - wx.dim) * k;
+    wx.hazeAdd += (wxT.hazeAdd - wx.hazeAdd) * k;
+    wx.fogK += (wxT.fogK - wx.fogK) * k;
+    wx.wet += (wxT.wet - wx.wet) * k;
+    wx.wind += (wxT.wind - wx.wind) * k;
+    wx.storm += (wxT.storm - wx.storm) * k;
+    if (wxT.precip !== wx.precip) {
+      wx.precipI += (0 - wx.precipI) * k;
+      if (wx.precipI < 0.05) wx.precip = wxT.precip;
+    } else {
+      wx.precipI += (wxT.precipI - wx.precipI) * k;
+    }
+    const rad = (wxLive?.windDir ?? 180) * Math.PI / 180; // wind FROM → TO
+    const wxv = -Math.sin(rad) * wx.wind, wzv = Math.cos(rad) * wx.wind;
+    weatherLayer?.setPrecip(wx.precip, wx.precipI, wxv, wzv, wx.storm);
+    weatherLayer?.update(delta, camera, elapsed, controls.target);
+
+    // wind → tree sway speed + sea chop
+    windPhase += delta * (0.7 + wx.wind * 0.1);
+    if (vegResult?.windTime) vegResult.windTime.value = windPhase;
+    if (seaMesh?.material?.uniforms?.distortionScale) {
+      seaMesh.material.uniforms.distortionScale.value = 3.0 + wx.wind * 0.08 + wx.storm * 1.6;
+    }
+
+    // While a transition is still converging, keep re-applying the preset
+    // (uniform writes only; throttled env rebuild like the day cycle)
+    const moving = Math.abs(wxT.dim - wx.dim) > 0.004 || Math.abs(wxT.cloud - wx.cloud) > 0.004 ||
+      Math.abs(wxT.hazeAdd - wx.hazeAdd) > 0.00002 || Math.abs(wxT.wet - wx.wet) > 0.004 ||
+      Math.abs(wxT.fogK - wx.fogK) > 0.01;
+    if ((moving || wx.storm > 0.02) && !cycleActive) {
+      applySun(basePreset, false);
+      wxEnvTimer += delta;
+      if (wxEnvTimer > 0.6) {
+        wxEnvTimer = 0;
+        applySun(basePreset, true);
+      }
+    }
+    if (weatherMode === 'live' && Date.now() - wxLastPoll > 600_000) pollWeather();
   }
 
   // Flat view of a vessel record for the overlay map, detail card and 3D HUD
@@ -849,8 +994,8 @@ async function init() {
           ui.setActiveSun('cycle');
         } else {
           const p = SUN_PRESETS[lastSunKey] || SUN_PRESETS.afternoon;
-          setSun(p, true);
-          applyAuxLighting(p);
+          basePreset = p;
+          applySun(p, true);
           ui.setActiveSun(lastSunKey);
         }
         return;
@@ -859,8 +1004,8 @@ async function init() {
       lastSunKey = sunKey;
       const preset = SUN_PRESETS[sunKey];
       if (!preset) return;
-      setSun(preset, true);
-      applyAuxLighting(preset);
+      basePreset = preset;
+      applySun(preset, true);
     },
     onToggleLayer: (layerName, visible) => {
       if (!(layerName in wantedLayers)) return;
@@ -947,7 +1092,13 @@ async function init() {
       ui.showShipHud(ship);
     },
     onRideShip: (ship) => startRide('ship', ship.id),
-    onEndRide: () => endRide()
+    onEndRide: () => endRide(),
+    onWeatherCycle: () => {
+      weatherMode = WX_MODES[(WX_MODES.indexOf(weatherMode) + 1) % WX_MODES.length];
+      recomputeWxT();
+      if (weatherMode === 'live' && !wxLive) wxLastPoll = -Infinity;
+      ui.updateWeather(wxChipText());
+    }
   });
 
   // Configure POI click selection to fly camera to landmark
@@ -1443,14 +1594,15 @@ async function init() {
       _shadowLastT = elapsed;
     }
 
-    // 3c. Vegetation wind sway
-    if (vegResult?.windTime) vegResult.windTime.value = elapsed;
+    // 3c. Vegetation wind sway (phase accumulated with live wind speed)
+    if (vegResult?.windTime) vegResult.windTime.value = windPhase;
 
     // 3d. Distance-based LOD for building tiles
     updateBuildingLod();
 
     // 3e. Day/night cycle
     if (cycleActive) updateCycle(delta);
+    updateWeatherFx(delta, elapsed);
 
     // 3f. Living city: traffic, birds, shoreline foam, drifting clouds
     if (traffic) traffic.update(delta);
@@ -1496,6 +1648,7 @@ async function init() {
         ui.updateLive('');
         ui.updateShips(ls.ships ? t('live.ships', { n: ls.ships }) : '');
       }
+      ui.updateWeather(wxChipText());
       // Dynamic resolution for the post chain: drop a step when struggling,
       // recover when there is headroom (hysteresis avoids oscillation)
       if (fps < 47 && postQualityIdx > 0) {
@@ -1568,6 +1721,8 @@ async function init() {
       buildWaterFeatures(scene, naturalData, roadsData);
       beachSand = buildBeachSand(scene, naturalData);
       buildQuaySurfaces(scene, naturalData);
+      weatherLayer = buildWeatherLayer(scene, { getGround: getTerrainElevation });
+      pollWeather();
 
       setProgress(94, t('load.landmarks'));
       await frame();
@@ -1591,7 +1746,7 @@ async function init() {
 
       setProgress(100, t('load.done'));
       // Debug handle for inspection / tooling
-      window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, startRide, endRide, isRide: () => rideMode, getTerrainElevation, projectToLocal, startGuidedTour };
+      window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, startRide, endRide, isRide: () => rideMode, getTerrainElevation, projectToLocal, startGuidedTour, wxState: () => ({ mode: weatherMode, live: wxLive, applied: { ...wx } }), setWeather: (m) => { if (WX_MODES.includes(m)) { weatherMode = m; recomputeWxT(); ui.updateWeather(wxChipText()); } } };
       // Queued from the landing's "Recorrido guiado" CTA during loading
       if (window.__malagaPendingTour) { window.__malagaPendingTour = false; startGuidedTour(); }
     } catch (err) {

@@ -18,6 +18,7 @@ import path from 'node:path';
 const EMT_URL = 'https://datosabiertos.malaga.eu/recursos/transporte/EMT/EMTlineasUbicaciones/lineasyubicaciones.geojson';
 const LINES_URL = 'https://datosabiertos.malaga.eu/recursos/transporte/EMT/EMTLineasYParadas/lineasyparadas.geojson';
 const GTFS = 'https://datosabiertos.malaga.eu/recursos/transporte/EMT/lineasYHorarios';
+const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=36.7213&longitude=-4.4213&current=weather_code,temperature_2m,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Europe%2FMadrid';
 
 const outIdx = process.argv.indexOf('--out');
 const outDir = outIdx >= 0 ? process.argv[outIdx + 1] : 'public/data/live';
@@ -167,10 +168,19 @@ async function fetchLines() {
   return { fetchedAt: new Date().toISOString(), lines };
 }
 
+async function fetchWeather() {
+  const res = await fetch(WX_URL);
+  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
+  const json = await res.json();
+  if (!json?.current) throw new Error('Open-Meteo: empty current');
+  console.log(`Open-Meteo: code ${json.current.weather_code}, ${json.current.temperature_2m}°C`);
+  return { fetchedAt: new Date().toISOString(), current: json.current };
+}
+
 async function main() {
   fs.mkdirSync(outDir, { recursive: true });
   let fail = 0;
-  for (const [file, fn] of [['buses.geojson', fetchBuses], ['emt_lines.json', fetchLines]]) {
+  for (const [file, fn] of [['buses.geojson', fetchBuses], ['emt_lines.json', fetchLines], ['weather.json', fetchWeather]]) {
     try {
       fs.writeFileSync(path.join(outDir, file), JSON.stringify(await fn(), null, 1));
     } catch (e) { fail++; console.error(`${file}: ${e.message}`); }
