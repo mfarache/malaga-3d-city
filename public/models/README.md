@@ -29,3 +29,5 @@
   "Yacht", "Cruise Ship" and "Cargo Container Ship" by Mint
   (https://mint.gg/free-3d-models). License: CC0 1.0.
   All simplified with gltf-transform for real-time use.
+- `vehicles/scooter-rider.glb` — "Delivery Rider on Scooter" by Mint
+  (https://mint.gg/free-3d-models/delivery-rider-on-scooter). License: CC0 1.0.

@@ -5882,7 +5882,7 @@ export function buildTraffic(scene, roadsData, riverGuide = null) {
 
   const typeCounts = Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, v.length]));
   console.log(`Traffic: ${cars.length} moving vehicles (${JSON.stringify(typeCounts)}) on ${lanes.length} road lanes.`);
-  return { mesh, details, heads, tails, blobs, headMat, tailMat, update };
+  return { mesh, details, heads, tails, blobs, headMat, tailMat, update, lanes };
 }
 
 function createStreetTreeGeometry() {

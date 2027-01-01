@@ -60,6 +60,8 @@ const MESSAGES = {
     'nav.cine.title': 'Modo cine (P)',
     'nav.gull.title': 'Volar como una gaviota (G)',
     'nav.walk.title': 'Pasear con un perro (C)',
+    'nav.moto': 'Moto',
+    'nav.moto.title': 'Montar en scooter por las calles (M)',
     'nav.menu.title': 'Menú',
     'nav.menu.aria': 'Abrir menú',
     'nav.lang': 'Idioma',
@@ -109,6 +111,7 @@ const MESSAGES = {
     'cine.hint': 'Modo Cine · P o Esc para salir',
     'gull.hint': 'Gaviota · W/S o ↑/↓: subir/bajar · A/D o ←/→: girar · Shift: acelerar · Espacio: aletear · Ratón: dirigir · G o Esc: salir',
     'walk.hint': 'Paseo · W/S o ↑/↓: avanzar/retroceder · A/D o ←/→: girar · Shift: correr · Ratón: dirigir · C o Esc: salir',
+    'moto.hint': 'Moto · W/↑: acelerar · S/↓: frenar · A/D o ←/→: girar · Shift: sport · Espacio: freno fuerte · Ratón: dirigir · M o Esc: salir',
 
     'ride.board': '⛴ A bordo',
     'ride.exit': 'Bajar',
@@ -249,6 +252,8 @@ const MESSAGES = {
     'nav.cine.title': 'Cinema mode (P)',
     'nav.gull.title': 'Fly like a seagull (G)',
     'nav.walk.title': 'Stroll with a dog (C)',
+    'nav.moto': 'Moto',
+    'nav.moto.title': 'Ride a scooter through the streets (M)',
     'nav.menu.title': 'Menu',
     'nav.menu.aria': 'Open menu',
     'nav.lang': 'Language',
@@ -298,6 +303,7 @@ const MESSAGES = {
     'cine.hint': 'Cinema mode · P or Esc to exit',
     'gull.hint': 'Seagull · W/S or ↑/↓: up/down · A/D or ←/→: turn · Shift: boost · Space: flap · Mouse: steer · G or Esc: exit',
     'walk.hint': 'Stroll · W/S or ↑/↓: forward/back · A/D or ←/→: turn · Shift: run · Mouse: steer · C or Esc: exit',
+    'moto.hint': 'Scooter · W/↑: accelerate · S/↓: brake/reverse · A/D or ←/→: steer · Shift: sport · Space: hard brake · Mouse: steer · M or Esc: exit',
 
     'ride.board': '⛴ Ride aboard',
     'ride.exit': 'Get off',

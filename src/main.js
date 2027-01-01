@@ -11,6 +11,7 @@ import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js'
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
 import { createGull } from './core/gull.js';
 import { createDog } from './core/dog.js';
+import { buildMoto } from './core/moto.js';
 import { buildLiveLayer } from './core/live_layer.js';
 import { buildWeatherLayer } from './core/weather_layer.js';
 import { MalagaUI } from './ui/ui.js';
@@ -340,6 +341,7 @@ async function init() {
       stopCinematic();
       closeGuide();
       if (walkMode) toggleWalk(false);
+      if (motoMode) toggleMoto(false);
       if (rideMode) endRide();
       if (!gullRig) {
         gullRig = createGull();
@@ -447,6 +449,7 @@ async function init() {
       stopCinematic();
       closeGuide();
       if (gullMode) toggleGull(false);
+      if (motoMode) toggleMoto(false);
       if (rideMode) endRide();
       if (!walkRig) {
         walkRig = createDog();
@@ -542,6 +545,213 @@ async function init() {
     controls.target.copy(walkState.pos).addScaledVector(_wFwd, 6);
   }
 
+  // --- Moto ride mode: throttle/brake/lean scooter across the streets ---
+  let motoMode = false;
+  let motoRig = null;
+  let motoDrag = null;
+  let motoPrevFov = 55;
+  const motoKeys = new Set();
+  const motoState = {
+    pos: new THREE.Vector3(),
+    yaw: 0, speed: 0, steer: 0, lean: 0, pitchK: 0, loaded: false
+  };
+  const MOTO_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space']);
+  const _mFwd = new THREE.Vector3();
+  const _mUp = new THREE.Vector3();
+  const _mDesired = new THREE.Vector3();
+  const _mLook = new THREE.Vector3();
+
+  function toggleMoto(on) {
+    if (on === motoMode) return;
+    motoMode = on;
+    if (on) {
+      stopCinematic();
+      closeGuide();
+      if (gullMode) toggleGull(false);
+      if (walkMode) toggleWalk(false);
+      if (rideMode) endRide();
+      if (!motoRig) motoRig = buildMoto(scene);
+      motoRig.group.visible = true;
+      controls.enabled = false;
+      // Spawn at the browsed point, marching back if it's over the sea
+      const bp = controls.target;
+      motoState.pos.set(
+        THREE.MathUtils.clamp(bp.x, -2300, 2300),
+        0,
+        THREE.MathUtils.clamp(bp.z, -2300, 2300)
+      );
+      let elev = getTerrainElevation(motoState.pos.x, motoState.pos.z);
+      let t = 0;
+      while (elev < 0.3 && t < 0.9) {
+        t += 0.05;
+        motoState.pos.x = bp.x + (camera.position.x - bp.x) * t;
+        motoState.pos.z = bp.z + (camera.position.z - bp.z) * t;
+        elev = getTerrainElevation(motoState.pos.x, motoState.pos.z);
+      }
+      // Prefer snapping onto the nearest traffic lane — a real street,
+      // aligned with the driving direction
+      const freeSpot = (x, z) => getTerrainElevation(x, z) > 0.15 && !(buildingIndex && buildingIndex.findAt(x, z));
+      let snapped = false;
+      if (traffic && traffic.lanes && traffic.lanes.length) {
+        let best = null, bestD2 = 200 * 200;
+        for (const lane of traffic.lanes) {
+          const pts = lane.pts;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], b = pts[i + 1];
+            const abx = b.x - a.x, abz = b.z - a.z;
+            const tt = Math.max(0, Math.min(1, ((bp.x - a.x) * abx + (bp.z - a.z) * abz) / (abx * abx + abz * abz || 1)));
+            const px = a.x + abx * tt, pz = a.z + abz * tt;
+            const d2 = (px - bp.x) * (px - bp.x) + (pz - bp.z) * (pz - bp.z);
+            if (d2 < bestD2) { bestD2 = d2; best = { x: px, z: pz, tx: abx, tz: abz, off: lane.off }; }
+          }
+        }
+        if (best) {
+          const tl = Math.hypot(best.tx, best.tz) || 1;
+          const rx = -best.tz / tl, rz = best.tx / tl; // right-hand traffic side
+          motoState.pos.x = best.x + rx * best.off * 0.7;
+          motoState.pos.z = best.z + rz * best.off * 0.7;
+          motoState.yaw = Math.atan2(best.tx / tl, best.tz / tl);
+          snapped = true;
+        }
+      }
+      if (!snapped) {
+        camera.getWorldDirection(_camDir);
+        motoState.yaw = Math.atan2(_camDir.x, _camDir.z);
+        // If the browsed point sits inside a building, spiral out to the
+        // nearest drivable cell so M works from anywhere on the map
+        if (!freeSpot(motoState.pos.x, motoState.pos.z)) {
+          outer:
+          for (let r = 3; r <= 60; r += 3) {
+            for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+              const sx = motoState.pos.x + Math.cos(a) * r;
+              const sz = motoState.pos.z + Math.sin(a) * r;
+              if (freeSpot(sx, sz)) { motoState.pos.x = sx; motoState.pos.z = sz; break outer; }
+            }
+          }
+        }
+        // Face the most open heading — spawn pointed down the street, not at a wall
+        let bestClear = 0, bestYaw = motoState.yaw;
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 10) {
+          const fx = Math.sin(a), fz = Math.cos(a);
+          let clear = 0;
+          while (clear < 25 && freeSpot(motoState.pos.x + fx * (clear + 2), motoState.pos.z + fz * (clear + 2))) clear += 2;
+          if (clear > bestClear) { bestClear = clear; bestYaw = a; }
+        }
+        motoState.yaw = bestYaw;
+      }
+      motoState.pos.y = Math.max(getTerrainElevation(motoState.pos.x, motoState.pos.z), 0.4);
+      motoState.loaded = false;
+      motoRig.ready.then(() => { motoState.loaded = true; });
+      motoState.speed = 0;
+      motoState.steer = 0;
+      motoState.lean = 0;
+      motoState.pitchK = 0;
+      motoPrevFov = camera.fov;
+      camera.position.set(
+        motoState.pos.x - Math.sin(motoState.yaw) * 5,
+        motoState.pos.y + 2.1,
+        motoState.pos.z - Math.cos(motoState.yaw) * 5
+      );
+      ui.setMotoMode(true);
+      if (renderer.domElement.requestPointerLock) {
+        try { renderer.domElement.requestPointerLock(); } catch (err) { /* ignore */ }
+      }
+    } else {
+      motoKeys.clear();
+      motoDrag = null;
+      if (document.pointerLockElement) document.exitPointerLock();
+      if (motoRig) motoRig.group.visible = false;
+      camera.fov = motoPrevFov;
+      camera.updateProjectionMatrix();
+      controls.enabled = true;
+      camera.getWorldDirection(_camDir);
+      controls.target.copy(camera.position).addScaledVector(_camDir, 30);
+      controls.update();
+      ui.setMotoMode(false);
+    }
+  }
+
+  function updateMotoMode(delta) {
+    const throttle = (motoKeys.has('KeyW') || motoKeys.has('ArrowUp')) ? 1 : 0;
+    const hardBrake = motoKeys.has('Space');
+    const brake = (motoKeys.has('KeyS') || motoKeys.has('ArrowDown') || hardBrake) ? 1 : 0;
+    const steerIn = (motoKeys.has('KeyA') || motoKeys.has('ArrowLeft') ? 1 : 0) - (motoKeys.has('KeyD') || motoKeys.has('ArrowRight') ? 1 : 0);
+    const sport = motoKeys.has('ShiftLeft') || motoKeys.has('ShiftRight');
+    motoState.steer += (steerIn - motoState.steer) * Math.min(1, delta * 7);
+
+    // --- speed model: throttle taper + brake + coast drag ---
+    const sp = Math.abs(motoState.speed);
+    const vmax = sport ? 33 : 24;                 // ~120 / 86 km/h
+    let acc = 0;
+    if (throttle) acc += (sport ? 9.5 : 7) * Math.max(0, 1 - motoState.speed / vmax);
+    if (brake) acc += motoState.speed > 0.4 ? -(hardBrake ? 18 : 13) : -3.5; // brakes then slow reverse crawl
+    acc -= 0.012 * motoState.speed * Math.abs(motoState.speed); // aero drag
+    if (!throttle && !brake) acc -= Math.sign(motoState.speed) * Math.min(sp, 1.6); // rolling drag
+    motoState.speed += acc * delta;
+    if (motoState.speed > vmax) motoState.speed = vmax;
+    if (motoState.speed < -2.2) motoState.speed = -2.2;
+    if (!throttle && !brake && Math.abs(motoState.speed) < 0.08) motoState.speed = 0;
+
+    // --- steering: low-speed paddling authority, calmer the faster you go ---
+    const dirSign = motoState.speed >= 0 ? 1 : -1;
+    const yawPrev = motoState.yaw;
+    const turnRate = 2.9 * (0.18 + 0.82 * Math.min(sp / 5, 1)) / (1 + sp * 0.045);
+    motoState.yaw -= motoState.steer * turnRate * delta * dirSign;
+
+    // --- lean: driven by the actual yaw rate, so mouse steering leans too ---
+    const yawRate = (motoState.yaw - yawPrev) / Math.max(delta, 1e-4);
+    const leanT = THREE.MathUtils.clamp(-yawRate * Math.min(sp / 9, 1) * 0.32, -0.5, 0.5);
+    motoState.lean += (leanT - motoState.lean) * Math.min(1, delta * 9);
+    const pitchKT = (brake && sp > 3 ? 0.5 : 0) - (throttle ? 0.3 * Math.min(sp / 8, 1) : 0);
+    motoState.pitchK += (pitchKT - motoState.pitchK) * Math.min(1, delta * 5);
+
+    // --- move with axis-separated collision (walls slide, sea/buildings block)
+    if (sp > 0.01) {
+      const fx = Math.sin(motoState.yaw), fz = Math.cos(motoState.yaw);
+      const nx = motoState.pos.x + fx * motoState.speed * delta;
+      const nz = motoState.pos.z + fz * motoState.speed * delta;
+      const free = (x, z) => getTerrainElevation(x, z) > 0.15 && !(buildingIndex && buildingIndex.findAt(x, z));
+      if (free(nx, nz)) {
+        motoState.pos.x = THREE.MathUtils.clamp(nx, -2300, 2300);
+        motoState.pos.z = THREE.MathUtils.clamp(nz, -2300, 2300);
+      } else if (free(nx, motoState.pos.z)) {
+        motoState.pos.x = nx;
+        motoState.speed *= Math.max(0, 1 - delta * 6); // wall scrape — gentle drag, not a wall-stop
+      } else if (free(motoState.pos.x, nz)) {
+        motoState.pos.z = nz;
+        motoState.speed *= Math.max(0, 1 - delta * 6);
+      } else {
+        motoState.speed = 0;
+      }
+    }
+    const elev = Math.max(getTerrainElevation(motoState.pos.x, motoState.pos.z), 0.3);
+    motoState.pos.y += (elev - motoState.pos.y) * Math.min(1, delta * 14);
+    const eAhead = getTerrainElevation(motoState.pos.x + Math.sin(motoState.yaw) * 0.8, motoState.pos.z + Math.cos(motoState.yaw) * 0.8);
+    const eBehind = getTerrainElevation(motoState.pos.x - Math.sin(motoState.yaw) * 0.8, motoState.pos.z - Math.cos(motoState.yaw) * 0.8);
+    const slopePitch = Math.atan2(eAhead - eBehind, 1.6);
+
+    motoRig.group.position.copy(motoState.pos);
+    motoRig.group.rotation.set(0, motoState.yaw, 0);
+    motoRig.lean.rotation.set(-slopePitch * 0.75 + motoState.pitchK * 0.09, 0, motoState.lean);
+    motoRig.setGlow(currentEmissive);
+
+    // --- chase cam: speed-reach, FOV kick, faint shake at pace ---
+    const spK = THREE.MathUtils.clamp(sp / 26, 0, 1);
+    _mFwd.set(Math.sin(motoState.yaw), 0, Math.cos(motoState.yaw));
+    _mDesired.copy(motoState.pos)
+      .addScaledVector(_mFwd, -(4.4 + sp * 0.09))
+      .add(_mUp.set(0, 1.75 + sp * 0.02, 0));
+    camera.position.lerp(_mDesired, 1 - Math.exp(-delta * 7));
+    const tt = performance.now() * 0.001;
+    camera.position.y += (Math.sin(tt * 37) + Math.sin(tt * 53 + 1.7)) * 0.004 * spK;
+    _mLook.copy(motoState.pos).addScaledVector(_mFwd, 6 + sp * 0.25);
+    _mLook.y += 0.8;
+    camera.lookAt(_mLook);
+    camera.fov = motoPrevFov + 13 * spK * spK;
+    camera.updateProjectionMatrix();
+    controls.target.copy(_mLook);
+  }
+
   // --- A bordo ride mode: first-person camera riding a live EMT bus or an
   // AIS vessel. Entered from the vehicle's inspection card; the camera sits
   // at the windshield / bow deck and the vehicle's own sim drives the view.
@@ -563,6 +773,7 @@ async function init() {
     closeGuide();
     if (gullMode) toggleGull(false);
     if (walkMode) toggleWalk(false);
+    if (motoMode) toggleMoto(false);
     flyTo.isFlying = false;
     ui.hideBusHud();
     ui.hideShipHud();
@@ -639,6 +850,12 @@ async function init() {
       walkState.yaw -= e.movementX * 0.0028;
       return;
     }
+    if (motoMode && document.pointerLockElement === renderer.domElement) {
+      // mouse steers — sensitivity fades in once rolling so parking-lot
+      // maneuvers aren't twitchy
+      motoState.yaw -= e.movementX * 0.0024 * Math.min(Math.abs(motoState.speed) / 4, 1);
+      return;
+    }
     if (!gullMode) return;
     if (document.pointerLockElement === renderer.domElement) {
       gullState.yaw -= e.movementX * 0.0022;
@@ -648,6 +865,7 @@ async function init() {
   renderer.domElement.addEventListener('pointerdown', (e) => {
     if (gullMode && !document.pointerLockElement) gullDrag = { x: e.clientX, y: e.clientY };
     if (walkMode && !document.pointerLockElement) walkDrag = { x: e.clientX, y: e.clientY };
+    if (motoMode && !document.pointerLockElement) motoDrag = { x: e.clientX, y: e.clientY };
     if (rideMode) rideDrag = { x: e.clientX, y: e.clientY };
   });
   window.addEventListener('pointermove', (e) => {
@@ -666,16 +884,22 @@ async function init() {
       walkDrag.y = e.clientY;
       return;
     }
+    if (motoMode && motoDrag) {
+      motoState.yaw -= (e.clientX - motoDrag.x) * 0.0036 * Math.min(Math.abs(motoState.speed) / 4, 1);
+      motoDrag.x = e.clientX;
+      motoDrag.y = e.clientY;
+      return;
+    }
     if (!gullMode || !gullDrag) return;
     gullState.yaw -= (e.clientX - gullDrag.x) * 0.004;
     gullState.pitch = THREE.MathUtils.clamp(gullState.pitch - (e.clientY - gullDrag.y) * 0.004, -1.0, 1.0);
     gullDrag.x = e.clientX;
     gullDrag.y = e.clientY;
   });
-  window.addEventListener('pointerup', () => { gullDrag = null; walkDrag = null; rideDrag = null; });
-  window.addEventListener('keyup', (e) => { gullKeys.delete(e.code); walkKeys.delete(e.code); });
+  window.addEventListener('pointerup', () => { gullDrag = null; walkDrag = null; motoDrag = null; rideDrag = null; });
+  window.addEventListener('keyup', (e) => { gullKeys.delete(e.code); walkKeys.delete(e.code); motoKeys.delete(e.code); });
   // Don't leave keys latched when the window loses focus mid-mode
-  window.addEventListener('blur', () => { gullKeys.clear(); walkKeys.clear(); });
+  window.addEventListener('blur', () => { gullKeys.clear(); walkKeys.clear(); motoKeys.clear(); });
 
   // --- Day/night cycle: interpolates between sun states, with throttled IBL ---
   const CYCLE_FRAMES = [
@@ -978,6 +1202,7 @@ async function init() {
     },
     onToggleGull: (active) => toggleGull(active),
     onToggleWalk: (active) => toggleWalk(active),
+    onToggleMoto: (active) => toggleMoto(active),
     onSelectTour: (tourKey) => {
       stopCinematic();
       closeGuide();
@@ -1475,6 +1700,11 @@ async function init() {
         toggleWalk(true);
         return;
       }
+      if (e.key === 'm' || e.key === 'M') {
+        toggleGull(false);
+        toggleMoto(true);
+        return;
+      }
     }
     if (walkMode) {
       if (WALK_KEYS.has(e.code)) {
@@ -1491,6 +1721,32 @@ async function init() {
         toggleGull(true);
         return;
       }
+      if (e.key === 'm' || e.key === 'M') {
+        toggleWalk(false);
+        toggleMoto(true);
+        return;
+      }
+    }
+    if (motoMode) {
+      if (MOTO_KEYS.has(e.code)) {
+        motoKeys.add(e.code);
+        e.preventDefault();
+        return;
+      }
+      if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') {
+        toggleMoto(false);
+        return;
+      }
+      if (e.key === 'g' || e.key === 'G') {
+        toggleMoto(false);
+        toggleGull(true);
+        return;
+      }
+      if (e.key === 'c' || e.key === 'C') {
+        toggleMoto(false);
+        toggleWalk(true);
+        return;
+      }
     }
     if (rideMode) {
       if (e.key === 'Escape') { endRide(); return; }
@@ -1503,6 +1759,8 @@ async function init() {
       toggleGull(true);
     } else if (e.key === 'c' || e.key === 'C') {
       toggleWalk(true);
+    } else if (e.key === 'm' || e.key === 'M') {
+      toggleMoto(true);
     } else if (e.key === 'Escape') {
       if (guideIndex >= 0) closeGuide();
       else stopCinematic();
@@ -1565,11 +1823,14 @@ async function init() {
     const isFlying = flyTo.update(delta);
 
     // 2. Gaviota fly mode / show reel / free orbit or photo mode
-    if (rideMode && (isFlying || showReel || photoMode || gullMode || walkMode || guideIndex >= 0)) endRide();
+    if (rideMode && (isFlying || showReel || photoMode || gullMode || walkMode || motoMode || guideIndex >= 0)) endRide();
+    if (motoMode && (isFlying || showReel || photoMode || gullMode || walkMode || guideIndex >= 0)) toggleMoto(false);
     if (gullMode) {
       updateGullMode(delta);
     } else if (walkMode) {
       updateWalkMode(delta);
+    } else if (motoMode) {
+      updateMotoMode(delta);
     } else if (rideMode) {
       updateRide(delta);
     } else if (showReel) {
@@ -1767,7 +2028,7 @@ async function init() {
 
       setProgress(100, t('load.done'));
       // Debug handle for inspection / tooling
-      window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, startRide, endRide, isRide: () => rideMode, getTerrainElevation, projectToLocal, startGuidedTour, wxState: () => ({ mode: weatherMode, live: wxLive, applied: { ...wx } }), setWeather: (m) => { if (WX_MODES.includes(m)) { weatherMode = m; recomputeWxT(); ui.updateWeather(wxChipText()); } } };
+      window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, toggleMoto, isMoto: () => motoMode, motoState, startRide, endRide, isRide: () => rideMode, getTerrainElevation, projectToLocal, startGuidedTour, wxState: () => ({ mode: weatherMode, live: wxLive, applied: { ...wx } }), setWeather: (m) => { if (WX_MODES.includes(m)) { weatherMode = m; recomputeWxT(); ui.updateWeather(wxChipText()); } } };
       // Queued from the landing's "Recorrido guiado" CTA during loading
       if (window.__malagaPendingTour) { window.__malagaPendingTour = false; startGuidedTour(); }
     } catch (err) {

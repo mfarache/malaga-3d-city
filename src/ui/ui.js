@@ -827,9 +827,10 @@ export class MalagaUI {
       .coord-readout { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbd5e1; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border); padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
 
       /* Gaviota fly mode hint */
-      .gull-hint, .walk-hint { display: none; position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); font-size: 12px; color: rgba(255, 255, 255, 0.88); background: rgba(10, 25, 35, 0.78); border: 1px solid var(--glass-border); padding: 7px 14px; border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 40; pointer-events: none; letter-spacing: 0.3px; white-space: nowrap; }
+      .gull-hint, .walk-hint, .moto-hint { display: none; position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); font-size: 12px; color: rgba(255, 255, 255, 0.88); background: rgba(10, 25, 35, 0.78); border: 1px solid var(--glass-border); padding: 7px 14px; border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 40; pointer-events: none; letter-spacing: 0.3px; white-space: nowrap; }
       .ui-root.gull .gull-hint { display: block; }
       .ui-root.walk .walk-hint { display: block; }
+      .ui-root.moto .moto-hint { display: block; }
 
       /* Hamburger menu (mobile) */
       .malaga-topbar-right { display: flex; align-items: center; gap: 10px; }
@@ -936,6 +937,10 @@ export class MalagaUI {
             <button class="malaga-btn" id="btn-walk" title="Pasear con un perro (C)" data-i18n-title="nav.walk.title">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5.5" cy="9" r="1.8"/><circle cx="10" cy="6.5" r="1.8"/><circle cx="14" cy="6.5" r="1.8"/><circle cx="18.5" cy="9" r="1.8"/><path d="M12 20c-2.8 0-4.4-2-4.4-3.8 0-2 1.8-3.6 4.4-3.6s4.4 1.6 4.4 3.6c0 1.8-1.6 3.8-4.4 3.8z"/></svg>
               <span data-i18n="nav.walk">Paseo</span>
+            </button>
+            <button class="malaga-btn" id="btn-moto" title="Moto por la ciudad (M)" data-i18n-title="nav.moto.title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="17" r="2.6"/><circle cx="19" cy="17" r="2.6"/><path d="M5 17 7.5 11h4l2 6M11.5 11 14 6h3.5M7.5 11 6 7H3.5"/></svg>
+              <span data-i18n="nav.moto">Moto</span>
             </button>
             </div>
             <button class="malaga-btn menu-toggle" id="btn-menu" title="Menú" aria-label="Abrir menú" data-i18n-title="nav.menu.title" data-i18n-aria="nav.menu.aria">
@@ -1112,6 +1117,7 @@ export class MalagaUI {
       <!-- Gaviota fly mode hint -->
       <div class="gull-hint" id="gull-hint" data-i18n="gull.hint">Gaviota · W/S o ↑/↓: subir/bajar · A/D o ←/→: girar · Shift: acelerar · Espacio: aletear · Ratón: dirigir · G o Esc: salir</div>
       <div class="walk-hint" id="walk-hint" data-i18n="walk.hint">Paseo · W/S o ↑/↓: avanzar/retroceder · A/D o ←/→: girar · Shift: correr · Ratón: dirigir · C o Esc: salir</div>
+      <div class="moto-hint" id="moto-hint" data-i18n="moto.hint">Moto · W/↑: acelerar · S/↓: frenar · A/D o ←/→: girar · Shift: sport · Espacio: freno fuerte · Ratón: dirigir · M o Esc: salir</div>
 
       <!-- Ride-along pill (live bus / vessel first-person view) -->
       <div class="ride-hud hidden" id="ride-hud">
@@ -1213,6 +1219,15 @@ export class MalagaUI {
       walkBtn.addEventListener('click', () => {
         const active = !walkBtn.classList.contains('active');
         if (this.callbacks.onToggleWalk) this.callbacks.onToggleWalk(active);
+      });
+    }
+
+    // Moto ride mode toggle
+    const motoBtn = this.container.querySelector('#btn-moto');
+    if (motoBtn) {
+      motoBtn.addEventListener('click', () => {
+        const active = !motoBtn.classList.contains('active');
+        if (this.callbacks.onToggleMoto) this.callbacks.onToggleMoto(active);
       });
     }
 
@@ -1672,6 +1687,16 @@ export class MalagaUI {
     const root = this.container.querySelector('.ui-root');
     if (root) root.classList.toggle('walk', on);
     const btn = this.container.querySelector('#btn-walk');
+    if (btn) btn.classList.toggle('active', on);
+  }
+
+  /**
+   * Toggle Moto ride mode hint / button state
+   */
+  setMotoMode(on) {
+    const root = this.container.querySelector('.ui-root');
+    if (root) root.classList.toggle('moto', on);
+    const btn = this.container.querySelector('#btn-moto');
     if (btn) btn.classList.toggle('active', on);
   }
 
