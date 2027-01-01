@@ -209,6 +209,7 @@ const MESSAGES = {
     'badge.surface': 'Estación en superficie',
     'poi.unnamed': 'Sin nombre',
     'poi.lines': 'Líneas {lines}',
+    'hud.lines': 'Líneas',
   },
 
   en: {
@@ -397,6 +398,7 @@ const MESSAGES = {
     'badge.surface': 'Surface station',
     'poi.unnamed': 'Unnamed',
     'poi.lines': 'Lines {lines}',
+    'hud.lines': 'Lines',
   },
 };
 

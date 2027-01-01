@@ -1158,6 +1158,9 @@ export class MalagaUI {
 
       <!-- Live bus HUD card (select a bus in the EMT live map) -->
       <div class="ship-hud bus-hud hidden" id="bus-hud"></div>
+
+      <!-- Service/stop HUD card (click a stop, station, rank or beacon in 3D) -->
+      <div class="ship-hud bus-hud hidden" id="service-hud"></div>
     `;
     uiRoot.className = 'ui-root';
     this.container.appendChild(uiRoot);
@@ -2278,5 +2281,37 @@ export class MalagaUI {
   hideBusHud() {
     const el = this.container.querySelector('#bus-hud');
     if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
+  }
+
+  /* ---------- Service HUD card (bus stops, metro, taxi ranks, hospitals) ---------- */
+
+  showServiceHud(key, s) {
+    const el = this.container.querySelector('#service-hud');
+    if (!el || !s) return;
+    el.dataset.key = key;
+    const badge = this.serviceBadge(key, s);
+    let rows = '';
+    if (key === 'bus' && s.lines?.length) {
+      rows += `<span class="hud-k">${t('hud.lines')}</span><span class="hud-v hud-span">` +
+        s.lines.map((l) => `<span class="hud-flag">${esc(String(l))}</span>`).join(' ') + `</span>`;
+    }
+    const addr = key === 'bus' ? s.address : this.serviceAddress(key, s);
+    if (addr) rows += `<span class="hud-v hud-span">${esc(addr)}</span>`;
+    el.innerHTML =
+      `<div class="ship-hud-head"><span class="hud-dot"></span>` +
+      `<strong>${esc(s.name || t('poi.unnamed'))}</strong>` +
+      `<span class="hud-flag">${esc(badge)}</span>` +
+      `<button class="ship-hud-close">✕</button></div>` +
+      (rows ? `<div class="ship-hud-grid">${rows}</div>` : '');
+    el.classList.remove('hidden');
+    el.querySelector('.ship-hud-close').addEventListener('click', () => this.hideServiceHud());
+  }
+
+  hideServiceHud(key) {
+    const el = this.container.querySelector('#service-hud');
+    if (!el || (key && el.dataset.key && el.dataset.key !== key)) return;
+    el.classList.add('hidden');
+    el.innerHTML = '';
+    delete el.dataset.key;
   }
 }

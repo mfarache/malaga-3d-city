@@ -8142,7 +8142,7 @@ export function buildServiceLayers(scene, servicesData) {
       const [x, z] = projectToLocal(lon, lat);
       if (Math.abs(x) > LOCAL_LIMIT || Math.abs(z) > LOCAL_LIMIT) continue;
       const scale = opts.scaleOf ? opts.scaleOf(it) : 1;
-      spots.push({ x, y: getTerrainElevation(x, z), z, scale, yaw: (x * 13.37 + z * 7.77) % (Math.PI * 2) });
+      spots.push({ x, y: getTerrainElevation(x, z), z, scale, yaw: (x * 13.37 + z * 7.77) % (Math.PI * 2), item: it });
     }
     if (!spots.length) { layers[name] = null; return; }
 
@@ -8171,6 +8171,8 @@ export function buildServiceLayers(scene, servicesData) {
     poles.castShadow = true;
     poles.name = `malaga_${name}_poles`;
     signs.name = `malaga_${name}_signs`;
+    const records = spots.map((s) => s.item); // instance index → source record
+    for (const m of [poles, signs]) { m.userData.serviceKey = name; m.userData.items = records; }
     catGroup.add(poles, signs);
     group.add(catGroup);
     layers[name] = catGroup;

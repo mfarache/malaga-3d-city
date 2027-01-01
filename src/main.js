@@ -566,6 +566,7 @@ async function init() {
     flyTo.isFlying = false;
     ui.hideBusHud();
     ui.hideShipHud();
+    ui.hideServiceHud();
     rideMode = true;
     ride.kind = kind;
     ride.id = String(id);
@@ -951,6 +952,7 @@ async function init() {
     });
     liveLayer.focusBus({ id: String(id), line: b.line, dir: b.dir, dest: L?.['s' + b.dir], stops });
     ui.hideShipHud();
+    ui.hideServiceHud();
     ui.showBusHud({ id: String(id), line: b.line, dest: L?.['s' + b.dir] });
   }
 
@@ -1010,6 +1012,7 @@ async function init() {
     onToggleLayer: (layerName, visible) => {
       if (!(layerName in wantedLayers)) return;
       wantedLayers[layerName] = visible;
+      if (!visible) ui.hideServiceHud(layerName); // hides only if that layer's card is up
       _shadowForce = true;
       applyWantedLayers();
     },
@@ -1023,7 +1026,7 @@ async function init() {
         if (cb) cb.checked = true;
       }
     },
-    onSelectService: (item) => {
+    onSelectService: (item, key) => {
       stopCinematic();
       closeGuide();
       const [x, z] = projectToLocal(item.coordinates[0], item.coordinates[1]);
@@ -1031,6 +1034,7 @@ async function init() {
       const dist = 140;
       const camPos = new THREE.Vector3(x + dist * 0.6, elev + 80, z + dist * 0.6);
       flyTo.flyTo(camPos, new THREE.Vector3(x, elev + 8, z), 2.0);
+      ui.showServiceHud(key, item);
     },
     getLiveFrame: (filter) => {
       const st = liveLayer ? liveLayer.status() : { busAge: null };
@@ -1089,6 +1093,7 @@ async function init() {
       flyTo.flyTo(camPos, new THREE.Vector3(ship.x, 5, ship.z), 2.0);
       liveLayer.focusShip(ship.id);
       ui.hideBusHud();
+      ui.hideServiceHud();
       ui.showShipHud(ship);
     },
     onRideShip: (ship) => startRide('ship', ship.id),
@@ -1239,11 +1244,15 @@ async function init() {
     clearHighlight();
     ui.hideBuildingInfo();
     ui.hideShipHud();
+    ui.hideBusHud();
+    ui.hideServiceHud();
   }
 
   function selectBuilding(item) {
     clearHighlight();
     ui.hideShipHud();
+    ui.hideBusHud();
+    ui.hideServiceHud();
     selectedBuilding = item;
     const b = item.b;
     const height = THREE.MathUtils.clamp(b.h ?? b.osmHeight ?? 12, 3, 120);
@@ -1293,18 +1302,38 @@ async function init() {
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(_ndc, camera);
-    const vehicleTargets = liveLayer
-      ? [...liveLayer.getShipMeshes(), ...liveLayer.getBusMeshes()].filter((m) => m.visible && m.count > 0)
-      : [];
-    const vHit = vehicleTargets.length ? raycaster.intersectObjects(vehicleTargets, false)[0] : null;
-    if (vHit?.instanceId != null) {
-      const busHit = liveLayer.getBusAt(vHit.object, vHit.instanceId);
+    // One sorted raycast over everything pickable — the closest hit wins, so
+    // a stop or vehicle occluded by a facade no longer picks through it.
+    const pickables = [];
+    if (liveLayer) {
+      for (const m of [...liveLayer.getShipMeshes(), ...liveLayer.getBusMeshes()]) {
+        if (m.visible && m.count > 0) pickables.push(m);
+      }
+    }
+    for (const g of Object.values(serviceLayers)) {
+      if (g?.visible) pickables.push(...g.children);
+    }
+    if (cityResult && buildingIndex) {
+      for (const m of cityResult.wallsMeshes) if (m.visible) pickables.push(m);
+      for (const m of cityResult.lodMeshes) if (m.visible) pickables.push(m);
+    }
+    const hit = pickables.length ? raycaster.intersectObjects(pickables, false)[0] : null;
+    if (!hit) { clearSelection(); return; }
+    const svcKey = hit.object.userData?.serviceKey;
+    if (svcKey) {
+      const item = hit.instanceId != null ? hit.object.userData.items?.[hit.instanceId] : null;
+      clearSelection();
+      if (item) ui.showServiceHud(svcKey, item);
+      return;
+    }
+    if (hit.instanceId != null) {
+      const busHit = liveLayer?.getBusAt(hit.object, hit.instanceId);
       if (busHit?.bus) {
         clearSelection();
         inspectLiveBus(busHit.id);
         return;
       }
-      const found = liveLayer.getShipAt(vHit.object, vHit.instanceId);
+      const found = liveLayer?.getShipAt(hit.object, hit.instanceId);
       if (found?.ship) {
         clearSelection();
         liveLayer.pingShip(found.id);
@@ -1312,19 +1341,11 @@ async function init() {
         ui.showShipHud(toShipView(found.id, found.ship));
         return;
       }
+      clearSelection();
+      return;
     }
-    const targets = [];
-    if (cityResult && buildingIndex) {
-      for (const m of cityResult.wallsMeshes) if (m.visible) targets.push(m);
-      for (const m of cityResult.lodMeshes) if (m.visible) targets.push(m);
-    }
-    const hits = targets.length ? raycaster.intersectObjects(targets, false) : [];
-    if (hits.length > 0) {
-      const p = hits[0].point;
-      const found = buildingIndex.findAt(p.x, p.z);
-      if (found) { selectBuilding(found); return; }
-    }
-    clearSelection();
+    const found = buildingIndex.findAt(hit.point.x, hit.point.z);
+    if (found) selectBuilding(found); else clearSelection();
   }
 
   let pointerDown = null;
