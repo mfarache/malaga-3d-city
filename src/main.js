@@ -794,6 +794,21 @@ async function init() {
     return _shipCoast;
   }
 
+  // Focus a live bus in-scene: route tube + floating label + ping ring +
+  // the inspection card (shared by the EMT map selection and 3D picking).
+  function inspectLiveBus(id) {
+    const b = liveLayer?.buses.get(String(id));
+    if (!b) return;
+    const L = emtLines?.lines?.[b.line];
+    const stops = (L?.['r' + b.dir] || []).map(([lon, lat, name]) => {
+      const [x, z] = projectToLocal(lon, lat);
+      return { x, z, name };
+    });
+    liveLayer.focusBus({ id: String(id), line: b.line, dir: b.dir, dest: L?.['s' + b.dir], stops });
+    ui.hideShipHud();
+    ui.showBusHud({ id: String(id), line: b.line, dest: L?.['s' + b.dir] });
+  }
+
   const ui = new MalagaUI(appContainer, {
     onResetView: () => {
       stopCinematic();
@@ -909,14 +924,7 @@ async function init() {
       const dist = 80;
       const camPos = new THREE.Vector3(bus.x + dist * 0.6, elev + 140, bus.z + dist * 0.6);
       flyTo.flyTo(camPos, new THREE.Vector3(bus.x, elev + 3, bus.z), 1.8);
-      const L = emtLines?.lines?.[bus.line];
-      const stops = (L?.['r' + bus.dir] || []).map(([lon, lat, name]) => {
-        const [x, z] = projectToLocal(lon, lat);
-        return { x, z, name };
-      });
-      liveLayer.focusBus({ id: bus.id, line: bus.line, dir: bus.dir, dest: L?.['s' + bus.dir], stops });
-      ui.hideShipHud();
-      ui.showBusHud({ id: bus.id, line: bus.line, dest: L?.['s' + bus.dir] });
+      inspectLiveBus(bus.id);
     },
     onRideBus: (bus) => startRide('bus', bus.id),
     getShipFrame: () => ({
@@ -1134,18 +1142,24 @@ async function init() {
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(_ndc, camera);
-    const shipTargets = liveLayer ? liveLayer.getShipMeshes().filter((m) => m.visible && m.count > 0) : [];
-    if (shipTargets.length) {
-      const shipHit = raycaster.intersectObjects(shipTargets, false)[0];
-      if (shipHit?.instanceId != null) {
-        const found = liveLayer.getShipAt(shipHit.object, shipHit.instanceId);
-        if (found?.ship) {
-          clearSelection();
-          liveLayer.pingShip(found.id);
-          ui.hideBusHud();
-          ui.showShipHud(toShipView(found.id, found.ship));
-          return;
-        }
+    const vehicleTargets = liveLayer
+      ? [...liveLayer.getShipMeshes(), ...liveLayer.getBusMeshes()].filter((m) => m.visible && m.count > 0)
+      : [];
+    const vHit = vehicleTargets.length ? raycaster.intersectObjects(vehicleTargets, false)[0] : null;
+    if (vHit?.instanceId != null) {
+      const busHit = liveLayer.getBusAt(vHit.object, vHit.instanceId);
+      if (busHit?.bus) {
+        clearSelection();
+        inspectLiveBus(busHit.id);
+        return;
+      }
+      const found = liveLayer.getShipAt(vHit.object, vHit.instanceId);
+      if (found?.ship) {
+        clearSelection();
+        liveLayer.pingShip(found.id);
+        ui.hideBusHud();
+        ui.showShipHud(toShipView(found.id, found.ship));
+        return;
       }
     }
     const targets = [];

@@ -50,6 +50,7 @@ export function buildLiveLayer(scene, opts = {}) {
 
   // ---------- buses ----------
   const buses = new Map(); // codBus -> {x0,z0,x1,z1,y,yaw,line,missing}
+  const busInstanceIds = []; // codBus per instance-matrix index (for 3D picking)
   let busMesh = null, busHeads = null, busTails = null;
   let busFetchedAt = 0, busLastPoll = -Infinity, busLastOk = 0, busLerp = 1e9, busPollMs = BUS_POLL_MS;
   let busCount = 0;
@@ -75,6 +76,16 @@ export function buildLiveLayer(scene, opts = {}) {
       }
     }
     return null;
+  }
+
+  // Bus body InstancedMesh for raycast picking; resolve a hit's instanceId
+  // back to its bus record (mirrors getShipMeshes/getShipAt).
+  function getBusMeshes() { return busMesh ? [busMesh] : []; }
+  function getBusAt(mesh, instanceId) {
+    if (mesh !== busMesh) return null;
+    const id = busInstanceIds[instanceId];
+    const bus = id != null ? buses.get(id) : null;
+    return bus ? { id, bus } : null;
   }
 
   loadVehicles().then((models) => {
@@ -520,9 +531,11 @@ export function buildLiveLayer(scene, opts = {}) {
     }
     if (busMesh && buses.size) {
       let n = 0;
+      busInstanceIds.length = 0;
       for (const [id, b] of buses) {
         if (n >= MAX_BUSES) break;
         const riding = rideBus.id != null && String(id) === rideBus.id;
+        busInstanceIds[n] = id;
         const x = b.cx;
         const z = b.cz;
         dummy.position.set(x, b.y, z);
@@ -620,5 +633,5 @@ export function buildLiveLayer(scene, opts = {}) {
     };
   }
 
-  return { group, update, status, setVisible, pingBus, pingShip, focusBus, focusShip, clearBusFocus, headMat, tailMat, buses, ships, getShipMeshes, getShipAt, setRoutes, rideBus };
+  return { group, update, status, setVisible, pingBus, pingShip, focusBus, focusShip, clearBusFocus, headMat, tailMat, buses, ships, getShipMeshes, getShipAt, getBusMeshes, getBusAt, setRoutes, rideBus };
 }
