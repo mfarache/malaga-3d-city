@@ -385,12 +385,12 @@ async function init() {
     const climb = (gullKeys.has('KeyW') || gullKeys.has('ArrowUp') ? 1 : 0) - (gullKeys.has('KeyS') || gullKeys.has('ArrowDown') ? 1 : 0);
     const boosting = gullKeys.has('ShiftLeft') || gullKeys.has('ShiftRight');
     const flapping = gullKeys.has('Space');
-    gullState.yaw -= turn * 1.35 * delta;
+    gullState.yaw += turn * 1.35 * delta;
     gullState.pitch = THREE.MathUtils.clamp(gullState.pitch + climb * 1.1 * delta, -1.0, 1.0);
     if (climb === 0) gullState.pitch *= Math.max(0, 1 - delta * 0.9);
     const targetSpeed = (16 + (gullState.pitch < 0 ? -gullState.pitch * 10 : -gullState.pitch * 6)) * (boosting ? 1.9 : 1);
     gullState.speed += (targetSpeed - gullState.speed) * Math.min(1, delta * 2.2);
-    const targetRoll = turn * 0.6;
+    const targetRoll = -turn * 0.6; // bank into the (now left-positive) turn
     gullState.roll += (targetRoll - gullState.roll) * Math.min(1, delta * 5);
 
     const cp = Math.cos(gullState.pitch);
@@ -505,7 +505,7 @@ async function init() {
     const turn = (walkKeys.has('KeyA') || walkKeys.has('ArrowLeft') ? 1 : 0) - (walkKeys.has('KeyD') || walkKeys.has('ArrowRight') ? 1 : 0);
     const move = (walkKeys.has('KeyW') || walkKeys.has('ArrowUp') ? 1 : 0) - (walkKeys.has('KeyS') || walkKeys.has('ArrowDown') ? 1 : 0);
     const running = walkKeys.has('ShiftLeft') || walkKeys.has('ShiftRight');
-    walkState.yaw -= turn * 2.0 * delta;
+    walkState.yaw += turn * 2.0 * delta;
     const targetSpeed = move > 0 ? (running ? 4.4 : 1.8) : move < 0 ? -0.9 : 0;
     walkState.speed += (targetSpeed - walkState.speed) * Math.min(1, delta * 6);
 
@@ -679,16 +679,15 @@ async function init() {
     const sport = motoKeys.has('ShiftLeft') || motoKeys.has('ShiftRight');
     motoState.steer += (steerIn - motoState.steer) * Math.min(1, delta * 7);
 
-    // --- speed model: throttle taper + brake + coast drag ---
+    // --- speed model: incremental throttle, cruise persistence — speed is
+    // held unless you brake; no artificial limit, only aero drag tops out ---
     const sp = Math.abs(motoState.speed);
-    const vmax = sport ? 33 : 24;                 // ~120 / 86 km/h
     let acc = 0;
-    if (throttle) acc += (sport ? 9.5 : 7) * Math.max(0, 1 - motoState.speed / vmax);
+    if (throttle) acc += sport ? 11 : 8.5;
     if (brake) acc += motoState.speed > 0.4 ? -(hardBrake ? 18 : 13) : -3.5; // brakes then slow reverse crawl
-    acc -= 0.012 * motoState.speed * Math.abs(motoState.speed); // aero drag
-    if (!throttle && !brake) acc -= Math.sign(motoState.speed) * Math.min(sp, 1.6); // rolling drag
+    acc -= 0.002 * motoState.speed * Math.abs(motoState.speed); // aero drag — the only ceiling (~235 km/h)
+    if (!throttle && !brake) acc -= Math.sign(motoState.speed) * Math.min(sp, 0.25); // whisper rolling drag
     motoState.speed += acc * delta;
-    if (motoState.speed > vmax) motoState.speed = vmax;
     if (motoState.speed < -2.2) motoState.speed = -2.2;
     if (!throttle && !brake && Math.abs(motoState.speed) < 0.08) motoState.speed = 0;
 
@@ -696,7 +695,7 @@ async function init() {
     const dirSign = motoState.speed >= 0 ? 1 : -1;
     const yawPrev = motoState.yaw;
     const turnRate = 2.9 * (0.18 + 0.82 * Math.min(sp / 5, 1)) / (1 + sp * 0.045);
-    motoState.yaw -= motoState.steer * turnRate * delta * dirSign;
+    motoState.yaw += motoState.steer * turnRate * delta * dirSign;
 
     // --- lean: driven by the actual yaw rate, so mouse steering leans too ---
     const yawRate = (motoState.yaw - yawPrev) / Math.max(delta, 1e-4);
@@ -750,6 +749,7 @@ async function init() {
     camera.fov = motoPrevFov + 13 * spK * spK;
     camera.updateProjectionMatrix();
     controls.target.copy(_mLook);
+    ui.setMotoSpeed(sp * 3.6);
   }
 
   // --- A bordo ride mode: first-person camera riding a live EMT bus or an

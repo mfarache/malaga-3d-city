@@ -831,6 +831,10 @@ export class MalagaUI {
       .ui-root.gull .gull-hint { display: block; }
       .ui-root.walk .walk-hint { display: block; }
       .ui-root.moto .moto-hint { display: block; }
+      .moto-speed { display: none; position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); padding: 6px 16px; background: rgba(10, 25, 35, 0.78); border: 1px solid var(--glass-border); border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 40; pointer-events: none; font-variant-numeric: tabular-nums; color: #fff; align-items: baseline; gap: 6px; white-space: nowrap; }
+      .moto-speed b { font-size: 19px; font-weight: 600; letter-spacing: 0.5px; }
+      .moto-speed small { font-size: 11px; color: rgba(255, 255, 255, 0.55); letter-spacing: 0.8px; text-transform: uppercase; }
+      .ui-root.moto .moto-speed { display: inline-flex; }
 
       /* Hamburger menu (mobile) */
       .malaga-topbar-right { display: flex; align-items: center; gap: 10px; }
@@ -1118,6 +1122,7 @@ export class MalagaUI {
       <div class="gull-hint" id="gull-hint" data-i18n="gull.hint">Gaviota · W/S o ↑/↓: subir/bajar · A/D o ←/→: girar · Shift: acelerar · Espacio: aletear · Ratón: dirigir · G o Esc: salir</div>
       <div class="walk-hint" id="walk-hint" data-i18n="walk.hint">Paseo · W/S o ↑/↓: avanzar/retroceder · A/D o ←/→: girar · Shift: correr · Ratón: dirigir · C o Esc: salir</div>
       <div class="moto-hint" id="moto-hint" data-i18n="moto.hint">Moto · W/↑: acelerar · S/↓: frenar · A/D o ←/→: girar · Shift: sport · Espacio: freno fuerte · Ratón: dirigir · M o Esc: salir</div>
+      <div class="moto-speed" id="moto-speed"><b id="moto-speed-num">0</b><small>km/h</small></div>
 
       <!-- Ride-along pill (live bus / vessel first-person view) -->
       <div class="ride-hud hidden" id="ride-hud">
@@ -1698,6 +1703,18 @@ export class MalagaUI {
     if (root) root.classList.toggle('moto', on);
     const btn = this.container.querySelector('#btn-moto');
     if (btn) btn.classList.toggle('active', on);
+    if (!on) this.setMotoSpeed(0);
+  }
+
+  /**
+   * Live scooter speedometer (writes only when the rounded value changes)
+   */
+  setMotoSpeed(kmh) {
+    const v = Math.round(kmh);
+    if (v === this._motoKmh) return;
+    this._motoKmh = v;
+    const el = this.container.querySelector('#moto-speed-num');
+    if (el) el.textContent = v;
   }
 
   /**
