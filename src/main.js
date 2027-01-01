@@ -680,14 +680,16 @@ async function init() {
     motoState.steer += (steerIn - motoState.steer) * Math.min(1, delta * 7);
 
     // --- speed model: incremental throttle, cruise persistence — speed is
-    // held unless you brake; no artificial limit, only aero drag tops out ---
+    // held unless you brake; 150 km/h limiter, aero drag under it ---
     const sp = Math.abs(motoState.speed);
+    const vmax = 150 / 3.6; // 41.7 m/s hard limiter
     let acc = 0;
     if (throttle) acc += sport ? 11 : 8.5;
     if (brake) acc += motoState.speed > 0.4 ? -(hardBrake ? 18 : 13) : -3.5; // brakes then slow reverse crawl
-    acc -= 0.002 * motoState.speed * Math.abs(motoState.speed); // aero drag — the only ceiling (~235 km/h)
+    acc -= 0.002 * motoState.speed * Math.abs(motoState.speed); // light aero drag
     if (!throttle && !brake) acc -= Math.sign(motoState.speed) * Math.min(sp, 0.25); // whisper rolling drag
     motoState.speed += acc * delta;
+    if (motoState.speed > vmax) motoState.speed = vmax;
     if (motoState.speed < -2.2) motoState.speed = -2.2;
     if (!throttle && !brake && Math.abs(motoState.speed) < 0.08) motoState.speed = 0;
 
