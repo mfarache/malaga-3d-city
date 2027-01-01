@@ -339,6 +339,7 @@ async function init() {
       stopCinematic();
       closeGuide();
       if (walkMode) toggleWalk(false);
+      if (rideMode) endRide();
       if (!gullRig) {
         gullRig = createGull();
         scene.add(gullRig.group);
@@ -445,6 +446,7 @@ async function init() {
       stopCinematic();
       closeGuide();
       if (gullMode) toggleGull(false);
+      if (rideMode) endRide();
       if (!walkRig) {
         walkRig = createDog();
         scene.add(walkRig.group);
@@ -539,6 +541,97 @@ async function init() {
     controls.target.copy(walkState.pos).addScaledVector(_wFwd, 6);
   }
 
+  // --- A bordo ride mode: first-person camera riding a live EMT bus or an
+  // AIS vessel. Entered from the vehicle's inspection card; the camera sits
+  // at the windshield / bow deck and the vehicle's own sim drives the view.
+  let rideMode = false;
+  let rideDrag = null;
+  const ride = {
+    kind: null, id: null,
+    yaw: 0, lookYaw: 0, lookPitch: 0
+  };
+  const SEA_Y = 0.2; // buildSea water level (same constant as live_layer)
+  const _rEye = new THREE.Vector3();
+  const _rLook = new THREE.Vector3();
+
+  function startRide(kind, id) {
+    if (!liveLayer) return;
+    const rec = kind === 'bus' ? liveLayer.buses.get(String(id)) : liveLayer.ships.get(String(id));
+    if (!rec) return;
+    stopCinematic();
+    closeGuide();
+    if (gullMode) toggleGull(false);
+    if (walkMode) toggleWalk(false);
+    flyTo.isFlying = false;
+    ui.hideBusHud();
+    ui.hideShipHud();
+    rideMode = true;
+    ride.kind = kind;
+    ride.id = String(id);
+    ride.yaw = rec.yaw || 0;
+    ride.lookYaw = 0;
+    ride.lookPitch = 0;
+    rideDrag = null;
+    if (kind === 'bus') liveLayer.rideBus.id = ride.id; // hide own instance
+    controls.enabled = false;
+    const label = kind === 'bus'
+      ? t('ride.bus', { line: rec.line || '—', id: ride.id })
+      : `⛴ ${rec.name || t('ships.unnamed', { id: ride.id })}`;
+    ui.setRideMode(true, label);
+  }
+
+  function endRide() {
+    if (!rideMode) return;
+    rideMode = false;
+    if (liveLayer) liveLayer.rideBus.id = null;
+    ride.kind = null;
+    ride.id = null;
+    rideDrag = null;
+    controls.enabled = true;
+    camera.getWorldDirection(_camDir);
+    controls.target.copy(camera.position).addScaledVector(_camDir, 60);
+    controls.update();
+    ui.setRideMode(false);
+  }
+
+  function updateRide(delta) {
+    const rec = ride.kind === 'bus' ? liveLayer.buses.get(ride.id) : liveLayer.ships.get(ride.id);
+    if (!rec) { endRide(); return; } // vehicle went out of service / stale
+
+    // Ease camera heading onto the vehicle's own yaw (shortest arc)
+    let dy = (rec.yaw - ride.yaw) % (Math.PI * 2);
+    if (dy > Math.PI) dy -= Math.PI * 2; else if (dy < -Math.PI) dy += Math.PI * 2;
+    ride.yaw += dy * Math.min(1, delta * (ride.kind === 'bus' ? 5 : 3.5));
+    const fx = Math.cos(ride.yaw), fz = -Math.sin(ride.yaw);
+
+    let lookDist, basePitch, k;
+    if (ride.kind === 'bus') {
+      // Driver windshield seat — own instance is hidden, eye sits where the
+      // windshield is on the ~10.6 m model (nose at ~+5.3)
+      _rEye.set(rec.cx + fx * 4.1, rec.y + 2.55, rec.cz + fz * 4.1);
+      lookDist = 32; basePitch = -0.09; k = 1 - Math.exp(-delta * 12);
+    } else {
+      // Aft upper deck, looking forward over the vessel — keeps the ship
+      // itself in frame (bow-rail view leaves small craft as empty sea)
+      const deck = SEA_Y + (rec.topY != null ? (rec.topY - SEA_Y) * 0.55 : 6);
+      const aft = Math.min(50, Math.max(2.5, (rec.len || 15) * (rec.sc || 1) * 0.18));
+      _rEye.set(rec.cx - fx * aft, deck, rec.cz - fz * aft);
+      lookDist = 140; basePitch = -0.02; k = 1 - Math.exp(-delta * 6);
+    }
+    camera.position.lerp(_rEye, k);
+
+    const ly = ride.yaw + ride.lookYaw;
+    const lp = THREE.MathUtils.clamp(basePitch + ride.lookPitch, -1.1, 0.85);
+    const cp = Math.cos(lp);
+    _rLook.set(
+      camera.position.x + Math.cos(ly) * cp * lookDist,
+      camera.position.y + Math.sin(lp) * lookDist,
+      camera.position.z - Math.sin(ly) * cp * lookDist
+    );
+    camera.lookAt(_rLook);
+    controls.target.copy(_rLook);
+  }
+
   document.addEventListener('mousemove', (e) => {
     if (walkMode && document.pointerLockElement === renderer.domElement) {
       walkState.yaw -= e.movementX * 0.0028;
@@ -553,8 +646,18 @@ async function init() {
   renderer.domElement.addEventListener('pointerdown', (e) => {
     if (gullMode && !document.pointerLockElement) gullDrag = { x: e.clientX, y: e.clientY };
     if (walkMode && !document.pointerLockElement) walkDrag = { x: e.clientX, y: e.clientY };
+    if (rideMode) rideDrag = { x: e.clientX, y: e.clientY };
   });
   window.addEventListener('pointermove', (e) => {
+    if (rideMode && rideDrag) {
+      // Look around from your seat — drag right to look right
+      ride.lookYaw -= (e.clientX - rideDrag.x) * 0.0045;
+      ride.lookYaw = THREE.MathUtils.clamp(ride.lookYaw, -1.65, 1.65);
+      ride.lookPitch = THREE.MathUtils.clamp(ride.lookPitch - (e.clientY - rideDrag.y) * 0.0045, -0.9, 0.75);
+      rideDrag.x = e.clientX;
+      rideDrag.y = e.clientY;
+      return;
+    }
     if (walkMode && walkDrag) {
       walkState.yaw -= (e.clientX - walkDrag.x) * 0.004;
       walkDrag.x = e.clientX;
@@ -567,7 +670,7 @@ async function init() {
     gullDrag.x = e.clientX;
     gullDrag.y = e.clientY;
   });
-  window.addEventListener('pointerup', () => { gullDrag = null; walkDrag = null; });
+  window.addEventListener('pointerup', () => { gullDrag = null; walkDrag = null; rideDrag = null; });
   window.addEventListener('keyup', (e) => { gullKeys.delete(e.code); walkKeys.delete(e.code); });
   // Don't leave keys latched when the window loses focus mid-mode
   window.addEventListener('blur', () => { gullKeys.clear(); walkKeys.clear(); });
@@ -812,7 +915,10 @@ async function init() {
         return { x, z, name };
       });
       liveLayer.focusBus({ id: bus.id, line: bus.line, dir: bus.dir, dest: L?.['s' + bus.dir], stops });
+      ui.hideShipHud();
+      ui.showBusHud({ id: bus.id, line: bus.line, dest: L?.['s' + bus.dir] });
     },
+    onRideBus: (bus) => startRide('bus', bus.id),
     getShipFrame: () => ({
       img: orthoTexture?.image,
       ortho: mmBounds,
@@ -829,8 +935,11 @@ async function init() {
       const camPos = new THREE.Vector3(ship.x + dist * 0.55, Math.max(70, len * 0.8), ship.z + dist * 0.8);
       flyTo.flyTo(camPos, new THREE.Vector3(ship.x, 5, ship.z), 2.0);
       liveLayer.focusShip(ship.id);
+      ui.hideBusHud();
       ui.showShipHud(ship);
-    }
+    },
+    onRideShip: (ship) => startRide('ship', ship.id),
+    onEndRide: () => endRide()
   });
 
   // Configure POI click selection to fly camera to landmark
@@ -1020,7 +1129,7 @@ async function init() {
   }
 
   function handleSceneClick(clientX, clientY) {
-    if (cinematicPass.enabled) return;
+    if (cinematicPass.enabled || rideMode) return;
     const rect = renderer.domElement.getBoundingClientRect();
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -1033,6 +1142,7 @@ async function init() {
         if (found?.ship) {
           clearSelection();
           liveLayer.pingShip(found.id);
+          ui.hideBusHud();
           ui.showShipHud(toShipView(found.id, found.ship));
           return;
         }
@@ -1196,6 +1306,9 @@ async function init() {
         return;
       }
     }
+    if (rideMode) {
+      if (e.key === 'Escape') { endRide(); return; }
+    }
     if (e.key === 't' || e.key === 'T') {
       startShowReel();
     } else if (e.key === 'p' || e.key === 'P') {
@@ -1266,10 +1379,13 @@ async function init() {
     const isFlying = flyTo.update(delta);
 
     // 2. Gaviota fly mode / show reel / free orbit or photo mode
+    if (rideMode && (isFlying || showReel || photoMode || gullMode || walkMode || guideIndex >= 0)) endRide();
     if (gullMode) {
       updateGullMode(delta);
     } else if (walkMode) {
       updateWalkMode(delta);
+    } else if (rideMode) {
+      updateRide(delta);
     } else if (showReel) {
       showReel.t += delta;
       const shot = showReel.shots[showReel.index];
@@ -1461,7 +1577,7 @@ async function init() {
 
       setProgress(100, t('load.done'));
       // Debug handle for inspection / tooling
-      window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, getTerrainElevation, projectToLocal, startGuidedTour };
+      window.__malaga = { scene, camera, controls, renderer, cityResult, composer, traffic, liveLayer, pedestrians, harborLife, birds, streetLife, serviceLayers, sunRaysPass, ssrPass, heightFogPass, cinematicPass, buildingIndex, selectBuilding, clearSelection, ui, toggleGull, isGull: () => gullMode, gullState, toggleWalk, isWalk: () => walkMode, walkState, startRide, endRide, isRide: () => rideMode, getTerrainElevation, projectToLocal, startGuidedTour };
       // Queued from the landing's "Recorrido guiado" CTA during loading
       if (window.__malagaPendingTour) { window.__malagaPendingTour = false; startGuidedTour(); }
     } catch (err) {

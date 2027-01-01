@@ -110,6 +110,11 @@ const MESSAGES = {
     'gull.hint': 'Gaviota · W/S o ↑/↓: subir/bajar · A/D o ←/→: girar · Shift: acelerar · Espacio: aletear · Ratón: dirigir · G o Esc: salir',
     'walk.hint': 'Paseo · W/S o ↑/↓: avanzar/retroceder · A/D o ←/→: girar · Shift: correr · Ratón: dirigir · C o Esc: salir',
 
+    'ride.board': '⛴ A bordo',
+    'ride.exit': 'Bajar',
+    'ride.tip': 'Arrastra para mirar · Esc para bajar',
+    'ride.bus': '🚌 Línea {line} · Bus {id}',
+
     'guide.progress': 'RECORRIDO GUIADO · PARADA {i} / {n}',
     'guide.prev': '← Anterior',
     'guide.next': 'Siguiente →',
@@ -284,6 +289,11 @@ const MESSAGES = {
     'cine.hint': 'Cinema mode · P or Esc to exit',
     'gull.hint': 'Seagull · W/S or ↑/↓: up/down · A/D or ←/→: turn · Shift: boost · Space: flap · Mouse: steer · G or Esc: exit',
     'walk.hint': 'Stroll · W/S or ↑/↓: forward/back · A/D or ←/→: turn · Shift: run · Mouse: steer · C or Esc: exit',
+
+    'ride.board': '⛴ Ride aboard',
+    'ride.exit': 'Get off',
+    'ride.tip': 'Drag to look around · Esc to get off',
+    'ride.bus': '🚌 Line {line} · Bus {id}',
 
     'guide.progress': 'GUIDED TOUR · STOP {i} / {n}',
     'guide.prev': '← Previous',

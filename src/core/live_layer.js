@@ -491,6 +491,7 @@ export function buildLiveLayer(scene, opts = {}) {
 
   // ---------- frame update ----------
   const dummy = new THREE.Object3D();
+  const rideBus = { id: null }; // ridden bus renders with scale 0 (windshield POV)
   function update(delta) {
     const now = Date.now();
     if (now - busLastPoll > busPollMs) pollBuses();
@@ -519,17 +520,18 @@ export function buildLiveLayer(scene, opts = {}) {
     }
     if (busMesh && buses.size) {
       let n = 0;
-      for (const b of buses.values()) {
+      for (const [id, b] of buses) {
         if (n >= MAX_BUSES) break;
+        const riding = rideBus.id != null && String(id) === rideBus.id;
         const x = b.cx;
         const z = b.cz;
         dummy.position.set(x, b.y, z);
         dummy.rotation.set(0, b.yaw, 0);
-        dummy.scale.setScalar(1);
+        dummy.scale.setScalar(riding ? 0 : 1);
         dummy.updateMatrix();
         busMesh.setMatrixAt(n, dummy.matrix);
         const ls = 10.6 / 4.24, ws = 2.5 / 1.74; // head/tail light scaling like traffic
-        dummy.scale.set(ls, 1, ws);
+        dummy.scale.set(riding ? 0 : ls, riding ? 0 : 1, riding ? 0 : ws);
         dummy.updateMatrix();
         busHeads.setMatrixAt(n, dummy.matrix);
         busTails.setMatrixAt(n, dummy.matrix);
@@ -618,5 +620,5 @@ export function buildLiveLayer(scene, opts = {}) {
     };
   }
 
-  return { group, update, status, setVisible, pingBus, pingShip, focusBus, focusShip, clearBusFocus, headMat, tailMat, buses, ships, getShipMeshes, getShipAt, setRoutes };
+  return { group, update, status, setVisible, pingBus, pingShip, focusBus, focusShip, clearBusFocus, headMat, tailMat, buses, ships, getShipMeshes, getShipAt, setRoutes, rideBus };
 }

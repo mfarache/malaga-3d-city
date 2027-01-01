@@ -645,6 +645,42 @@ export class MalagaUI {
       }
       .ship-hud-grid .hud-v { color: #eaf8ff; font-variant-numeric: tabular-nums; }
       .ship-hud-grid .hud-span { grid-column: 1 / -1; }
+      .bus-hud { min-width: 340px; max-width: 520px; }
+      .ship-ride {
+        background: rgba(56, 232, 255, 0.14);
+        border: 1px solid rgba(56, 232, 255, 0.5);
+        color: #8fd8ea;
+        border-radius: 7px;
+        padding: 4px 11px;
+        font-size: 12px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ship-ride:hover { background: rgba(56, 232, 255, 0.28); color: #fff; }
+      .ship-hud-head .ship-ride { margin-left: auto; }
+      .sd-head .ship-ride { margin-left: auto; }
+      .sd-head .ship-go { margin-left: 8px; }
+
+      /* Ride-along pill: shown while riding a live bus or vessel */
+      .ride-hud {
+        position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%);
+        display: flex; align-items: center; gap: 12px;
+        font-size: 12px; color: rgba(255, 255, 255, 0.92);
+        background: rgba(10, 25, 35, 0.85); border: 1px solid var(--glass-border);
+        padding: 7px 10px 7px 16px; border-radius: 999px;
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        z-index: 60; letter-spacing: 0.3px; white-space: nowrap;
+      }
+      .ride-hud.hidden { display: none; }
+      .ride-hud .ride-label { font-weight: 600; }
+      .ride-hud .ride-tip { color: var(--text-muted); font-size: 11px; }
+      .ride-exit {
+        background: rgba(56, 232, 255, 0.14);
+        border: 1px solid rgba(56, 232, 255, 0.5);
+        color: #8fd8ea; border-radius: 999px;
+        padding: 4px 14px; font-size: 12px; cursor: pointer;
+      }
+      .ride-exit:hover { background: rgba(56, 232, 255, 0.28); color: #fff; }
 
       /* Sidebar Toggle Floating Button */
       .sidebar-toggle-btn {
@@ -1076,6 +1112,13 @@ export class MalagaUI {
       <div class="gull-hint" id="gull-hint" data-i18n="gull.hint">Gaviota · W/S o ↑/↓: subir/bajar · A/D o ←/→: girar · Shift: acelerar · Espacio: aletear · Ratón: dirigir · G o Esc: salir</div>
       <div class="walk-hint" id="walk-hint" data-i18n="walk.hint">Paseo · W/S o ↑/↓: avanzar/retroceder · A/D o ←/→: girar · Shift: correr · Ratón: dirigir · C o Esc: salir</div>
 
+      <!-- Ride-along pill (live bus / vessel first-person view) -->
+      <div class="ride-hud hidden" id="ride-hud">
+        <span class="ride-label"></span>
+        <span class="ride-tip" data-i18n="ride.tip">Arrastra para mirar · Esc para bajar</span>
+        <button class="ride-exit" id="ride-exit" data-i18n="ride.exit">Bajar</button>
+      </div>
+
       <!-- Live EMT map overlay -->
       <div class="live-overlay hidden" id="live-overlay">
         <div class="live-map-card">
@@ -1111,6 +1154,9 @@ export class MalagaUI {
 
       <!-- 3D vessel HUD card (click a ship in the scene) -->
       <div class="ship-hud hidden" id="ship-hud"></div>
+
+      <!-- Live bus HUD card (select a bus in the EMT live map) -->
+      <div class="ship-hud bus-hud hidden" id="bus-hud"></div>
     `;
     uiRoot.className = 'ui-root';
     this.container.appendChild(uiRoot);
@@ -1274,6 +1320,9 @@ export class MalagaUI {
     if (liveShips) liveShips.addEventListener('click', () => this.toggleShipMap(true));
     shipOverlay.addEventListener('click', (e) => { if (e.target === shipOverlay) this.toggleShipMap(false); });
     this.container.querySelector('#ship-map-close').addEventListener('click', () => this.toggleShipMap(false));
+    this.container.querySelector('#ride-exit').addEventListener('click', () => {
+      if (this.callbacks.onEndRide) this.callbacks.onEndRide();
+    });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !shipOverlay.classList.contains('hidden')) this.toggleShipMap(false);
       else if (e.key === 'Escape') this.hideShipHud();
@@ -1614,6 +1663,22 @@ export class MalagaUI {
     if (root) root.classList.toggle('walk', on);
     const btn = this.container.querySelector('#btn-walk');
     if (btn) btn.classList.toggle('active', on);
+  }
+
+  /**
+   * Ride-along pill while aboard a live bus or vessel
+   */
+  setRideMode(on, label) {
+    const root = this.container.querySelector('.ui-root');
+    if (root) root.classList.toggle('ride', on);
+    const el = this.container.querySelector('#ride-hud');
+    if (!el) return;
+    if (on) {
+      el.querySelector('.ride-label').textContent = label || '';
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
   }
 
   /**
@@ -2106,10 +2171,14 @@ export class MalagaUI {
     el.innerHTML =
       `<div class="sd-head"><strong>${esc(s.name || t('ships.unnamed', { id: s.id }))}</strong>` +
       `<span class="sd-flag">${s.flag ? esc(s.flag) : ''}</span>` +
+      `<button class="ship-ride">${t('ride.board')}</button>` +
       `<button class="ship-go">${t('ships.go')} →</button></div>` + rows.join('');
     el.classList.remove('hidden');
     el.querySelector('.ship-go').addEventListener('click', () => {
       if (this.callbacks.onSelectLiveShip) this.callbacks.onSelectLiveShip(s);
+    });
+    el.querySelector('.ship-ride').addEventListener('click', () => {
+      if (this.callbacks.onRideShip) this.callbacks.onRideShip(s);
     });
   }
 
@@ -2161,14 +2230,41 @@ export class MalagaUI {
       `<div class="ship-hud-head"><span class="hud-dot"></span>` +
       `<strong>${esc(s.name || t('ships.unnamed', { id: s.id }))}</strong>` +
       `<span class="hud-flag">${esc([clsLabel, s.flag].filter(Boolean).join(' · '))}</span>` +
+      `<button class="ship-ride">${t('ride.board')}</button>` +
       `<button class="ship-hud-close">✕</button></div>` +
       `<div class="ship-hud-grid">${rows.join('')}</div>`;
     el.classList.remove('hidden');
     el.querySelector('.ship-hud-close').addEventListener('click', () => this.hideShipHud());
+    el.querySelector('.ship-ride').addEventListener('click', () => {
+      if (this.callbacks.onRideShip) this.callbacks.onRideShip(s);
+    });
   }
 
   hideShipHud() {
     const el = this.container.querySelector('#ship-hud');
+    if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
+  }
+
+  /* ---------- Live bus HUD card (after picking a bus in the EMT map) ---------- */
+
+  showBusHud(b) {
+    const el = this.container.querySelector('#bus-hud');
+    if (!el || !b) return;
+    el.innerHTML =
+      `<div class="ship-hud-head"><span class="hud-dot"></span>` +
+      `<strong>${t('live.line', { line: esc(String(b.line)) })}${b.dest ? ` <span class="hud-flag">→ ${esc(b.dest)}</span>` : ''}</strong>` +
+      `<span class="hud-flag">Bus #${esc(String(b.id))}</span>` +
+      `<button class="ship-ride">${t('ride.board')}</button>` +
+      `<button class="ship-hud-close">✕</button></div>`;
+    el.classList.remove('hidden');
+    el.querySelector('.ship-hud-close').addEventListener('click', () => this.hideBusHud());
+    el.querySelector('.ship-ride').addEventListener('click', () => {
+      if (this.callbacks.onRideBus) this.callbacks.onRideBus(b);
+    });
+  }
+
+  hideBusHud() {
+    const el = this.container.querySelector('#bus-hud');
     if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
   }
 }
