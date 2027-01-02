@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildWaterfrontPromenade, buildBirds, buildServiceLayers, buildBeachSand, buildQuaySurfaces, getGuadalmedinaLine } from './core/scene_setup.js';
+import { createCoreScene, createPostprocessing, updateSunShadow, SUN_PRESETS, buildTerrain, buildSea, buildCityBuildings, buildRoadNetwork, buildVegetation, buildParkGround, buildStreetLife, buildTraffic, buildWaterFeatures, buildLandmarks, buildHarborLife, buildWaterfrontPromenade, buildBirds, buildServiceLayers, buildBeachSand, buildQuaySurfaces, getGuadalmedinaLine, makeGroundSampler } from './core/scene_setup.js';
 import { buildPedestrians } from './core/pedestrians.js';
 import { CameraFlyTo, MALAGA_TOURS, createShowReel } from './core/camera_rig.js';
 import { buildExtraLandmarks } from './core/extra_landmarks.js';
@@ -2019,7 +2019,7 @@ async function init() {
       serviceLayers = buildServiceLayers(scene, servicesData);
       if (roadsData) pedestrians = buildPedestrians(scene, roadsData, servicesData, poisData);
       emtLines = await emtPromise;
-      liveLayer = buildLiveLayer(scene);
+      liveLayer = buildLiveLayer(scene, { groundY: makeGroundSampler(scene) });
       liveLayer.setRoutes(emtLines?.lines);
       applyWantedLayers();
 

@@ -998,7 +998,7 @@ export function createPostprocessing(renderer, scene, camera) {
  * When withUV is true the UVs map 1:1 to the orthophoto bounds; otherwise
  * vertex colors encode land cover by elevation.
  */
-function createTerrainGeometry({ xMin, xMax, zMin, zMax, segX, segZ, elevOffset = 0, withUV = false }) {
+function createTerrainGeometry({ xMin, xMax, zMin, zMax, segX, segZ, elevOffset = 0, withUV = false, hole = null, yOverride = null }) {
   const cols = segX + 1;
   const rows = segZ + 1;
   const positions = new Float32Array(cols * rows * 3);
@@ -1019,7 +1019,8 @@ function createTerrainGeometry({ xMin, xMax, zMin, zMax, segX, segZ, elevOffset 
       const x = xMin + (xMax - xMin) * i / segX;
       const elev = getTerrainElevation(x, z);
       positions[p++] = x;
-      positions[p++] = elev + elevOffset;
+      const y = elev + elevOffset;
+      positions[p++] = yOverride ? yOverride(x, z, y) : y;
       positions[p++] = z;
 
       if (withUV) {
@@ -1039,8 +1040,17 @@ function createTerrainGeometry({ xMin, xMax, zMin, zMax, segX, segZ, elevOffset 
   }
 
   const indices = [];
+  const cellW = (xMax - xMin) / segX, cellH = (zMax - zMin) / segZ;
   for (let j = 0; j < segZ; j++) {
     for (let i = 0; i < segX; i++) {
+      // skip quads overlapping the hole rect (used to keep the coarse outer
+      // shell out of the ortho-covered city core, where its ~90 m chords
+      // bridge above the fine mesh and swallow roads/props)
+      if (hole) {
+        const qx0 = xMin + i * cellW, qx1 = qx0 + cellW;
+        const qz0 = zMin + j * cellH, qz1 = qz0 + cellH;
+        if (qx0 < hole.xMax && qx1 > hole.xMin && qz0 < hole.zMax && qz1 > hole.zMin) continue;
+      }
       const a = j * cols + i;
       const b = a + 1;
       const cc = a + cols;
@@ -1119,7 +1129,12 @@ export function buildTerrain(scene, orthoMeta = null, orthoTexture = null, build
 
   const outerGeo = createTerrainGeometry({
     xMin: -5000, xMax: 5000, zMin: -5000, zMax: 5000,
-    segX: 110, segZ: 110, elevOffset: -0.25, withUV: false
+    segX: 110, segZ: 110, elevOffset: -0.25, withUV: false,
+    // The coarse ~90 m chords of the outer shell bridge above the fine inner
+    // mesh on sloped ground (up to ~20 m at the Gibralfaro / northern hill
+    // foot), showing as bare brown terrain swallowing roads and vehicles —
+    // keep it strictly outside the ortho-covered city core.
+    hole: orthoMeta ? orthoMeta.local : null
   });
   const outerMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -1158,6 +1173,41 @@ export function buildTerrain(scene, orthoMeta = null, orthoTexture = null, build
     innerMesh.receiveShadow = true;
     innerMesh.name = 'malaga_ortho_ground';
     group.add(innerMesh);
+
+    // Underlay floor: the outer hole leaves a jagged gap ring around the
+    // ortho rect; this fine grid backstops it. Inside the rect it tracks the
+    // inner surface at -2 m (identical resolution, so it can never bulge
+    // through); outside it rides near the outer shell level, under the hole
+    // edge, so no see-through seam can appear around the city.
+    const iCols = 160 + 1, iRows = 150 + 1;
+    const iPos = innerGeo.attributes.position;
+    const innerSurf = (qx, qz) => {
+      const gx = (qx - xMin) / (xMax - xMin) * 160;
+      const gz = (qz - zMin) / (zMax - zMin) * 150;
+      const i0 = Math.min(159, Math.max(0, Math.floor(gx)));
+      const j0 = Math.min(149, Math.max(0, Math.floor(gz)));
+      const fx = gx - i0, fz = gz - j0, a = j0 * iCols + i0;
+      const y0 = iPos.getY(a) * (1 - fx) + iPos.getY(a + 1) * fx;
+      const y1 = iPos.getY(a + iCols) * (1 - fx) + iPos.getY(a + iCols + 1) * fx;
+      return y0 * (1 - fz) + y1 * fz;
+    };
+    const UM = 170; // > the ~91 m jagged edge of the outer hole
+    const underGeo = createTerrainGeometry({
+      xMin: xMin - UM, xMax: xMax + UM, zMin: zMin - UM, zMax: zMax + UM,
+      segX: Math.ceil((xMax - xMin + 2 * UM) / 25),
+      segZ: Math.ceil((zMax - zMin + 2 * UM) / 25),
+      elevOffset: -0.3, withUV: false,
+      yOverride: (x, z, y) => {
+        if (x < xMin - 30 || x > xMax + 30 || z < zMin - 30 || z > zMax + 30) return y;
+        const cx = Math.min(xMax, Math.max(xMin, x));
+        const cz = Math.min(zMax, Math.max(zMin, z));
+        return Math.min(y, innerSurf(cx, cz) - 2.0);
+      }
+    });
+    const underMesh = new THREE.Mesh(underGeo, outerMat);
+    underMesh.receiveShadow = true;
+    underMesh.name = 'malaga_terrain_underlay';
+    group.add(underMesh);
   }
 
   scene.add(group);
@@ -2585,7 +2635,7 @@ function makeRiverElev(riverGuide) {
  * deviate up to ~1 m from raw getTerrainElevation, so a fixed +0.15 lift
  * leaves half the city buried under the orthophoto.
  */
-function makeGroundSampler(scene) {
+export function makeGroundSampler(scene) {
   const samplers = [];
   for (const name of ['malaga_ortho_ground', 'malaga_terrain_outer']) {
     const mesh = scene.getObjectByName(name);

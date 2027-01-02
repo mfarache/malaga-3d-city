@@ -48,6 +48,11 @@ export function buildLiveLayer(scene, opts = {}) {
   group.name = 'malaga_live';
   scene.add(group);
 
+  // Buses ride on the *rendered* ground (ortho inner / outer skirt), the same
+  // datum road decks and traffic use — raw getTerrainElevation deviates ~1 m
+  // from the drawn surface and leaves vehicles half-buried.
+  const groundAt = opts.groundY || ((x, z) => getTerrainElevation(x, z));
+
   // ---------- buses ----------
   const buses = new Map(); // codBus -> {x0,z0,x1,z1,y,yaw,line,missing}
   const busInstanceIds = []; // codBus per instance-matrix index (for 3D picking)
@@ -317,7 +322,7 @@ export function buildLiveLayer(scene, opts = {}) {
     }
     for (const r of data.buses) {
       const [x, z] = projectToLocal(r.lon, r.lat);
-      const y = getTerrainElevation(x, z) + 0.16;
+      const y = groundAt(x, z) + 0.16;
       let b = buses.get(r.bus);
       if (!b) {
         b = { x0: x, z0: z, x1: x, z1: z, cx: x, cz: z, y, yaw: 0, line: r.line, dir: r.dir, at: r.at, missing: 0 };
@@ -521,7 +526,7 @@ export function buildLiveLayer(scene, opts = {}) {
           b.dRender += (dPred - b.dRender) * chase;
           routePoint(b.route, b.dRender, rp);
           b.cx = rp.x; b.cz = rp.z;
-          b.y = getTerrainElevation(rp.x, rp.z) + 0.16;
+          b.y = groundAt(rp.x, rp.z) + 0.16;
           if (rp.tx * rp.tx + rp.tz * rp.tz > 1e-4) b.yaw = Math.atan2(-rp.tz, rp.tx);
         } else {
           b.cx = b.x0 + (b.x1 - b.x0) * e;

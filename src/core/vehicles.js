@@ -36,13 +36,27 @@ export function pickCarModel(r) {
   return 'sedan';
 }
 
+// Meshopt-compressed GLBs quantize attributes to normalized ints; three.js
+// clamps those to [-1,1] when transformed on the CPU (applyMatrix4/merge).
+// Dequantize to plain float32 before any CPU-side geometry work.
+function dequantizeAttr(attr) {
+  if (!attr.normalized) return attr;
+  const a = new Float32Array(attr.count * attr.itemSize);
+  for (let i = 0; i < attr.count; i++)
+    for (let c = 0; c < attr.itemSize; c++)
+      a[i * attr.itemSize + c] = attr.getComponent(i, c);
+  return new THREE.BufferAttribute(a, attr.itemSize);
+}
+
 function bakeGeometry(gltf, def) {
   const parts = [];
   let map = null;
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
-    const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const g = o.geometry.clone();
+    for (const name of Object.keys(g.attributes)) g.setAttribute(name, dequantizeAttr(g.attributes[name]));
+    g.applyMatrix4(o.matrixWorld);
     for (const name of Object.keys(g.attributes)) {
       if (name !== 'position' && name !== 'normal' && name !== 'color' && name !== 'uv') g.deleteAttribute(name);
     }
