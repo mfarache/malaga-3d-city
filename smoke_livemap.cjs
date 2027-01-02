@@ -9,6 +9,8 @@ const puppeteer = require('puppeteer');
   await p.goto('http://localhost:5173/', { waitUntil: 'domcontentloaded', timeout: 90000 });
   await p.waitForFunction('window.__malaga', { timeout: 120000 });
   await new Promise(r => setTimeout(r, 8000));
+  await p.click('#landing-enter');
+  await new Promise(r => setTimeout(r, 1500));
 
   const before = await p.evaluate(() => {
     const s = document.querySelector('#live-status');
