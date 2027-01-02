@@ -1,13 +1,13 @@
 {
- "fetchedAt": "2027-01-01T19:43:48.947Z",
+ "fetchedAt": "2027-01-02T10:44:45.604Z",
  "current": {
-  "time": "2027-01-01T20:30",
+  "time": "2027-01-02T11:30",
   "interval": 900,
-  "weather_code": 0,
-  "temperature_2m": 13.1,
+  "weather_code": 3,
+  "temperature_2m": 15.9,
   "precipitation": 0,
-  "cloud_cover": 0,
-  "wind_speed_10m": 3.78,
-  "wind_direction_10m": 307
+  "cloud_cover": 95,
+  "wind_speed_10m": 6.66,
+  "wind_direction_10m": 306
  }
 }
