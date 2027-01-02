@@ -149,7 +149,7 @@ const MESSAGES = {
     'uso.5': 'Servicios',
     'uso.unknown': 'Desconocido',
 
-    'stats.text': 'WebGL • {fps} FPS • Málaga, España ({verts} vértices)',
+    'stats.text': 'WebGL • {fps} FPS • {calls} calls • {tris} tris • Málaga',
 
     'live.title': 'EMT en directo',
     'live.close': 'Cerrar',
@@ -341,7 +341,7 @@ const MESSAGES = {
     'uso.5': 'Services',
     'uso.unknown': 'Unknown',
 
-    'stats.text': 'WebGL • {fps} FPS • Málaga, Spain ({verts} vertices)',
+    'stats.text': 'WebGL • {fps} FPS • {calls} calls • {tris} tris • Málaga',
 
     'live.title': 'Live EMT',
     'live.close': 'Close',

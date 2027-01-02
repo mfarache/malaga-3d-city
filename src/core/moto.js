@@ -11,7 +11,7 @@
  * follows the scene's night factor via setGlow().
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { makeGltfLoader } from './gltf.js';
 
 const MOTO_MODEL_URL = 'models/vehicles/scooter-rider.glb';
 const MODEL_YAW = 0;          // adjust if the model doesn't face +Z
@@ -67,7 +67,7 @@ export function buildMoto(scene) {
   tailGlow.position.set(0, 0.62, -0.95);
   group.add(headGlow, tailGlow); // outside lean so the pool stays put
 
-  const ready = new GLTFLoader().loadAsync(MOTO_MODEL_URL).then((gltf) => {
+  const ready = makeGltfLoader().loadAsync(MOTO_MODEL_URL).then((gltf) => {
     const model = gltf.scene;
     // measured, not guessed: drop the model so its lowest point touches the ground
     const box = new THREE.Box3().setFromObject(model);

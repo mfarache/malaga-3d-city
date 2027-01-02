@@ -42,6 +42,20 @@ function safeMergeGeometries(geometries, label = 'geometry') {
   return merged;
 }
 
+const PROP_TILE = 800; // same grid as the building tiles: splitting city-wide
+                       // InstancedMeshes per tile gives each one a real bounding
+                       // sphere, so frustum culling skips off-screen districts
+function bucketByTile(items, tileSize = PROP_TILE) {
+  const map = new Map();
+  for (const it of items) {
+    const k = `${Math.floor(it.x / tileSize)},${Math.floor(it.z / tileSize)}`;
+    let arr = map.get(k);
+    if (!arr) { arr = []; map.set(k, arr); }
+    arr.push(it);
+  }
+  return map;
+}
+
 /**
  * Creates the primary WebGL renderer, scene, and camera
  */
@@ -70,6 +84,9 @@ export function createCoreScene(container) {
 
   const camera = new THREE.PerspectiveCamera(55, width / height, 0.5, 30000);
   camera.position.set(400, 550, -800);
+  // Layer 1 = detail the mirror/shadow cameras don't need (pedestrians):
+  // the Water reflection's internal camera only sees layer 0.
+  camera.layers.enable(1);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -1230,6 +1247,16 @@ export function buildSea(scene, sunDirection = new THREE.Vector3(0.5, 0.6, -0.5)
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, 0.2, 10000); // spans z 0..20000 (south to horizon; z=-north)
   water.name = 'malaga_sea';
+  // The mirror pass re-renders the whole scene into the reflection target
+  // every frame the (huge) sea plane grazes the frustum. Wave distortion
+  // blurs the result anyway, so updating it every other frame is invisible
+  // and halves the cost.
+  const mirrorRender = water.onBeforeRender.bind(water);
+  let mirrorTick = false;
+  water.onBeforeRender = (renderer, scn, cam, geometry, material, group) => {
+    mirrorTick = !mirrorTick;
+    if (mirrorTick) mirrorRender(renderer, scn, cam, geometry, material, group);
+  };
   scene.add(water);
 
   return water;
@@ -2215,7 +2242,9 @@ export function buildCityBuildings(buildingsData, landmarksList = [], focus = nu
   }
 
   function finish() {
-    // Instanced street-level details (unit box scaled per instance)
+    // Instanced street-level details (unit box scaled per instance), one
+    // InstancedMesh per spatial tile so frustum culling can skip them —
+    // a single city-wide mesh would always intersect the view.
     let streetDetail = null;
     if (streetDetailInstances.length > 0) {
       const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -2224,23 +2253,28 @@ export function buildCityBuildings(buildingsData, landmarksList = [], focus = nu
         metalness: 0.12,
         envMapIntensity: 0.6
       });
-      streetDetail = new THREE.InstancedMesh(unitBox, detailMat, streetDetailInstances.length);
+      streetDetail = new THREE.Group();
+      streetDetail.name = 'malaga_street_detail';
       const dummy = new THREE.Object3D();
       dummy.rotation.order = 'YXZ';
       const col = new THREE.Color();
-      streetDetailInstances.forEach((d, i) => {
-        dummy.position.set(d.x, d.y, d.z);
-        dummy.rotation.set(d.tilt || 0, d.yaw || 0, 0);
-        dummy.scale.set(d.sx, d.sy, d.sz);
-        dummy.updateMatrix();
-        streetDetail.setMatrixAt(i, dummy.matrix);
-        col.copy(d.color);
-        streetDetail.setColorAt(i, col);
-      });
-      streetDetail.castShadow = true;
-      streetDetail.receiveShadow = true;
-      streetDetail.name = 'malaga_street_detail';
-      streetDetail.frustumCulled = false;
+      for (const [key, list] of bucketByTile(streetDetailInstances)) {
+        const im = new THREE.InstancedMesh(unitBox, detailMat, list.length);
+        list.forEach((d, i) => {
+          dummy.position.set(d.x, d.y, d.z);
+          dummy.rotation.set(d.tilt || 0, d.yaw || 0, 0);
+          dummy.scale.set(d.sx, d.sy, d.sz);
+          dummy.updateMatrix();
+          im.setMatrixAt(i, dummy.matrix);
+          col.copy(d.color);
+          im.setColorAt(i, col);
+        });
+        im.castShadow = true;
+        im.receiveShadow = true;
+        im.name = `malaga_street_detail_${key}`;
+        im.computeBoundingSphere();
+        streetDetail.add(im);
+      }
     }
 
     console.log(`Merged ${mergedBuildings} building bodies, ${mergedRoofs} gabled roofs, ${mergedFlat} flat roofs, ${mergedClutter} clutter pieces, ${streetDetailInstances.length} street details and ${mergedLod} LOD boxes into ${wallsMeshes.length} spatial tiles.`);
@@ -5375,23 +5409,28 @@ export function buildStreetLife(scene, roadsData, poisData, windTime, riverGuide
     for (const [sp, spots] of bySpecies) {
       const geo = createSpeciesGeometry(sp);
       if (!geo) continue;
-      const mesh = new THREE.InstancedMesh(geo, treeMat, spots.length);
-      spots.forEach((s, i) => {
-        dummy.position.set(s.x, s.y, s.z);
-        dummy.rotation.y = rand() * Math.PI * 2;
-        const sc = 0.75 + rand() * 0.55;
-        dummy.scale.set(sc, sc * (0.9 + rand() * 0.25), sc);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        const v = 0.8 + rand() * 0.35;
-        tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
-        mesh.setColorAt(i, tint);
-        blobSpots.push({ x: s.x, y: s.y + 0.30, z: s.z, sx: 3.6 * sc, sz: 3.6 * sc });
-      });
-      mesh.castShadow = true;
-      mesh.customDepthMaterial = treeDepthMat;
-      mesh.name = `malaga_street_trees_${sp}`;
-      streetTrees.add(mesh);
+      // One InstancedMesh per (species, tile) — a single city-wide mesh has a
+      // bounding sphere covering all of Málaga and can never be culled.
+      for (const [key, tileSpots] of bucketByTile(spots)) {
+        const mesh = new THREE.InstancedMesh(geo, treeMat, tileSpots.length);
+        tileSpots.forEach((s, i) => {
+          dummy.position.set(s.x, s.y, s.z);
+          dummy.rotation.y = rand() * Math.PI * 2;
+          const sc = 0.75 + rand() * 0.55;
+          dummy.scale.set(sc, sc * (0.9 + rand() * 0.25), sc);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          const v = 0.8 + rand() * 0.35;
+          tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
+          mesh.setColorAt(i, tint);
+          blobSpots.push({ x: s.x, y: s.y + 0.30, z: s.z, sx: 3.6 * sc, sz: 3.6 * sc });
+        });
+        mesh.castShadow = true;
+        mesh.customDepthMaterial = treeDepthMat;
+        mesh.name = `malaga_street_trees_${sp}_${key}`;
+        mesh.computeBoundingSphere();
+        streetTrees.add(mesh);
+      }
     }
     scene.add(streetTrees);
     treeBlobs = createContactBlobs(blobSpots, 'malaga_tree_blobs');
@@ -7957,24 +7996,27 @@ export function buildParkGround(scene, naturalData, windTime, roadsData) {
     for (const [sp, spots] of bySpecies) {
       const geo = createSpeciesGeometry(sp);
       if (!geo) continue;
-      const mesh = new THREE.InstancedMesh(geo, treeMat, spots.length);
-      spots.forEach((t, i) => {
-        const elev = getTerrainElevation(t.x, t.z);
-        dummy.position.set(t.x, elev, t.z);
-        dummy.rotation.y = rand() * Math.PI * 2;
-        const sc = 0.9 + rand() * 0.6;
-        dummy.scale.set(sc, sc * (0.9 + rand() * 0.3), sc);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        const v = 0.8 + rand() * 0.35;
-        tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
-        mesh.setColorAt(i, tint);
-        blobSpots.push({ x: t.x, y: elev + 0.17, z: t.z, sx: 4.2 * sc, sz: 4.2 * sc });
-      });
-      mesh.castShadow = true;
-      mesh.customDepthMaterial = treeDepthMat;
-      mesh.name = `malaga_park_trees_${sp}`;
-      parkTrees.add(mesh);
+      for (const [key, tileSpots] of bucketByTile(spots)) {
+        const mesh = new THREE.InstancedMesh(geo, treeMat, tileSpots.length);
+        tileSpots.forEach((t, i) => {
+          const elev = getTerrainElevation(t.x, t.z);
+          dummy.position.set(t.x, elev, t.z);
+          dummy.rotation.y = rand() * Math.PI * 2;
+          const sc = 0.9 + rand() * 0.6;
+          dummy.scale.set(sc, sc * (0.9 + rand() * 0.3), sc);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          const v = 0.8 + rand() * 0.35;
+          tint.setRGB(v * (0.9 + rand() * 0.2), v, v * (0.85 + rand() * 0.2));
+          mesh.setColorAt(i, tint);
+          blobSpots.push({ x: t.x, y: elev + 0.17, z: t.z, sx: 4.2 * sc, sz: 4.2 * sc });
+        });
+        mesh.castShadow = true;
+        mesh.customDepthMaterial = treeDepthMat;
+        mesh.name = `malaga_park_trees_${sp}_${key}`;
+        mesh.computeBoundingSphere();
+        parkTrees.add(mesh);
+      }
     }
     scene.add(parkTrees);
     parkTreeBlobs = createContactBlobs(blobSpots, 'malaga_park_tree_blobs');

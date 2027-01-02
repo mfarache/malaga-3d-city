@@ -7,7 +7,7 @@
  * untextured; textured models keep their UVs and return a shared map.
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { makeGltfLoader } from './gltf.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const BASE = 'models/vehicles/';
@@ -80,7 +80,7 @@ function bakeGeometry(gltf, def) {
 }
 
 export function loadVehicles() {
-  const loader = new GLTFLoader();
+  const loader = makeGltfLoader();
   const out = {};
   const jobs = Object.keys(VEHICLE_DEFS).map((name) =>
     new Promise((resolve) => {

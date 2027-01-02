@@ -113,6 +113,7 @@ async function init() {
 
   // 1. Core Three.js scene, camera, renderer, lights (Sky + IBL + sun)
   const { renderer, scene, camera, controls, sunDirection, sunLight, setSun, sky } = createCoreScene(appContainer);
+  renderer.info.autoReset = false; // accumulate calls/tris across the whole composer chain
   const flyTo = new CameraFlyTo(camera, controls);
   const { composer, ssrPass, heightFogPass, sunRaysPass, cinematicPass, resize: resizePostprocessing, setPostRatio } = createPostprocessing(renderer, scene, camera);
 
@@ -1817,6 +1818,7 @@ async function init() {
 
   function animate() {
     requestAnimationFrame(animate);
+    renderer.info.reset(); // frame totals include shadow + reflection passes
 
     const delta = Math.min(clock.getDelta(), 0.1);
     const elapsed = clock.getElapsedTime();
@@ -1921,7 +1923,8 @@ async function init() {
     fpsTime += delta;
     if (fpsTime >= 1.0) {
       const fps = frameCount / fpsTime;
-      ui.updateStats(t('stats.text', { fps: Math.round(fps), verts: totalVertices }));
+      const ri = renderer.info.render;
+      ui.updateStats(t('stats.text', { fps: Math.round(fps), calls: ri.calls, tris: (ri.triangles / 1e6).toFixed(1) + 'M' }));
       const ls = liveLayer ? liveLayer.status() : { buses: 0, busAge: null, pollAge: null, ships: 0 };
       if (ls.busAge != null) {
         const age = t('live.age', { age: ls.busAge < 90 ? Math.max(1, Math.round(ls.busAge)) + ' s' : Math.round(ls.busAge / 60) + ' min' });
@@ -2027,6 +2030,12 @@ async function init() {
 
       await frame();
       buildingIndex = buildBuildingIndex(buildingsData);
+
+      // Static merged/instanced meshes never move — freeze their local
+      // matrices so the per-frame scene-graph pass skips recomposing them.
+      scene.traverse((o) => {
+        if ((o.isMesh || o.isInstancedMesh) && !o.isSkinnedMesh && o.name.startsWith('malaga_')) o.matrixAutoUpdate = false;
+      });
 
       setProgress(100, t('load.done'));
       // Debug handle for inspection / tooling

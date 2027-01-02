@@ -12,7 +12,7 @@
  * like buildTraffic, distance-culled per person.
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { makeGltfLoader } from './gltf.js';
 import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { projectToLocal, getTerrainElevation } from '../geo/projection.js';
 
@@ -216,7 +216,7 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
   }
 
   // ---------- async assets ------------------------------------------------
-  const loader = new GLTFLoader();
+  const loader = makeGltfLoader();
   const base = 'models/humans/';
   const load = (f) => loader.loadAsync(base + f + '.glb').catch(() => null);
   const ready = Promise.all([
@@ -284,6 +284,9 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
     blob.position.y = 0.03;
     blob.renderOrder = 2;
     holder.add(blob);
+    // Layer 1 = skipped by the Water reflection pass (people never cast
+    // shadows anyway, and they are invisible at sea-reflection scale).
+    holder.traverse((o) => o.layers.set(1));
     group.add(holder);
 
     const mixer = clip ? new THREE.AnimationMixer(rig) : null;
@@ -315,6 +318,7 @@ export function buildPedestrians(scene, roadsData, servicesData, poisData) {
       rig.scale.setScalar(1.7);
       const holder = new THREE.Group();
       holder.add(rig);
+      holder.traverse((o) => o.layers.set(1));
       group.add(holder);
       const mixer = new THREE.AnimationMixer(rig);
       if (walk) { const a = mixer.clipAction(walk); a.timeScale = speed / 1.5; a.play(); }

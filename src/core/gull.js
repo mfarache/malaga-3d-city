@@ -9,7 +9,7 @@
  */
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { makeGltfLoader } from './gltf.js';
 
 const GULL_MODEL_URL = 'models/flying_seagull.glb';
 const GULL_SCALE = 4.0; // GLB skeleton bakes ~0.1 scale: rendered wingspan ends up ~3.8 m
@@ -98,7 +98,7 @@ export function createGull() {
   let flapWeight = 0; // 0 = gliding, 1 = flapping
   let modelLoaded = false;
 
-  new GLTFLoader().load(GULL_MODEL_URL, (gltf) => {
+  makeGltfLoader().load(GULL_MODEL_URL, (gltf) => {
     const model = gltf.scene;
     model.scale.setScalar(GULL_SCALE);
     model.traverse((n) => {

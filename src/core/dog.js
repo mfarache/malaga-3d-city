@@ -10,7 +10,7 @@
  */
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { makeGltfLoader } from './gltf.js';
 
 const DOG_MODEL_URL = 'models/border-collie.glb';
 const DOG_SCALE = 1.7; // 0.67 m shoulder → ~1.1 m rendered: readable in chase cam
@@ -89,7 +89,7 @@ export function createDog() {
   let currentBand = 'Idle';
   let modelLoaded = false;
 
-  new GLTFLoader().load(DOG_MODEL_URL, (gltf) => {
+  makeGltfLoader().load(DOG_MODEL_URL, (gltf) => {
     const model = gltf.scene;
     model.scale.setScalar(DOG_SCALE);
     model.traverse((n) => {
