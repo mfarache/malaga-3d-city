@@ -808,8 +808,12 @@ export class MalagaUI {
         font-family: inherit;
       }
       .poi-pin-dot { width: 10px; height: 10px; border-radius: 50%; background: #facc15; border: 2px solid rgba(0, 0, 0, 0.55); box-shadow: 0 0 8px rgba(250, 204, 21, 0.8); }
-      .poi-pin-label { font-size: 11px; color: #fff; background: rgba(10, 25, 35, 0.72); padding: 2px 7px; border-radius: 999px; white-space: nowrap; border: 1px solid rgba(255, 255, 255, 0.15); order: -1; }
+      .poi-pin-label { font-size: 11px; color: #fff; background: rgba(10, 25, 35, 0.72); padding: 2px 7px; border-radius: 999px; white-space: nowrap; border: 1px solid rgba(255, 255, 255, 0.15); order: -1; transition: opacity 0.15s ease; }
       .poi-pin:hover .poi-pin-label { background: var(--malaga-blue); }
+      /* Dimmed pins (tier-filtered or collision-dropped): dot only, label on hover */
+      .poi-pin.pin-dim .poi-pin-label { opacity: 0; visibility: hidden; }
+      .poi-pin.pin-dim:hover .poi-pin-label, .poi-pin.pin-dim:focus-visible .poi-pin-label { opacity: 1; visibility: visible; }
+      .poi-pin.pin-dim .poi-pin-dot { width: 8px; height: 8px; opacity: 0.7; box-shadow: 0 0 4px rgba(250, 204, 21, 0.5); }
 
       /* Minimap + compass */
       .map-widgets { position: absolute; right: 22px; bottom: 84px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: auto; z-index: 15; }

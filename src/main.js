@@ -1346,16 +1346,26 @@ async function init() {
   ui.setServices(servicesData);
 
   // --- Landmark pins (floating labels projected to screen) ---
+  // Pins are tiered: marquee landmarks always keep their label, secondary POIs
+  // only get one at mid zoom, minor ones at street level. When two labels would
+  // overlap, the lower-priority one is demoted to a bare dot for that frame
+  // (hovering the dot still reveals the label).
+  const PIN_MARQUEE = new Set(['alcazaba', 'cathedral', 'gibralfaro', 'malagueta_beach', 'la_farola', 'rosaleda', 'plaza_toros', 'muelle_uno', 'pompidou', 'atarazanas']);
+  const PIN_MINOR = new Set(['victoria', 'santiago', 'concepcion', 'san_felipe_neri', 'san_juan', 'esperanza', 'cementerio_ingles', 'fuerte_san_lorenzo']);
+  // camera->target distance below which each tier's labels appear
+  const PIN_LABEL_DIST = { 1: Infinity, 2: 1300, 3: 650 };
   ui.initPins(landmarks, flyToLandmark);
   for (const pin of ui.pins || []) {
     const lm = pin.landmark;
     const [x, z] = projectToLocal(lm.lon, lm.lat);
     pin.worldPos = new THREE.Vector3(x, (lm.elevation ?? 0) + 28, z);
+    pin.tier = PIN_MARQUEE.has(lm.id) ? 1 : PIN_MINOR.has(lm.id) ? 3 : 2;
   }
   const _pinV = new THREE.Vector3();
   function updatePins() {
     if (!ui.pins) return;
     const w = appContainer.clientWidth, h = appContainer.clientHeight;
+    const focusDist = camera.position.distanceTo(controls.target);
     const vis = [];
     for (const pin of ui.pins) {
       _pinV.copy(pin.worldPos).project(camera);
@@ -1371,37 +1381,22 @@ async function init() {
         pin._lw = (lbl && lbl.offsetWidth) || 80;
         pin._lh = (lbl && lbl.offsetHeight) || 18;
       }
-      vis.push({ pin, lbl, x: sx, y: sy - 14 - pin._lh * 0.5, ox: 0, oy: 0 });
+      vis.push({ pin, x: sx, y: sy - 14 - pin._lh * 0.5 });
     }
-    // Resolve label overlaps: shift the label pill only, the dot stays anchored.
-    for (let it = 0; it < 5; it++) {
-      let moved = false;
-      for (let i = 0; i < vis.length; i++) {
-        for (let j = i + 1; j < vis.length; j++) {
-          const a = vis[i], b = vis[j];
-          const ax = a.x + a.ox, ay = a.y + a.oy;
-          const bx = b.x + b.ox, by = b.y + b.oy;
-          const gx = (a.pin._lw + b.pin._lw) * 0.5 + 6 - Math.abs(ax - bx);
-          const gy = (a.pin._lh + b.pin._lh) * 0.5 + 4 - Math.abs(ay - by);
-          if (gx <= 0 || gy <= 0) continue;
-          moved = true;
-          if (gy <= gx) {
-            const push = gy * 0.5 + 0.5;
-            if (ay <= by) { a.oy -= push; b.oy += push; } else { a.oy += push; b.oy -= push; }
-          } else {
-            const push = gx * 0.5 + 0.5;
-            if (ax <= bx) { a.ox -= push; b.ox += push; } else { a.ox += push; b.ox -= push; }
-          }
-        }
-      }
-      if (!moved) break;
-    }
+    // Greedy placement in tier order (stable sort: landmark order within a tier):
+    // a label is dropped if it would overlap one already placed this frame.
+    vis.sort((a, b) => a.pin.tier - b.pin.tier);
+    const placed = [];
     for (const v of vis) {
-      if (!v.lbl) continue;
-      const ox = Math.max(-90, Math.min(90, v.ox));
-      const oy = Math.max(-90, Math.min(90, v.oy));
-      v.lbl.style.transform =
-        Math.abs(ox) + Math.abs(oy) < 1 ? '' : `translate(${ox.toFixed(0)}px, ${oy.toFixed(0)}px)`;
+      let show = focusDist < PIN_LABEL_DIST[v.pin.tier];
+      if (show) {
+        for (const p of placed) {
+          if (Math.abs(v.x - p.x) < (v.pin._lw + p.w) * 0.5 + 6 &&
+              Math.abs(v.y - p.y) < (v.pin._lh + p.h) * 0.5 + 4) { show = false; break; }
+        }
+        if (show) placed.push({ x: v.x, y: v.y, w: v.pin._lw, h: v.pin._lh });
+      }
+      v.pin.el.classList.toggle('pin-dim', !show);
     }
   }
 
