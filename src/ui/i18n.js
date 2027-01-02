@@ -468,3 +468,82 @@ export function initI18n() {
   if (desc) desc.setAttribute('content', t('meta.desc'));
   applyI18n();
 }
+
+/* ---------- Custom language picker (shared by landing + topbar) ----------
+ * Native <select> popups are OS-rendered and can mis-anchor (zoom/DPR or
+ * backdrop-filter quirks); this DOM menu always opens under its button. */
+
+let pickerStyleAdded = false;
+function ensurePickerStyle() {
+  if (pickerStyleAdded) return;
+  pickerStyleAdded = true;
+  const s = document.createElement('style');
+  s.textContent = `
+    .lang-picker { position: relative; pointer-events: auto; font-family: inherit; }
+    .lang-picker-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #fff; padding: 8px 10px; border-radius: 8px;
+      font-size: 13px; font-weight: 500; font-family: inherit; cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .lang-picker-btn:hover, .lang-picker.open .lang-picker-btn { background: rgba(255, 255, 255, 0.18); }
+    .lang-picker-btn .lang-caret { font-size: 10px; opacity: 0.8; }
+    .lang-picker-list {
+      display: none;
+      position: absolute; top: calc(100% + 6px); right: 0;
+      min-width: 100%;
+      background: #0f202b;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px; padding: 4px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      z-index: 300;
+    }
+    .lang-picker.open .lang-picker-list { display: flex; flex-direction: column; }
+    .lang-picker-item {
+      background: none; border: none; color: #cbd5e1;
+      font-size: 13px; font-family: inherit; text-align: left;
+      padding: 7px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+    }
+    .lang-picker-item:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .lang-picker-item.sel { color: #7dd3fc; font-weight: 600; }
+    .lang-picker-item.sel::before { content: '\\2713 '; }
+  `;
+  document.head.appendChild(s);
+}
+
+export function createLangPicker() {
+  ensurePickerStyle();
+  const wrap = document.createElement('div');
+  wrap.className = 'lang-picker';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'lang-picker-btn';
+  btn.setAttribute('aria-haspopup', 'listbox');
+  const list = document.createElement('div');
+  list.className = 'lang-picker-list';
+  list.setAttribute('role', 'listbox');
+  const close = () => wrap.classList.remove('open');
+  for (const l of LANGS) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'lang-picker-item';
+    item.setAttribute('role', 'option');
+    item.dataset.lang = l.code;
+    item.textContent = l.label;
+    item.addEventListener('click', () => { setLang(l.code); close(); });
+    list.appendChild(item);
+  }
+  const sync = () => {
+    btn.innerHTML = `${(LANGS.find(l => l.code === getLang()) || {}).label || getLang()} <span class="lang-caret">▾</span>`;
+    list.querySelectorAll('.lang-picker-item').forEach(i => i.classList.toggle('sel', i.dataset.lang === getLang()));
+  };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); wrap.classList.toggle('open'); });
+  document.addEventListener('pointerdown', (e) => { if (!wrap.contains(e.target)) close(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  onLangChange(sync);
+  sync();
+  wrap.append(btn, list);
+  return wrap;
+}

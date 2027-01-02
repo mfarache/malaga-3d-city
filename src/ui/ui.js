@@ -7,7 +7,7 @@
  * - Toggle controls for city layers (Buildings, Roads, Trees, Water)
  */
 
-import { t, lf, LANGS, getLang, setLang, onLangChange, applyI18n } from './i18n.js';
+import { t, lf, onLangChange, applyI18n, createLangPicker } from './i18n.js';
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -143,22 +143,8 @@ export class MalagaUI {
         box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
       }
 
-      /* Language switcher */
-      .lang-select {
-        pointer-events: auto;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        color: #fff;
-        padding: 8px 10px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 500;
-        font-family: inherit;
-        cursor: pointer;
-        transition: all 0.2s ease;
-      }
-      .lang-select:hover { background: rgba(255, 255, 255, 0.18); }
-      .lang-select option { background: #0f202b; color: #fff; }
+      /* Language switcher (custom picker mounts inside this host) */
+      .lang-select { pointer-events: auto; }
 
       /* Main Body Content Area (Sidebar + Canvas Viewport) */
       .malaga-body {
@@ -954,7 +940,7 @@ export class MalagaUI {
             <button class="malaga-btn menu-toggle" id="btn-menu" title="Menú" aria-label="Abrir menú" data-i18n-title="nav.menu.title" data-i18n-aria="nav.menu.aria">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
             </button>
-            <select class="lang-select" id="lang-select" title="Idioma" aria-label="Idioma" data-i18n-title="nav.lang" data-i18n-aria="nav.lang"></select>
+            <div class="lang-select" id="lang-select"></div>
           </div>
         </header>
 
@@ -1462,19 +1448,10 @@ export class MalagaUI {
       this.applyMapVisibility();
     });
 
-    // Language switcher — options come from the catalog's LANGS list, so a
-    // new language just needs a MESSAGES entry + a LANGS item in i18n.js
-    const langSel = this.container.querySelector('#lang-select');
-    for (const l of LANGS) {
-      const opt = document.createElement('option');
-      opt.value = l.code;
-      opt.textContent = l.label;
-      langSel.appendChild(opt);
-    }
-    langSel.value = getLang();
-    langSel.addEventListener('change', () => setLang(langSel.value));
+    // Language switcher — custom picker mounts here; options come from the
+    // catalog's LANGS list, so a new language appears automatically
+    this.container.querySelector('#lang-select').appendChild(createLangPicker());
     onLangChange(() => {
-      langSel.value = getLang();
       applyI18n(this.container);
       // Force the live overlay's cached DOM fragments to rebuild translated
       this._liveBusSig = '';
