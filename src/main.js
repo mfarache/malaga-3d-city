@@ -1243,6 +1243,11 @@ async function init() {
       if (!visible) ui.hideServiceHud(layerName); // hides only if that layer's card is up
       _shadowForce = true;
       applyWantedLayers();
+      // Checking a service layer (☰ menu on phones, bottom bar on desktop)
+      // surfaces its POI list — same as tapping the sidebar chip
+      if (visible && (layerName === 'hospitals' || layerName === 'metro' || layerName === 'taxi' || layerName === 'bus')) {
+        ui.selectService(layerName);
+      }
     },
     onServiceLayerChange: (key) => {
       if (!key) return;

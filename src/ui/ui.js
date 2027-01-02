@@ -1102,6 +1102,13 @@ export class MalagaUI {
           <div id="menu-actions-slot"></div>
           <div class="menu-section-title" data-i18n="menu.layers">Capas</div>
           <div id="menu-layers-slot"></div>
+          <div class="menu-section-title" data-i18n="sidebar.services">Servicios y Transporte</div>
+          <div class="tour-chips" id="menu-services">
+            <button class="tour-chip" data-service="hospitals" data-i18n="service.hospitals">Hospitales</button>
+            <button class="tour-chip" data-service="metro" data-i18n="service.metro">Metro</button>
+            <button class="tour-chip" data-service="taxi" data-i18n="service.taxi">Taxi</button>
+            <button class="tour-chip" data-service="bus" data-i18n="service.bus">Bus EMT</button>
+          </div>
           <div class="menu-section-title" data-i18n="menu.widgets">Widgets</div>
           <label class="layer-item">
             <input type="checkbox" id="toggle-map" checked />
@@ -1414,16 +1421,20 @@ export class MalagaUI {
     });
 
     // Service layer picker: selecting a chip lists that layer's locations
-    // in the POI list (searchable, click-to-fly)
-    this.container.querySelectorAll('#service-chips .tour-chip').forEach(chip => {
+    // in the POI list (searchable, click-to-fly). Chips exist both in the
+    // sidebar and inside the mobile ☰ menu.
+    const serviceChips = this.container.querySelectorAll('#service-chips .tour-chip, #menu-services .tour-chip');
+    serviceChips.forEach(chip => {
       chip.addEventListener('click', () => {
         const key = chip.getAttribute('data-service');
-        const wasActive = this.activeService === key;
-        this.container.querySelectorAll('#service-chips .tour-chip').forEach(c => c.classList.remove('active'));
-        this.activeService = wasActive ? null : key;
-        if (!wasActive) chip.classList.add('active');
+        if (this.activeService === key) {
+          this.activeService = null;
+          serviceChips.forEach(c => c.classList.remove('active'));
+          this.renderPOIList();
+        } else {
+          this.selectService(key);
+        }
         if (this.callbacks.onServiceLayerChange) this.callbacks.onServiceLayerChange(this.activeService);
-        this.renderPOIList();
       });
     });
 
@@ -1522,6 +1533,22 @@ export class MalagaUI {
     this.isSidebarOpen = false;
     const sidebar = this.container.querySelector('#malaga-sidebar');
     if (sidebar) sidebar.classList.add('collapsed');
+  }
+
+  /**
+   * Select a service layer as if its chip was tapped: mark the chip, fill the
+   * POI list, and on phones slide the sidebar drawer in so the list shows.
+   */
+  selectService(key) {
+    this.activeService = key;
+    this.container.querySelectorAll('#service-chips .tour-chip, #menu-services .tour-chip')
+      .forEach(c => c.classList.toggle('active', c.getAttribute('data-service') === key));
+    this.renderPOIList();
+    if (this.mq.matches) {
+      this.setMenuOpen(false);
+      this.isSidebarOpen = true;
+      this.container.querySelector('#malaga-sidebar')?.classList.remove('collapsed');
+    }
   }
 
   /**
